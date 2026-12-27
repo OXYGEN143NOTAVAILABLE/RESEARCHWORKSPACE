@@ -85,7 +85,21 @@ export function RadialActionButton({ onUploadClick }: RadialActionButtonProps) {
   };
 
   return (
-    <div className="fixed bottom-20 right-20 z-50">
+    <div className="fixed bottom-8 right-8 z-50">
+      {/* Backdrop Overlay */}
+      <AnimatePresence>
+        {isExpanded && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.3 }}
+            className="fixed inset-0 bg-gray-900/20 backdrop-blur-sm -z-10"
+            style={{ margin: '-100vw' }}
+          />
+        )}
+      </AnimatePresence>
+
       <div
         className="relative"
         onMouseEnter={handleMouseEnter}
