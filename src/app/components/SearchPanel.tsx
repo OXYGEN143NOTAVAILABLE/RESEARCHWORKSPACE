@@ -75,7 +75,7 @@ export function SearchPanel({
             className="fixed top-16 left-0 right-0 bg-white border-b border-gray-200 z-40"
             style={{ boxShadow: '0 8px 24px rgba(0,0,0,0.08)' }}
           >
-            <div className="max-w-3xl mx-auto px-6 py-5 space-y-3">
+            <div className="max-w-3xl mx-auto px-4 sm:px-6 py-4 sm:py-5 space-y-3">
               {/* Search input */}
               <div className="relative">
                 <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
@@ -98,75 +98,77 @@ export function SearchPanel({
                 )}
               </div>
 
-              {/* Filters row */}
-              <div className="flex items-center gap-2 flex-wrap">
-                <SlidersHorizontal className="w-3.5 h-3.5 text-gray-400 flex-none" />
+              {/* Filters + meta row */}
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                {/* Left: filter controls */}
+                <div className="flex items-center gap-2 flex-wrap flex-1">
+                  <SlidersHorizontal className="w-3.5 h-3.5 text-gray-400 flex-none" />
 
-                <select
-                  value={filterCategory}
-                  onChange={(e) => onCategoryChange(e.target.value)}
-                  className="px-3 py-1.5 text-xs bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-700 cursor-pointer"
-                >
-                  <option value="">All Categories</option>
-                  <option value="Course Materials">Course Materials</option>
-                  <option value="Research Papers">Research Papers</option>
-                  <option value="Administrative">Administrative</option>
-                  <option value="Student Resources">Student Resources</option>
-                </select>
-
-                <select
-                  value={filterStatus}
-                  onChange={(e) => onStatusChange(e.target.value)}
-                  className="px-3 py-1.5 text-xs bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-700 cursor-pointer"
-                >
-                  <option value="">All Statuses</option>
-                  <option value="Approved">Approved</option>
-                  <option value="Under Review">Under Review</option>
-                  <option value="Pending">Pending</option>
-                </select>
-
-                {/* Active filter chips */}
-                {filterCategory && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-blue-50 text-blue-700 text-xs rounded-full border border-blue-200">
-                    {filterCategory}
-                    <button onClick={() => onCategoryChange('')} className="hover:text-blue-900">
-                      <X className="w-3 h-3" />
-                    </button>
-                  </span>
-                )}
-                {filterStatus && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-blue-50 text-blue-700 text-xs rounded-full border border-blue-200">
-                    {filterStatus}
-                    <button onClick={() => onStatusChange('')} className="hover:text-blue-900">
-                      <X className="w-3 h-3" />
-                    </button>
-                  </span>
-                )}
-
-                <div className="flex-1" />
-
-                <span className="text-xs text-gray-400">
-                  {resultCount === totalCount
-                    ? `${totalCount} document${totalCount !== 1 ? 's' : ''}`
-                    : `${resultCount} of ${totalCount} documents`}
-                </span>
-
-                {hasActiveFilters && (
-                  <button
-                    onClick={handleClearAll}
-                    className="text-xs text-blue-600 hover:text-blue-700 transition-colors"
+                  <select
+                    value={filterCategory}
+                    onChange={(e) => onCategoryChange(e.target.value)}
+                    className="px-3 py-1.5 text-xs bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-700 cursor-pointer"
                   >
-                    Clear all
-                  </button>
-                )}
+                    <option value="">All Categories</option>
+                    <option value="Course Materials">Course Materials</option>
+                    <option value="Research Papers">Research Papers</option>
+                    <option value="Administrative">Administrative</option>
+                    <option value="Student Resources">Student Resources</option>
+                  </select>
 
-                <button
-                  onClick={onClose}
-                  className="text-gray-400 hover:text-gray-600 transition-colors p-1 ml-1"
-                  aria-label="Close search"
-                >
-                  <X className="w-4 h-4" />
-                </button>
+                  <select
+                    value={filterStatus}
+                    onChange={(e) => onStatusChange(e.target.value)}
+                    className="px-3 py-1.5 text-xs bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-700 cursor-pointer"
+                  >
+                    <option value="">All Statuses</option>
+                    <option value="Approved">Approved</option>
+                    <option value="Under Review">Under Review</option>
+                    <option value="Pending">Pending</option>
+                  </select>
+
+                  {/* Active chips */}
+                  {filterCategory && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-blue-50 text-blue-700 text-xs rounded-full border border-blue-200">
+                      {filterCategory}
+                      <button onClick={() => onCategoryChange('')} className="hover:text-blue-900">
+                        <X className="w-3 h-3" />
+                      </button>
+                    </span>
+                  )}
+                  {filterStatus && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-blue-50 text-blue-700 text-xs rounded-full border border-blue-200">
+                      {filterStatus}
+                      <button onClick={() => onStatusChange('')} className="hover:text-blue-900">
+                        <X className="w-3 h-3" />
+                      </button>
+                    </span>
+                  )}
+                </div>
+
+                {/* Right: count + actions — always on same line, never wraps */}
+                <div className="flex items-center gap-2 flex-none">
+                  <span className="text-xs text-gray-400">
+                    {resultCount === totalCount
+                      ? `${totalCount} doc${totalCount !== 1 ? 's' : ''}`
+                      : `${resultCount}/${totalCount}`}
+                  </span>
+                  {hasActiveFilters && (
+                    <button
+                      onClick={handleClearAll}
+                      className="text-xs text-blue-600 hover:text-blue-700 transition-colors"
+                    >
+                      Clear all
+                    </button>
+                  )}
+                  <button
+                    onClick={onClose}
+                    className="text-gray-400 hover:text-gray-600 transition-colors p-1"
+                    aria-label="Close search"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
             </div>
           </motion.div>

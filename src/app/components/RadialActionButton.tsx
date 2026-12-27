@@ -79,7 +79,7 @@ export function RadialActionButton({
   };
 
   return (
-    <div className="fixed z-50" style={{ bottom: '108px', right: '108px' }}>
+    <div className="fixed z-50 bottom-6 right-6 sm:bottom-16 sm:right-16">
       <div
         className="relative"
         onMouseEnter={handleMouseEnter}

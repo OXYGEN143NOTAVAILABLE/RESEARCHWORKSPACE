@@ -7,12 +7,17 @@ import { documents } from '../data/documents';
 export function DocumentViewer() {
   const navigate = useNavigate();
   const { id } = useParams();
-  const [zoom, setZoom] = useState(100);
+  const [zoom, setZoom] = useState(() => {
+    const vw = window.innerWidth;
+    if (vw < 500) return 50;
+    if (vw < 900) return 75;
+    return 100;
+  });
 
   const doc = documents.find((d) => d.id === Number(id));
 
   const zoomIn = () => setZoom((z) => Math.min(200, z + 25));
-  const zoomOut = () => setZoom((z) => Math.max(50, z - 25));
+  const zoomOut = () => setZoom((z) => Math.max(25, z - 25));
 
   return (
     <div className="min-h-screen bg-[#e8eaed] flex flex-col">
@@ -41,7 +46,7 @@ export function DocumentViewer() {
         <div className="flex items-center gap-1 bg-gray-100 rounded-lg p-1">
           <button
             onClick={zoomOut}
-            disabled={zoom <= 50}
+            disabled={zoom <= 25}
             className="p-1.5 hover:bg-white rounded-md transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
             title="Zoom out"
           >
@@ -70,10 +75,12 @@ export function DocumentViewer() {
         </button>
       </div>
 
-      {/* Document scroll area */}
-      <div className="flex-1 overflow-auto pt-14 px-8 py-10 flex justify-center items-start">
-        <div style={{ zoom: `${zoom}%` }} className="origin-top">
-          <DocumentPage doc={doc} id={id} />
+      {/* Document scroll area — min-w-max prevents left-clipping when paper wider than viewport */}
+      <div className="flex-1 overflow-auto pt-14 bg-[#e8eaed]">
+        <div className="py-8 px-4 sm:px-10" style={{ minWidth: 'min-content' }}>
+          <div style={{ zoom: `${zoom}%`, width: 'fit-content', margin: '0 auto' }}>
+            <DocumentPage doc={doc} id={id} />
+          </div>
         </div>
       </div>
     </div>

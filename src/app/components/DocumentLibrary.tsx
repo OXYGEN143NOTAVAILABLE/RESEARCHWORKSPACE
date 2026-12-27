@@ -208,32 +208,32 @@ export function DocumentLibrary() {
 
       {/* Main Content */}
       <main
-        className="pt-20 px-6 pb-28 max-w-7xl mx-auto transition-all duration-300"
+        className="pt-20 px-4 sm:px-6 pb-28 max-w-7xl mx-auto transition-all duration-300"
         style={{ marginLeft: !isMobile && previewDocument ? '360px' : '0' }}
       >
         <div className="space-y-5">
           {/* Page header */}
-          <div className="flex items-start justify-between gap-4 flex-wrap">
+          <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
             <div>
-              <h1 className="text-3xl font-semibold text-gray-800">Document Repository</h1>
-              <p className="text-gray-400 mt-1 text-sm">
-                Upload, search, and manage academic documents for the faculty.
+              <h1 className="text-2xl sm:text-3xl font-semibold text-gray-800">Document Repository</h1>
+              <p className="text-gray-400 mt-0.5 text-sm">
+                Upload, search, and manage academic documents.
               </p>
             </div>
 
             {/* View mode toggle */}
-            <div className="flex gap-1 bg-gray-100 rounded-xl p-1 self-start mt-1">
+            <div className="flex gap-1 bg-gray-100 rounded-xl p-1 self-start flex-none">
               {(['all', 'mine'] as const).map((mode) => (
                 <button
                   key={mode}
                   onClick={() => setViewMode(mode)}
-                  className={`px-4 py-1.5 text-sm rounded-lg font-medium transition-all ${
+                  className={`px-3 sm:px-4 py-1.5 text-xs sm:text-sm rounded-lg font-medium transition-all whitespace-nowrap ${
                     viewMode === mode
                       ? 'bg-white shadow-sm text-gray-800'
                       : 'text-gray-500 hover:text-gray-700'
                   }`}
                 >
-                  {mode === 'all' ? 'All Documents' : 'My Documents'}
+                  {mode === 'all' ? 'All' : 'Mine'}
                 </button>
               ))}
             </div>
@@ -247,7 +247,7 @@ export function DocumentLibrary() {
           />
 
           {/* Sort / count row */}
-          <div className="flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-2">
               <p className="text-xs text-gray-400">
                 {hasActiveFilters
@@ -311,7 +311,7 @@ export function DocumentLibrary() {
           )}
 
           {/* Document Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
             {isLoading ? (
               Array.from({ length: 8 }).map((_, i) => <SkeletonCard key={i} />)
             ) : filteredDocuments.length > 0 ? (

@@ -168,7 +168,7 @@ export function UploadModal({ isOpen, onClose, onUpload }: UploadModalProps) {
                     />
                   </Field>
 
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 min-[460px]:grid-cols-2 gap-4">
                     <Field label="Document Type" required>
                       <select value={form.documentType} onChange={setField('documentType')}>
                         <option value="">Select type</option>
@@ -193,7 +193,7 @@ export function UploadModal({ isOpen, onClose, onUpload }: UploadModalProps) {
                     </Field>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 min-[460px]:grid-cols-2 gap-4">
                     <Field label="Academic Year">
                       <select value={form.academicYear} onChange={setField('academicYear')}>
                         <option>2025–2026</option>

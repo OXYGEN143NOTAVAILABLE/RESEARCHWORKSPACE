@@ -23,9 +23,10 @@ export function TopNav({ onProfileClick }: TopNavProps) {
     <nav className="fixed top-0 left-0 right-0 bg-white border-b border-gray-200 shadow-sm z-40">
       <div className="max-w-7xl mx-auto px-6 py-3.5 flex items-center justify-between">
         {/* Left — title */}
-        <div>
-          <h1 className="text-lg font-semibold text-gray-800 tracking-tight">
-            Faculty Repository System
+        <div className="min-w-0">
+          <h1 className="text-base sm:text-lg font-semibold text-gray-800 tracking-tight truncate">
+            <span className="hidden sm:inline">Faculty Repository System</span>
+            <span className="sm:hidden">Faculty Repository</span>
           </h1>
           <p className="text-[11px] text-gray-400 leading-none mt-0.5">Spring 2026</p>
         </div>

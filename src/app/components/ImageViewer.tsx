@@ -7,7 +7,7 @@ import { documents } from '../data/documents';
 export function ImageViewer() {
   const navigate = useNavigate();
   const { id } = useParams();
-  const [zoom, setZoom] = useState(100);
+  const [zoom, setZoom] = useState(() => (window.innerWidth < 640 ? 75 : 100));
   const [rotation, setRotation] = useState(0);
 
   const doc = documents.find((d) => d.id === Number(id));
