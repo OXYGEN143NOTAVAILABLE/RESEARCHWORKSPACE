@@ -1,0 +1,205 @@
+import React, { useState } from 'react';
+import { FileText, Link2, Plus, ChevronDown, RotateCcw, ExternalLink, Upload } from 'lucide-react';
+import { toast } from 'sonner';
+import { motion, AnimatePresence } from 'motion/react';
+import { paperByProject, PaperSection, PaperVersion } from '../data/paper';
+
+interface YourPaperTabProps {
+  projectId: number;
+}
+
+const fileTypeColors: Record<string, string> = {
+  PDF:  'bg-red-50 text-red-600',
+  DOCX: 'bg-blue-50 text-blue-600',
+  PPTX: 'bg-orange-50 text-orange-600',
+};
+
+function VersionBadge({ version }: { version: PaperVersion }) {
+  if (version.type === 'link') {
+    return (
+      <span className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-600 font-medium">
+        <Link2 className="w-2.5 h-2.5" /> Link
+      </span>
+    );
+  }
+  const colors = fileTypeColors[version.fileType ?? ''] ?? 'bg-gray-100 text-gray-500';
+  return (
+    <span className={`text-[10px] px-1.5 py-0.5 rounded font-medium ${colors}`}>
+      {version.fileType}
+    </span>
+  );
+}
+
+function SectionRow({ section }: { section: PaperSection }) {
+  const [expanded, setExpanded] = useState(false);
+  const current = section.versions[0];
+  const history = section.versions.slice(1);
+  const isEmpty = section.versions.length === 0;
+
+  return (
+    <div className="border-b border-gray-100 last:border-0">
+      {/* Main row */}
+      <div className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 transition-colors">
+
+        {/* File / link icon */}
+        <div className="flex-none">
+          {isEmpty ? (
+            <div className="w-8 h-8 rounded-lg border-2 border-dashed border-gray-200 flex items-center justify-center">
+              <Plus className="w-3.5 h-3.5 text-gray-300" />
+            </div>
+          ) : current?.type === 'link' ? (
+            <div className="w-8 h-8 rounded-lg bg-indigo-50 flex items-center justify-center">
+              <Link2 className="w-4 h-4 text-indigo-400" />
+            </div>
+          ) : (
+            <div className="w-8 h-8 rounded-lg bg-gray-100 flex items-center justify-center">
+              <FileText className="w-4 h-4 text-gray-400" />
+            </div>
+          )}
+        </div>
+
+        {/* Title + meta */}
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className={`text-sm font-medium ${isEmpty ? 'text-gray-400' : 'text-gray-800'}`}>
+              {section.title}
+            </span>
+            {!isEmpty && (
+              <>
+                <VersionBadge version={current} />
+                <span className="text-[10px] text-gray-400 hidden sm:inline">
+                  v{current.versionNumber} · {current.uploadedBy.split(' ')[0]} · {current.uploadedAt}
+                </span>
+              </>
+            )}
+          </div>
+          {!isEmpty && current.changeNote && (
+            <p className="text-xs text-gray-400 mt-0.5 truncate">{current.changeNote}</p>
+          )}
+          {isEmpty && (
+            <p className="text-xs text-gray-400">No version yet</p>
+          )}
+        </div>
+
+        {/* Actions */}
+        <div className="flex items-center gap-1.5 flex-none">
+          {!isEmpty && current.type === 'link' && (
+            <a
+              href={current.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={e => e.stopPropagation()}
+              className="p-1.5 rounded-lg text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 transition-colors"
+              title="Open original"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+          )}
+
+          {!isEmpty && (
+            <button
+              onClick={() => toast.info('Upload new version coming soon.')}
+              className="p-1.5 rounded-lg text-gray-400 hover:text-blue-600 hover:bg-blue-50 transition-colors"
+              title="Add new version"
+            >
+              <Upload className="w-3.5 h-3.5" />
+            </button>
+          )}
+
+          {isEmpty && (
+            <button
+              onClick={() => toast.info('Add version coming soon.')}
+              className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-blue-600 border border-blue-200 rounded-lg hover:bg-blue-50 transition-colors"
+            >
+              <Plus className="w-3 h-3" /> Add
+            </button>
+          )}
+
+          {history.length > 0 && (
+            <button
+              onClick={() => setExpanded(p => !p)}
+              className="flex items-center gap-1 px-2 py-1.5 text-xs text-gray-400 hover:text-gray-600 transition-colors"
+              title="Version history"
+            >
+              <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`} />
+              <span className="hidden sm:inline">{history.length} older</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Version history */}
+      <AnimatePresence>
+        {expanded && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="overflow-hidden"
+          >
+            <div className="mx-4 mb-3 border border-gray-100 rounded-xl overflow-hidden">
+              {history.map((v, i) => (
+                <div
+                  key={v.versionNumber}
+                  className={`flex items-center gap-3 px-3 py-2.5 ${i < history.length - 1 ? 'border-b border-gray-100' : ''} bg-gray-50`}
+                >
+                  <div className="flex-none w-6 h-6 rounded bg-white border border-gray-200 flex items-center justify-center">
+                    <span className="text-[9px] font-semibold text-gray-500">v{v.versionNumber}</span>
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <VersionBadge version={v} />
+                      <span className="text-xs text-gray-500">
+                        {v.uploadedBy.split(' ')[0]} · {v.uploadedAt}
+                      </span>
+                    </div>
+                    {v.changeNote && (
+                      <p className="text-xs text-gray-400 mt-0.5 truncate">{v.changeNote}</p>
+                    )}
+                  </div>
+                  <button
+                    onClick={() => toast.success(`Restored to v${v.versionNumber}`)}
+                    className="flex-none flex items-center gap-1 px-2 py-1 text-[11px] text-gray-500 hover:text-blue-600 border border-gray-200 hover:border-blue-200 rounded-lg bg-white hover:bg-blue-50 transition-colors"
+                    title="Restore this version"
+                  >
+                    <RotateCcw className="w-2.5 h-2.5" /> Restore
+                  </button>
+                </div>
+              ))}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+export function YourPaperTab({ projectId }: YourPaperTabProps) {
+  const sections = paperByProject[projectId] ?? [];
+  const filled = sections.filter(s => s.versions.length > 0).length;
+
+  return (
+    <div className="space-y-4">
+      {/* Summary */}
+      <div className="flex items-center justify-between">
+        <p className="text-xs text-gray-400">
+          {filled} of {sections.length} sections have content
+        </p>
+        <button
+          onClick={() => toast.info('Add section coming soon.')}
+          className="flex items-center gap-1.5 text-xs text-blue-600 hover:text-blue-700 border border-blue-200 rounded-lg px-3 py-1.5 hover:bg-blue-50 transition-colors"
+        >
+          <Plus className="w-3 h-3" /> Add version
+        </button>
+      </div>
+
+      {/* Section list */}
+      <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
+        {sections.map(section => (
+          <SectionRow key={section.id} section={section} />
+        ))}
+      </div>
+    </div>
+  );
+}
