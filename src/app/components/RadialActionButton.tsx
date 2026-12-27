@@ -19,6 +19,8 @@ export function RadialActionButton({
 }: RadialActionButtonProps) {
   const [isExpanded, setIsExpanded] = useState(false);
   const [isTouchHolding, setIsTouchHolding] = useState(false);
+  const [distance, setDistance] = useState(() => window.innerWidth < 640 ? 60 : 80);
+  const [isShortScreen, setIsShortScreen] = useState(() => window.innerHeight < 500);
   const hoverTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const leaveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const touchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -53,7 +55,13 @@ export function RadialActionButton({
   };
 
   useEffect(() => {
+    const onResize = () => {
+      setDistance(window.innerWidth < 640 ? 60 : 80);
+      setIsShortScreen(window.innerHeight < 500);
+    };
+    window.addEventListener('resize', onResize);
     return () => {
+      window.removeEventListener('resize', onResize);
       if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
       if (leaveTimeoutRef.current) clearTimeout(leaveTimeoutRef.current);
       if (touchTimeoutRef.current) clearTimeout(touchTimeoutRef.current);
@@ -68,7 +76,6 @@ export function RadialActionButton({
   ];
 
   const getPosition = (position: string) => {
-    const distance = 80;
     switch (position) {
       case 'top': return { x: 0, y: -distance };
       case 'left': return { x: -distance, y: 0 };
@@ -79,7 +86,7 @@ export function RadialActionButton({
   };
 
   return (
-    <div className="fixed z-50 bottom-14 right-14 sm:bottom-24 sm:right-24">
+    <div className={`fixed z-50 right-16 sm:right-24 ${isShortScreen ? 'bottom-6' : 'bottom-14 sm:bottom-24'}`}>
       <div
         className="relative"
         onMouseEnter={handleMouseEnter}
@@ -97,8 +104,8 @@ export function RadialActionButton({
               transition={{ duration: 0.25 }}
               className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full -z-10"
               style={{
-                width: '208px',
-                height: '208px',
+                width: `${distance * 2 + 54}px`,
+                height: `${distance * 2 + 54}px`,
                 background: 'rgba(255, 255, 255, 0.08)',
                 backdropFilter: 'blur(12px)',
                 WebkitBackdropFilter: 'blur(12px)',
