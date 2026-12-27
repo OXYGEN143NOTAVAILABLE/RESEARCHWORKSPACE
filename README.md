@@ -16,3 +16,9 @@ Deploy the updated Supabase Edge Function from Make settings before testing the 
 4. Sign in as a second account. It should not see the first account’s project or paper when opening the first account’s project URL.
 
 New paper uploads use private storage and expiring links. Previous files in the legacy `uploads` bucket were not migrated; review that bucket separately before using real research data. Old records under the shared `anon` KV namespace are not imported into private accounts. Team invitations, shared editing, text-anchored PDF annotations, and desktop packaging are not implemented.
+
+## UI references
+
+- [Carbon Design System: Empty states](https://carbondesignsystem.com/patterns/empty-states-pattern/): distinguish first use from loading, errors, and filtered results. Give a first-time researcher a clear next step without adding sample data.
+- [Nielsen Norman Group: 10 usability heuristics](https://www.nngroup.com/articles/ten-usability-heuristics/): keep main destinations visible on desktop, make the current location clear, and show system feedback in context.
+- [WCAG 2.1](https://www.w3.org/TR/WCAG21/): use keyboard focus indicators, readable contrast, and programmatic labels. Redesigned controls aim for at least 44px targets.

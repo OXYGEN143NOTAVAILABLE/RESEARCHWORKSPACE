@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router';
+import { useParams, useNavigate, useSearchParams, Link } from 'react-router';
 import {
   Users, FileText, CheckSquare, Link2,
   Activity, Clock, ChevronRight, LayoutGrid, Circle,
@@ -94,7 +94,7 @@ function OverviewTab({ projectId, onTabChange }: { projectId: number; onTabChang
         ].map(stat => (
           <div key={stat.label} className="bg-white border border-gray-200 rounded-xl p-4">
             <p className={`text-2xl font-bold leading-none ${stat.color}`}>{stat.value}</p>
-            <p className="text-[10px] text-gray-400 mt-1.5 font-medium uppercase tracking-wide">{stat.label}</p>
+            <p className="mt-1.5 text-sm font-medium text-gray-700">{stat.label}</p>
           </div>
         ))}
       </div>
@@ -228,8 +228,15 @@ export function ProjectWorkspace() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { projects, updateProject, deleteProject, status, reload } = useProjects();
-  const initialTab = new URLSearchParams(window.location.search).get('tab') ?? 'overview';
-  const [activeTab, setActiveTab] = useState(initialTab);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tabFromUrl = searchParams.get('tab');
+  const activeTab = navTabs.some(tab => tab.key === tabFromUrl) ? tabFromUrl : 'overview';
+  const setActiveTab = (tab: string) => setSearchParams(current => {
+    const next = new URLSearchParams(current);
+    if (tab === 'overview') next.delete('tab');
+    else next.set('tab', tab);
+    return next;
+  });
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [resourcesOpen, setResourcesOpen] = useState(false);
   const [editingProgress, setEditingProgress] = useState(false);
@@ -261,11 +268,11 @@ export function ProjectWorkspace() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <main className="max-w-6xl mx-auto px-6 pb-16">
+    <div className="min-h-[calc(100dvh-3.5rem)]">
+      <main className="mx-auto max-w-7xl px-4 pb-16 sm:px-8">
 
         {/* Compact project header */}
-        <div className="flex items-center gap-3 pt-6 pb-3 flex-wrap">
+        <div className="flex flex-wrap items-center gap-3 pb-3 pt-6">
 
           {/* Breadcrumb + switcher */}
           <div className="flex items-center gap-1.5 text-sm flex-none min-w-0">
@@ -280,7 +287,8 @@ export function ProjectWorkspace() {
             <div className="relative min-w-0" ref={switcherRef}>
               <button
                 onClick={() => setSwitcherOpen(p => !p)}
-                className="flex items-center gap-1 text-gray-800 font-semibold hover:text-blue-600 transition-colors"
+                  className="flex min-h-11 items-center gap-1 rounded-md text-gray-800 font-semibold hover:text-blue-600 focus-visible:outline-2 focus-visible:outline-[#56846f]"
+                  aria-expanded={switcherOpen}
               >
                 <span className="truncate max-w-[160px] sm:max-w-xs">{project.title}</span>
                 <ChevronDown className={`w-3.5 h-3.5 text-gray-400 flex-none transition-transform duration-150 ${switcherOpen ? 'rotate-180' : ''}`} />
@@ -337,11 +345,12 @@ export function ProjectWorkspace() {
 
           {/* Progress + members */}
           <div className="flex items-center gap-3 flex-none">
-            <div className="hidden sm:flex flex-col items-end gap-1">
+            <div className="hidden flex-col items-end gap-1 sm:flex">
               {editingProgress ? (
                 <div className="flex items-center gap-2">
                   <input
                     type="range" min={0} max={100} step={5}
+                    aria-label="Project progress"
                     value={project.progress}
                     onChange={e => updateProject(project.id, { progress: Number(e.target.value) })}
                     onBlur={() => setEditingProgress(false)}
@@ -401,26 +410,27 @@ export function ProjectWorkspace() {
           </div>
         </div>
 
-        {/* Field color line */}
-        <div className={`h-0.5 bg-gradient-to-r ${grad} rounded-full`} />
+        <div className="min-w-0 pb-6 pt-2">
+          <p className="text-sm font-semibold text-[#496658] dark:text-[#b7d1bf]">{project.field}</p>
+          <h1 className="mt-1 break-words font-serif text-4xl leading-tight tracking-tight text-gray-900 sm:text-5xl">{project.title}</h1>
+        </div>
 
         {/* Tabs bar */}
-        <div className="flex items-stretch border-b border-gray-200 mb-6">
-          <div className="flex flex-1 overflow-x-auto">
+        <nav aria-label="Project sections" className="mb-6 grid grid-cols-2 gap-1 rounded-xl border border-gray-200 bg-white p-1.5 min-[440px]:grid-cols-3 xl:grid-cols-6">
             {navTabs.map(({ key, label, icon: Icon }) => (
-              <button
+              <Link
                 key={key}
-                onClick={() => setActiveTab(key)}
-                className={`flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium border-b-2 whitespace-nowrap transition-colors ${
-                  activeTab === key ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700'
+                to={key === 'overview' ? `/project/${project.id}` : `/project/${project.id}?tab=${key}`}
+                aria-current={activeTab === key ? 'page' : undefined}
+                className={`flex min-h-11 items-center justify-center gap-2 rounded-md px-2.5 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-[#56846f] ${
+                  activeTab === key ? 'bg-[#e3ecdf] text-[#24483b]' : 'text-gray-700 hover:bg-gray-100'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
                 {label}
-              </button>
+              </Link>
             ))}
-          </div>
-        </div>
+        </nav>
 
         {/* Tab content */}
         {activeTab === 'overview'  && <OverviewTab projectId={project.id} onTabChange={setActiveTab} />}
@@ -455,7 +465,7 @@ export function ProjectWorkspace() {
             animate={{ x: 0 }}
             exit={{ x: 380 }}
             transition={{ type: 'spring', damping: 28, stiffness: 300 }}
-            className="fixed right-0 top-14 bottom-0 w-[360px] bg-white border-l border-gray-200 z-40 flex flex-col shadow-xl"
+            className="fixed right-0 top-14 bottom-0 z-40 flex w-full max-w-[360px] flex-col border-l border-gray-200 bg-white shadow-xl"
           >
             {/* Panel header */}
             <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100 flex-none">

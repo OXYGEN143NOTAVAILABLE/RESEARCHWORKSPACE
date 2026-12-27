@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { X } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
+import * as Dialog from '@radix-ui/react-dialog';
 import type { CreateProjectData } from '../context/ProjectsContext';
 export type { CreateProjectData } from '../context/ProjectsContext';
 
@@ -24,11 +24,13 @@ const FIELDS = [
 ];
 
 const defaultForm = { title: '', description: '', field: '' };
+const inputClass = 'min-h-11 w-full rounded-lg border border-[#a8b7ad] bg-gray-50 px-3 text-sm text-gray-900 placeholder:text-gray-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#56846f]';
 
 export function CreateProjectModal({ isOpen, onClose, onCreate }: CreateProjectModalProps) {
   const [form, setForm] = useState(defaultForm);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const returnFocus = useRef<HTMLElement | null>(null);
 
   const set = (k: keyof typeof defaultForm) =>
     (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
@@ -59,29 +61,27 @@ export function CreateProjectModal({ isOpen, onClose, onCreate }: CreateProjectM
   const canCreate = form.title.trim() !== '' && form.field !== '';
 
   return (
-    <AnimatePresence>
-      {isOpen && (
-        <>
-          <motion.div
-            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            onClick={handleClose}
-            className="fixed inset-0 bg-black/50 z-50"
-          />
-          <motion.div
-            initial={{ opacity: 0, scale: 0.96 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.96 }}
-            transition={{ type: 'spring', damping: 26, stiffness: 320 }}
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none"
+    <Dialog.Root open={isOpen} onOpenChange={open => { if (!open) handleClose(); }}>
+      <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 z-50 bg-[#101f19]/60" />
+          <Dialog.Content
+            className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xl"
+            onOpenAutoFocus={() => { returnFocus.current = document.activeElement as HTMLElement | null; }}
+            onCloseAutoFocus={event => { event.preventDefault(); if (returnFocus.current?.isConnected) returnFocus.current.focus(); }}
+            onEscapeKeyDown={event => { if (saving) event.preventDefault(); }}
+            onPointerDownOutside={event => { if (saving) event.preventDefault(); }}
           >
-            <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full flex flex-col pointer-events-auto">
+            <form onSubmit={event => { event.preventDefault(); void handleCreate(); }} className="flex max-h-[calc(100dvh-2rem)] flex-col">
 
               {/* Header */}
               <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100 flex-none">
-                <h2 className="font-semibold text-gray-800">New Research Project</h2>
+                <div>
+                  <Dialog.Title className="font-serif text-2xl text-gray-900">New research project</Dialog.Title>
+                  <Dialog.Description className="mt-1 text-sm text-gray-700">Give your project a name and choose a field.</Dialog.Description>
+                </div>
                 <button
-                  onClick={handleClose} aria-label="Close project form" disabled={saving}
-                  className="text-gray-400 hover:text-gray-600 transition-colors p-2 rounded-full hover:bg-gray-100"
+                  type="button" onClick={handleClose} aria-label="Close project form" disabled={saving}
+                  className="grid size-11 shrink-0 place-items-center rounded-lg text-gray-700 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-[#56846f]"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -94,27 +94,29 @@ export function CreateProjectModal({ isOpen, onClose, onCreate }: CreateProjectM
               >
                 {/* Title */}
                 <div>
-                  <label className="block text-[11px] font-semibold text-gray-400 uppercase tracking-wide mb-1.5">
-                    Project Title <span className="text-blue-500">*</span>
+                  <label htmlFor="new-project-title" className="mb-1.5 block text-sm font-semibold text-gray-900">
+                    Project title
                   </label>
                   <input
+                    id="new-project-title" required
                     type="text"
                     value={form.title}
                     onChange={set('title')}
                     placeholder="e.g. Smart Parking System Using IoT"
-                    className="w-full px-3 py-2.5 text-sm border border-gray-200 rounded-xl bg-gray-50 text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    className={inputClass}
                   />
                 </div>
 
                 {/* Field */}
                 <div>
-                  <label className="block text-[11px] font-semibold text-gray-400 uppercase tracking-wide mb-1.5">
-                    Research Field <span className="text-blue-500">*</span>
+                  <label htmlFor="new-project-field" className="mb-1.5 block text-sm font-semibold text-gray-900">
+                    Research field
                   </label>
                   <select
+                    id="new-project-field" required
                     value={form.field}
                     onChange={set('field')}
-                    className="w-full px-3 py-2.5 text-sm border border-gray-200 rounded-xl bg-gray-50 text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent cursor-pointer"
+                    className={inputClass}
                   >
                     <option value="">Select a field</option>
                     {FIELDS.map(f => <option key={f}>{f}</option>)}
@@ -123,15 +125,16 @@ export function CreateProjectModal({ isOpen, onClose, onCreate }: CreateProjectM
 
                 {/* Description */}
                 <div>
-                  <label className="block text-[11px] font-semibold text-gray-400 uppercase tracking-wide mb-1.5">
-                    Description
+                  <label htmlFor="new-project-description" className="mb-1.5 block text-sm font-semibold text-gray-900">
+                    Description <span className="font-normal text-gray-700">(optional)</span>
                   </label>
                   <textarea
+                    id="new-project-description"
                     value={form.description}
                     onChange={set('description')}
                     placeholder="Brief overview of what your research is about…"
                     rows={3}
-                    className="w-full px-3 py-2.5 text-sm border border-gray-200 rounded-xl bg-gray-50 text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
+                    className={`${inputClass} resize-y py-2.5`}
                   />
                 </div>
 
@@ -139,27 +142,24 @@ export function CreateProjectModal({ isOpen, onClose, onCreate }: CreateProjectM
               </div>
 
               {/* Footer */}
-              <div className="flex items-center justify-between px-6 py-4 border-t border-gray-100 flex-none">
-                <p className="text-xs text-gray-400">
-                  {canCreate ? 'Private to your account' : 'Fill in required fields'}
-                </p>
+              <div className="flex flex-none flex-wrap items-center justify-between gap-2 border-t border-gray-200 px-6 py-4">
+                <p className="text-sm text-gray-700">Private to your account</p>
                 <div className="flex items-center gap-3">
-                  <button onClick={handleClose} className="px-4 py-2.5 text-sm text-gray-500 hover:text-gray-700 transition-colors">
+                  <button type="button" disabled={saving} onClick={handleClose} className="min-h-11 rounded-lg px-3 text-sm text-gray-700 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-[#56846f]">
                     Cancel
                   </button>
                   <button
-                    onClick={handleCreate}
+                    type="submit"
                     disabled={!canCreate || saving}
-                    className="px-6 py-2.5 text-sm font-medium bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed shadow-sm"
+                    className="min-h-11 rounded-lg bg-[#285648] px-4 text-sm font-semibold text-white hover:bg-[#183832] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#56846f] disabled:cursor-not-allowed disabled:bg-[#546d61]"
                   >
-                    {saving ? 'Creating…' : 'Create Project'}
+                    {saving ? 'Creating…' : 'Create project'}
                   </button>
                 </div>
               </div>
-            </div>
-          </motion.div>
-        </>
-      )}
-    </AnimatePresence>
+            </form>
+          </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }

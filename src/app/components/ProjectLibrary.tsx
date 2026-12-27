@@ -92,12 +92,8 @@ export function ProjectLibrary() {
   const navigate = useNavigate();
   const currentUser = useCurrentUser();
 
-  const { projects: projectList, addProject } = useProjects();
-  const [isLoading, setIsLoading] = useState(true);
-  useEffect(() => {
-    const t = setTimeout(() => setIsLoading(false), 700);
-    return () => clearTimeout(t);
-  }, []);
+  const { projects: projectList, addProject, status, reload } = useProjects();
+  const isLoading = status === 'loading';
 
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -130,7 +126,7 @@ export function ProjectLibrary() {
     () => viewMode === 'mine'
       ? projectList.filter(p => p.members.some(m => m.name === currentUser.name))
       : projectList,
-    [projectList, viewMode]
+    [projectList, viewMode, currentUser.name]
   );
 
   const filteredProjects = useMemo(() => {
@@ -180,7 +176,7 @@ export function ProjectLibrary() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-[calc(100dvh-3.5rem)]">
       <SearchPanel
         isOpen={isSearchOpen}
         onClose={() => setIsSearchOpen(false)}
@@ -194,23 +190,25 @@ export function ProjectLibrary() {
         totalCount={baseList.length}
       />
 
-      <main className="py-8 px-6 max-w-5xl mx-auto space-y-5">
+      <main className="mx-auto max-w-7xl space-y-5 px-4 py-7 sm:px-8 sm:py-10">
 
         {/* Page header */}
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-semibold text-gray-800">Research Projects</h1>
-            <p className="text-sm text-gray-400 mt-0.5">Organize, collaborate, and track your research.</p>
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-[#496658] dark:text-[#b7d1bf]">Workspace</p>
+            <h1 className="mt-2 font-serif text-4xl leading-tight tracking-tight text-gray-900 sm:text-5xl">Research projects</h1>
+            <p className="mt-2 text-sm text-gray-700">Find a project or create one to start organizing your research.</p>
           </div>
-          <div className="flex items-center gap-2 flex-none">
+          <div className="flex flex-wrap items-center gap-2">
             {/* View toggle */}
             <div className="flex gap-1 bg-gray-100 rounded-xl p-1">
               {(['all', 'mine'] as const).map(mode => (
                 <button
                   key={mode}
                   onClick={() => setViewMode(mode)}
-                  className={`px-3 py-1.5 text-xs rounded-lg font-medium transition-all whitespace-nowrap ${
-                    viewMode === mode ? 'bg-white shadow-sm text-gray-800' : 'text-gray-500 hover:text-gray-700'
+                  aria-pressed={viewMode === mode}
+                  className={`min-h-11 whitespace-nowrap rounded-lg px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-[#56846f] ${
+                    viewMode === mode ? 'bg-white shadow-sm text-gray-900' : 'text-gray-700 hover:text-gray-900'
                   }`}
                 >
                   {mode === 'all' ? 'All' : 'Mine'}
@@ -219,9 +217,9 @@ export function ProjectLibrary() {
             </div>
             <button
               onClick={() => setIsCreateOpen(true)}
-              className="flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition-colors shadow-sm"
+              className="flex min-h-11 items-center gap-2 rounded-lg bg-[#285648] px-4 text-sm font-semibold text-white hover:bg-[#183832] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#56846f]"
             >
-              <Plus className="w-4 h-4" /> New
+              <Plus className="size-4" /> New project
             </button>
           </div>
         </div>
@@ -234,10 +232,11 @@ export function ProjectLibrary() {
               <button
                 key={label}
                 onClick={() => setFilterStatus(isActive && key !== '' ? '' : key)}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium transition-all shadow-sm whitespace-nowrap ${isActive ? active : inactive}`}
+                aria-pressed={isActive}
+                className={`flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#56846f] ${isActive ? active : inactive}`}
               >
                 {label}
-                <span className={`text-xs font-semibold ${isActive ? 'opacity-80' : 'text-gray-400'}`}>
+                <span className="text-xs font-semibold">
                   {counts[key as keyof typeof counts]}
                 </span>
               </button>
@@ -247,24 +246,24 @@ export function ProjectLibrary() {
 
         {/* Search + sort row */}
         <div className="flex items-center gap-3">
-          <div className="relative flex-1">
+          <div className="relative min-w-0 flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
             <input
-              type="text"
+              type="search" aria-label="Search projects"
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               placeholder="Search projects…"
-              className="w-full pl-9 pr-8 py-2 text-sm bg-white border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder:text-gray-400"
+              className="min-h-11 w-full rounded-lg border border-[#a8b7ad] bg-white py-2 pl-9 pr-12 text-sm text-gray-900 placeholder:text-gray-700 focus-visible:outline-2 focus-visible:outline-[#56846f] [&::-webkit-search-cancel-button]:hidden"
             />
             {searchQuery && (
-              <button onClick={() => setSearchQuery('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+              <button onClick={() => setSearchQuery('')} aria-label="Clear search" className="absolute right-0 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-md text-gray-700 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-[#56846f]">
                 <X className="w-3.5 h-3.5" />
               </button>
             )}
           </div>
           <button
             onClick={() => setIsSearchOpen(true)}
-            className="hidden sm:flex items-center gap-1.5 px-3 py-2 text-xs text-gray-400 border border-gray-200 bg-white rounded-xl hover:bg-gray-50 transition-colors flex-none"
+            className="hidden min-h-11 flex-none items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 text-sm text-gray-700 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-[#56846f] sm:flex"
             title="Advanced search (⌘K)"
           >
             <Command className="w-3 h-3" /><span>K</span>
@@ -272,9 +271,10 @@ export function ProjectLibrary() {
           <div className="flex items-center gap-1.5 flex-none">
             <ArrowUpDown className="w-3.5 h-3.5 text-gray-300" />
             <select
+              aria-label="Sort projects"
               value={sortBy}
               onChange={e => setSortBy(e.target.value)}
-              className="text-xs bg-white border border-gray-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-700 cursor-pointer"
+              className="min-h-11 cursor-pointer rounded-lg border border-[#a8b7ad] bg-white px-2 text-sm text-gray-700 focus-visible:outline-2 focus-visible:outline-[#56846f] sm:px-3"
             >
               <option value="newest">Newest</option>
               <option value="oldest">Oldest</option>
@@ -287,13 +287,13 @@ export function ProjectLibrary() {
 
         {/* Count + clear */}
         <div className="flex items-center gap-2">
-          <p className="text-xs text-gray-400">
+          <p role="status" className="text-sm text-gray-700">
             {hasActiveFilters
               ? `${filteredProjects.length} of ${baseList.length} projects`
               : `${baseList.length} project${baseList.length !== 1 ? 's' : ''}`}
           </p>
           {hasActiveFilters && (
-            <button onClick={handleClearFilters} className="text-xs text-blue-600 hover:underline">
+            <button onClick={handleClearFilters} className="min-h-11 rounded-md px-2 text-sm font-medium text-gray-800 hover:underline focus-visible:outline-2 focus-visible:outline-[#56846f]">
               Clear filters
             </button>
           )}
@@ -301,9 +301,9 @@ export function ProjectLibrary() {
 
         {/* Project list */}
         {isLoading ? (
-          <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden divide-y divide-gray-50">
+          <div role="status" aria-label="Loading projects" className="divide-y divide-gray-50 overflow-hidden rounded-xl border border-gray-200 bg-white">
             {Array.from({ length: 5 }).map((_, i) => (
-              <div key={i} className="px-5 py-4 flex items-center gap-4 animate-pulse">
+              <div key={i} className="flex items-center gap-4 px-5 py-4 motion-safe:animate-pulse">
                 <div className="w-0.5 h-10 bg-gray-200 rounded-full" />
                 <div className="flex-1 space-y-2">
                   <div className="h-3.5 bg-gray-200 rounded w-48" />
@@ -316,6 +316,11 @@ export function ProjectLibrary() {
               </div>
             ))}
           </div>
+        ) : status === 'error' ? (
+          <section className="rounded-xl border border-gray-200 bg-white p-6">
+            <h2 className="text-lg font-semibold text-gray-900">Couldn’t load projects</h2>
+            <button onClick={() => void reload().catch(() => toast.error('Projects could not be loaded.'))} className="mt-3 min-h-11 rounded-lg border border-[#a8b7ad] px-4 text-sm font-semibold text-gray-800 focus-visible:outline-2 focus-visible:outline-[#56846f]">Try again</button>
+          </section>
         ) : filteredProjects.length > 0 ? (
           <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden">
             <div className="divide-y divide-gray-50">
@@ -339,22 +344,22 @@ export function ProjectLibrary() {
             </div>
           </div>
         ) : (
-          <div className="flex flex-col items-center justify-center py-20 text-center bg-white border border-gray-200 rounded-2xl">
+          <div className="flex flex-col items-start rounded-xl border border-gray-200 bg-white p-6 sm:p-9">
             <div className="w-12 h-12 rounded-2xl bg-gray-100 flex items-center justify-center mb-4">
-              <FolderOpen className="w-6 h-6 text-gray-400" />
+              <FolderOpen className="size-5 text-[#44695a] dark:text-[#b7d1bf]" />
             </div>
-            <h3 className="font-semibold text-gray-700 mb-1">No projects found</h3>
-            <p className="text-sm text-gray-400 mb-4 max-w-xs">
+            <h2 className="mb-1 text-lg font-semibold text-gray-900">{projectList.length ? 'No matching projects' : 'No projects yet'}</h2>
+            <p className="mb-4 max-w-sm break-words text-sm text-gray-700">
               {searchQuery
                 ? `No results for "${searchQuery}".`
-                : 'No projects match the current filters.'}
+                : hasActiveFilters ? 'No projects match the current filters.' : 'Create a project to organize tasks, sources, and drafts together.'}
             </p>
-            {hasActiveFilters && (
+            {(hasActiveFilters || !projectList.length) && (
               <button
-                onClick={handleClearFilters}
-                className="px-4 py-2 text-sm text-blue-600 border border-blue-200 rounded-lg hover:bg-blue-50 transition-colors"
+                onClick={hasActiveFilters ? handleClearFilters : () => setIsCreateOpen(true)}
+                className="min-h-11 rounded-lg border border-[#a8b7ad] px-4 text-sm font-semibold text-gray-800 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-[#56846f]"
               >
-                Clear all filters
+                {hasActiveFilters ? 'Clear all filters' : 'Create project'}
               </button>
             )}
           </div>

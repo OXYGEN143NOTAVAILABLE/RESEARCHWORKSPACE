@@ -576,7 +576,7 @@ export function PaperWorkspace() {
 
   if (!project || !section || paperStatus !== 'ready') {
     return (
-      <div className="h-screen flex items-center justify-center bg-gray-50">
+      <div className="flex min-h-[calc(100dvh-3.5rem)] items-center justify-center bg-gray-50">
         <div className="text-center">
           <p role="status" className="text-gray-600 mb-4">{projectStatus === 'loading' || paperStatus === 'loading' ? 'Loading section…' : projectStatus === 'error' || paperStatus === 'error' ? 'Section could not be loaded.' : 'Section not found.'}</p>
           <button onClick={() => navigate(-1)} className="text-sm text-blue-600 hover:underline">Go back</button>
@@ -586,7 +586,7 @@ export function PaperWorkspace() {
   }
 
   return (
-    <div className="h-screen flex flex-col bg-gray-50 overflow-hidden">
+    <div className="flex h-[calc(100dvh-3.5rem)] flex-col overflow-hidden bg-gray-50">
 
       {/* ── Top bar ── */}
       <header className="flex-none bg-white border-b border-gray-200 px-4 py-2.5 flex items-center gap-3">

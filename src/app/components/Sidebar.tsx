@@ -1,108 +1,77 @@
-import React, { useState } from 'react';
-import { useNavigate, useLocation } from 'react-router';
-import { Home, FolderOpen, Library, LogOut, X } from 'lucide-react';
-import { ProfileModal } from './ProfileModal';
+import { Link, useLocation } from 'react-router';
+import { LayoutGrid, FolderOpen, Library, LogOut, X, ChevronsUpDown } from 'lucide-react';
 import { signOut } from '../utils/api';
 import { useCurrentUser } from '../context/CurrentUser';
+import { WorkspaceMark } from './WorkspaceIdentity';
 
 const NAV = [
-  { label: 'Home',     path: '/',         icon: Home },
+  { label: 'Overview', path: '/',         icon: LayoutGrid },
   { label: 'Projects', path: '/projects', icon: FolderOpen },
   { label: 'Library',  path: '/library',  icon: Library },
 ] as const;
 
 interface SidebarProps {
-  isOpen: boolean;
-  onClose: () => void;
+  onClose?: () => void;
+  onProfile: () => void;
 }
 
-export function Sidebar({ isOpen, onClose }: SidebarProps) {
-  const navigate = useNavigate();
+export function Sidebar({ onClose, onProfile }: SidebarProps) {
   const { pathname } = useLocation();
-  const [isProfileOpen, setIsProfileOpen] = useState(false);
   const currentUser = useCurrentUser();
 
   const isActive = (path: string) =>
-    path === '/' ? pathname === '/' : pathname.startsWith(path);
-
-  const goTo = (path: string) => {
-    navigate(path);
-    onClose();
-  };
+    path === '/' ? pathname === '/' : pathname === path || (path === '/projects' && pathname.startsWith('/project/'));
 
   return (
-    <>
-      {/* Backdrop */}
-      <div
-        className={`fixed inset-0 bg-black/20 z-50 transition-opacity duration-200 ${
-          isOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
-        }`}
-        onClick={onClose}
-      />
-
-      {/* Drawer panel */}
-      <div
-        className={`fixed left-0 top-0 h-screen w-64 bg-white shadow-xl z-50 flex flex-col transform transition-transform duration-300 ease-out ${
-          isOpen ? 'translate-x-0' : '-translate-x-full'
-        }`}
-      >
-        {/* Header row */}
-        <div className="flex items-center justify-between px-4 pt-5 pb-4 flex-none">
-          <button onClick={() => goTo('/')} className="text-left hover:opacity-75 transition-opacity min-w-0">
-            <p className="text-sm font-semibold text-gray-800 tracking-tight leading-tight">Research Workspace</p>
-            <p className="text-[11px] text-gray-400 mt-0.5">Student Portal · Spring 2026</p>
-          </button>
-          <button
-            onClick={onClose}
-            className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400 transition-colors flex-none ml-2"
-          >
-            <X className="w-4 h-4" />
-          </button>
+      <div className="flex h-full min-h-0 flex-col bg-[#183832] text-[#f5f5e9]">
+        <div className="flex items-center gap-1 px-4 pb-6 pt-5">
+          <Link to="/" onClick={onClose} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg focus-visible:outline-2 focus-visible:outline-[#d9e4b9]">
+            <WorkspaceMark light />
+            <span className="text-sm font-semibold leading-tight tracking-tight">Research<br />Workspace</span>
+          </Link>
+          {onClose && <button onClick={onClose} aria-label="Close workspace navigation" className="grid size-11 shrink-0 place-items-center rounded-lg hover:bg-[#294b41] focus-visible:outline-2 focus-visible:outline-[#d9e4b9]"><X className="size-4" /></button>}
         </div>
 
-        {/* Nav */}
-        <nav className="flex-1 px-3 space-y-0.5 overflow-y-auto">
+        <nav aria-label="Primary navigation" className="flex-1 space-y-1 overflow-y-auto px-3">
+          <p className="px-3 pb-2 text-sm font-medium text-[#c0d1c2]">Workspace</p>
           {NAV.map(({ label, path, icon: Icon }) => (
-            <button
+            <Link
               key={path}
-              onClick={() => goTo(path)}
-              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors text-left ${
+              to={path} onClick={onClose} aria-current={isActive(path) ? 'page' : undefined}
+              className={`relative flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-[#d9e4b9] ${
                 isActive(path)
-                  ? 'bg-blue-50 text-blue-700'
-                  : 'text-gray-600 hover:bg-gray-100 hover:text-gray-800'
+                  ? 'bg-[#dfe8cd] text-[#1c3b31]'
+                  : 'text-[#e4eee1] hover:bg-[#294b41]'
               }`}
             >
-              <Icon className={`w-4 h-4 flex-none ${isActive(path) ? 'text-blue-500' : 'text-gray-400'}`} />
+              <Icon className="size-4 shrink-0" aria-hidden="true" />
               {label}
-            </button>
+            </Link>
           ))}
         </nav>
 
-        {/* Profile */}
-        <div className="px-3 py-3 border-t border-gray-100 space-y-0.5 flex-none">
+        <div className="shrink-0 space-y-1 border-t border-[#47655b] p-3">
           <button
-            onClick={() => { setIsProfileOpen(true); onClose(); }}
-            className="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-gray-100 transition-colors text-left"
+            onClick={onProfile}
+            className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-[#294b41] focus-visible:outline-2 focus-visible:outline-[#d9e4b9]"
           >
-            <div className="w-7 h-7 rounded-full bg-indigo-100 flex items-center justify-center flex-none">
-              <span className="text-indigo-700 font-semibold text-[11px]">{currentUser.initials}</span>
+            <div className="grid size-8 shrink-0 place-items-center rounded-full bg-[#dfe8cd] text-sm font-semibold text-[#1c3b31]" aria-hidden="true">
+              {currentUser.initials}
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium text-gray-700 leading-tight truncate">{currentUser.name}</p>
-              <p className="text-[10px] text-gray-400 leading-tight">Student</p>
+              <p className="truncate text-sm font-medium">{currentUser.name}</p>
+              <p className="text-sm text-[#c0d1c2]">Profile</p>
             </div>
+            <ChevronsUpDown className="size-4 shrink-0 text-[#c0d1c2]" />
           </button>
           <button
             onClick={signOut}
-            className="w-full flex items-center gap-3 px-3 py-1.5 rounded-lg text-sm text-red-400 hover:bg-red-50 hover:text-red-600 transition-colors text-left"
+            className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm text-[#e4eee1] hover:bg-[#294b41] focus-visible:outline-2 focus-visible:outline-[#d9e4b9]"
           >
             <LogOut className="w-4 h-4 flex-none" />
             Sign out
           </button>
         </div>
       </div>
-
-      <ProfileModal isOpen={isProfileOpen} onClose={() => setIsProfileOpen(false)} />
-    </>
   );
 }

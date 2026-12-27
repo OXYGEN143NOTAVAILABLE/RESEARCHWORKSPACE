@@ -16,6 +16,7 @@ import { usePaperSections } from '../context/AppStore';
 import { toast } from 'sonner';
 import { getActivity, readKV, type ActivityEntry } from '../utils/api';
 import { useAuth } from '../context/AuthContext';
+import { PaperIllustration } from './WorkspaceIdentity';
 
 // ─── helpers ────────────────────────────────────────────────────────────────
 
@@ -26,9 +27,8 @@ function greeting() {
   return 'Good evening';
 }
 
-const TODAY = new Date().toLocaleDateString('en-US', {
-  weekday: 'long', month: 'long', day: 'numeric',
-});
+const actionClass = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#285648] px-4 text-sm font-semibold text-white hover:bg-[#183832] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#56846f] dark:bg-[#cfe2c7] dark:text-[#183832] dark:hover:bg-[#e1ecd9]';
+const secondaryClass = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-[#a8b7ad] bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#56846f] dark:border-[#667b6f]';
 
 const FIELD_GRAD: Record<string, string> = {
   'Computer Science':      'from-blue-400 to-indigo-500',
@@ -92,10 +92,10 @@ function PanelHeader({
   right?: React.ReactNode;
 }) {
   return (
-    <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
-      <div className="flex items-center gap-1.5">
-        <Icon className="w-3.5 h-3.5 text-gray-400" />
-        <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">{title}</p>
+    <div className="flex min-h-14 items-center justify-between gap-3 border-b border-gray-200 px-4 sm:px-5">
+      <div className="flex min-w-0 items-center gap-2.5">
+        <Icon className="size-4 shrink-0 text-[#466958] dark:text-[#b7d1bf]" />
+        <h2 className="text-base font-semibold tracking-tight text-gray-900">{title}</h2>
       </div>
       {right}
     </div>
@@ -115,16 +115,16 @@ function QuickActions({
     <div className="flex gap-2 flex-wrap">
       <button
         onClick={onNewProject}
-        className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-xl transition-colors shadow-sm"
+        className={actionClass}
       >
-        <Plus className="w-4 h-4" /> New Project
+        <Plus className="size-4" /> New project
       </button>
       <button
         onClick={onSearch}
-        className="flex items-center gap-2 px-4 py-2.5 bg-white hover:bg-gray-50 text-gray-500 text-sm rounded-xl border border-gray-200 transition-colors"
+        className={secondaryClass}
       >
-        <Search className="w-3.5 h-3.5" />
-        <span className="text-xs">Search projects</span>
+        <Folder className="size-4" />
+        Browse projects
       </button>
     </div>
   );
@@ -137,40 +137,24 @@ function StatsRow({
 }: {
   openTasks: number;
   activeProjects: number;
-  paperPct: number;
+  paperPct: string;
 }) {
   return (
-    <div className="grid grid-cols-3 gap-3">
-      <div className="bg-white border border-gray-200 rounded-2xl px-4 py-3.5 flex items-center gap-3">
-        <div className="w-8 h-8 rounded-xl bg-blue-50 flex items-center justify-center flex-none">
-          <Circle className="w-4 h-4 text-blue-400" />
+    <dl className="grid grid-cols-1 gap-3 min-[440px]:grid-cols-3">
+      {[
+        { label: 'Open tasks', value: openTasks, icon: CheckCircle2 },
+        { label: 'Active projects', value: activeProjects, icon: Folder },
+        { label: 'Paper sections filled', value: paperPct, icon: FileText },
+      ].map(({ label, value, icon: Icon }) => (
+        <div key={label} className="flex min-w-0 items-center gap-3 rounded-xl border border-gray-200 bg-white p-4 min-[440px]:flex-col min-[440px]:items-start xl:flex-row xl:items-center">
+          <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[#ecf1e7] text-[#365c4b]" aria-hidden="true"><Icon className="size-[18px]" /></span>
+          <div className="min-w-0">
+            <dt className="text-sm leading-tight text-gray-700">{label}</dt>
+            <dd className="mt-1 text-2xl font-semibold leading-none tracking-tight text-gray-900 tabular-nums">{value}</dd>
+          </div>
         </div>
-        <div className="min-w-0">
-          <p className="text-xl font-bold text-gray-800 leading-none tabular-nums">{openTasks}</p>
-          <p className="text-[10px] text-gray-400 mt-1 leading-none">open tasks</p>
-        </div>
-      </div>
-
-      <div className="bg-white border border-gray-200 rounded-2xl px-4 py-3.5 flex items-center gap-3">
-        <div className="w-8 h-8 rounded-xl bg-green-50 flex items-center justify-center flex-none">
-          <Activity className="w-4 h-4 text-green-500" />
-        </div>
-        <div className="min-w-0">
-          <p className="text-xl font-bold text-gray-800 leading-none tabular-nums">{activeProjects}</p>
-          <p className="text-[10px] text-gray-400 mt-1 leading-none">active projects</p>
-        </div>
-      </div>
-
-      <div className="bg-white border border-gray-200 rounded-2xl px-4 py-3.5 flex items-center gap-3">
-        <div className="w-8 h-8 rounded-xl bg-indigo-50 flex items-center justify-center flex-none">
-          <FileText className="w-4 h-4 text-indigo-400" />
-        </div>
-        <div className="min-w-0">
-          <p className="text-xl font-bold text-gray-800 leading-none tabular-nums">{paperPct}%</p>
-          <p className="text-[10px] text-gray-400 mt-1 leading-none">paper progress</p>
-        </div>
-      </div>
-    </div>
+      ))}
+    </dl>
   );
 }
 
@@ -192,7 +176,7 @@ function ContinueWorking({ project }: { project: ResearchProject }) {
   return (
     <button
       onClick={handleContinue}
-      className="w-full text-left bg-white border border-gray-200 rounded-2xl overflow-hidden hover:shadow-md hover:border-gray-300 transition-all group"
+      className="group w-full overflow-hidden rounded-xl border border-gray-200 bg-white text-left hover:border-[#729483] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#56846f]"
     >
       <div className={`h-1 bg-gradient-to-r ${grad}`} />
       <div className="p-4 flex items-start gap-4">
@@ -246,17 +230,16 @@ function OpenTasks({
         icon={CheckCircle2}
         title="Open Tasks"
         right={
-          <span className="text-[10px] font-medium text-gray-400 bg-gray-100 px-2 py-0.5 rounded-full">
+          <span className="rounded-full bg-[#eaf0e5] px-2.5 py-1 text-xs font-semibold text-[#355345]">
             {allOpen.length} remaining
           </span>
         }
       />
 
       {open.length === 0 ? (
-        <div className="py-10 text-center">
-          <CheckCircle2 className="w-8 h-8 text-green-200 mx-auto mb-2" />
-          <p className="text-sm font-medium text-gray-500">All caught up!</p>
-          <p className="text-xs text-gray-400">No open tasks right now.</p>
+        <div className="px-5 py-6">
+          <p className="text-sm font-semibold text-gray-900">No open tasks</p>
+          <p className="mt-1 text-sm text-gray-700">Tasks you add to a project will appear here until they’re completed.</p>
         </div>
       ) : (
         <div className="divide-y divide-gray-50">
@@ -269,6 +252,7 @@ function OpenTasks({
               <div key={key}>
                 <button
                   onClick={() => toggle(key)}
+                  aria-expanded={isExpanded}
                   className={`w-full flex items-center gap-3 px-4 py-3 transition-colors text-left group ${
                     isExpanded ? 'bg-gray-50' : 'hover:bg-gray-50'
                   }`}
@@ -374,7 +358,7 @@ function SectionMap({ project }: { project: ResearchProject }) {
         right={
           <button
             onClick={() => navigate(`/project/${project.id}?tab=paper`)}
-            className="flex items-center gap-1 text-[10px] text-blue-600 hover:text-blue-700 transition-colors"
+            className="flex min-h-11 items-center gap-1 rounded-md px-2 text-sm font-semibold text-gray-800 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-[#56846f]"
           >
             Open <ChevronRight className="w-3 h-3" />
           </button>
@@ -391,7 +375,8 @@ function SectionMap({ project }: { project: ResearchProject }) {
             return (
               <button
                 key={section.id}
-                onClick={() => navigate(`/project/${project.id}?tab=paper`)}
+                onClick={() => navigate(filled ? `/project/${project.id}/paper/${section.id}` : `/project/${project.id}?tab=paper`)}
+                aria-label={`${section.title}, ${filled ? `version ${current.versionNumber}` : 'no version yet'}`}
                 title={section.title}
                 className={`relative rounded-xl overflow-hidden transition-all text-left group ${
                   filled ? 'hover:shadow-sm hover:scale-[1.02]' : 'hover:border-gray-300'
@@ -553,13 +538,14 @@ function TeamActivity({ myProjects }: { myProjects: ResearchProject[]; currentUs
 
 export function HomePage() {
   const navigate = useNavigate();
-  const { projects: projectList, addProject } = useProjects();
+  const { projects: projectList, addProject, status, reload } = useProjects();
   const currentUser = useCurrentUser();
   const { user } = useAuth();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
 
   const myProjects = projectList;
   const activeProject = myProjects.find(p => p.status === 'Active') ?? myProjects[0];
+  const [paperSections, , paperStatus] = usePaperSections(activeProject?.id ?? 0);
 
   const [taskMap, setTaskMap] = useState<Record<number, Task[]>>({});
   useEffect(() => {
@@ -577,7 +563,8 @@ export function HomePage() {
 
   const openTaskCount = allMyTasks.filter(t => t.status !== 'Completed').length;
   const activeCount = myProjects.filter(p => p.status === 'Active').length;
-  const paperPct = activeProject?.progress ?? 0;
+  const paperPct = paperStatus === 'ready' ? `${paperSections.filter(section => section.versions.length > 0).length}/${paperSections.length}` : '—';
+  const today = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
 
   const handleConfirmCreate = async (data: { title: string; description: string; field: string }) => {
     const newProject = await addProject(data, { name: currentUser.name, initials: currentUser.initials });
@@ -586,25 +573,44 @@ export function HomePage() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <main className="py-8 px-6 max-w-5xl mx-auto">
-        <div className="space-y-5">
+    <div className="min-h-[calc(100dvh-3.5rem)]">
+      <main className="mx-auto max-w-7xl px-4 py-7 sm:px-8 sm:py-10">
+        <div className="space-y-6">
 
           {/* Greeting */}
-          <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
-            <div>
-              <p className="text-xs text-gray-400">{TODAY}</p>
-              <h1 className="text-2xl sm:text-3xl font-semibold text-gray-800 mt-0.5">
+          <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-[#496658] dark:text-[#b7d1bf]">{today}</p>
+              <h1 className="mt-2 break-words font-serif text-4xl leading-tight tracking-tight text-gray-900 sm:text-5xl">
                 {greeting()}, {currentUser.name.split(' ')[0]}
               </h1>
+              <p className="mt-2 text-sm text-gray-700">Pick up a draft, check your tasks, or start a new project.</p>
             </div>
-            <QuickActions
+            {activeProject && <QuickActions
               onNewProject={() => setIsCreateOpen(true)}
               onSearch={() => navigate('/projects')}
-            />
+            />}
           </div>
 
-          {/* Stats strip */}
+          {status === 'error' ? (
+            <section className="rounded-xl border border-gray-200 bg-white p-6">
+              <h2 className="text-lg font-semibold text-gray-900">Projects couldn’t be loaded</h2>
+              <p className="mb-4 mt-1 text-sm text-gray-700">Try loading your workspace again.</p>
+              <button className={secondaryClass} onClick={() => void reload().catch(() => toast.error('Projects could not be loaded.'))}>Retry</button>
+            </section>
+          ) : status === 'loading' ? (
+            <p role="status" className="rounded-xl border border-gray-200 bg-white p-6 text-sm text-gray-700">Loading workspace…</p>
+          ) : !activeProject ? (
+            <section aria-labelledby="first-project-title" className="relative grid min-h-72 overflow-hidden rounded-2xl bg-[#183832] p-6 text-[#f5f5e9] sm:p-9 md:grid-cols-[1.1fr_1fr] md:items-center">
+              <div className="relative z-10 max-w-lg">
+                <p className="mb-3 text-sm font-semibold uppercase tracking-wider text-[#dce6bd]">Getting started</p>
+                <h2 id="first-project-title" className="font-serif text-4xl leading-[1.04] tracking-tight sm:text-5xl">Start your first research project</h2>
+                <p className="mb-6 mt-4 max-w-md text-sm leading-6 text-[#e0eade]">A project gives you one place to organize tasks, save sources, and keep a version history for your paper.</p>
+                <button onClick={() => setIsCreateOpen(true)} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[#dfe8cd] px-4 text-sm font-semibold text-[#183832] hover:bg-[#f0f4df] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e5ecd4]"><Plus className="size-4" /> Create project</button>
+              </div>
+              <PaperIllustration className="mx-auto mt-5 h-auto max-h-60 w-full max-w-sm md:mt-0" />
+            </section>
+          ) : <>
           <StatsRow
             openTasks={openTaskCount}
             activeProjects={activeCount}
@@ -612,31 +618,23 @@ export function HomePage() {
           />
 
           {/* Two-column layout */}
-          <div className="grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-5 items-start">
+          <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(260px,0.67fr)]">
 
             {/* ── Left ── */}
             <div className="space-y-5">
               {activeProject && <ContinueWorking project={activeProject} />}
               <OpenTasks tasks={allMyTasks} projectMap={projectMap} />
-              {activeProject && (
-                <div className="lg:hidden">
-                  <SectionMap project={activeProject} />
-                </div>
-              )}
             </div>
 
             {/* ── Right ── */}
             <div className="space-y-5">
-              {activeProject && (
-                <div className="hidden lg:block">
-                  <SectionMap project={activeProject} />
-                </div>
-              )}
+              <SectionMap project={activeProject} />
               <MyProjects myProjects={myProjects} taskMap={taskMap} />
               <TeamActivity myProjects={myProjects} currentUserName={currentUser.name} />
             </div>
 
           </div>
+          </>}
         </div>
       </main>
 

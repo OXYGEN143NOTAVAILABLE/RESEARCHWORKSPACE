@@ -1,10 +1,14 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { BookOpen, Eye, EyeOff, Loader2 } from 'lucide-react';
+import { Eye, EyeOff, Loader2 } from 'lucide-react';
+import { PaperIllustration, WorkspaceMark } from './WorkspaceIdentity';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 
 type Mode = 'signin' | 'signup' | 'forgot';
+const fieldClass = 'min-h-12 w-full rounded-lg border border-[#a8b6ab] bg-[#fcfdf9] px-3.5 text-sm text-[#213a30] placeholder:text-[#536a5f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3c735e]';
+const submitClass = 'flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-[#224e40] px-4 text-sm font-semibold text-white hover:bg-[#183832] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3c735e] disabled:cursor-wait';
+const linkClass = 'inline-flex min-h-11 items-center justify-center rounded-md px-2 text-sm font-semibold text-[#285d4b] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-[#3c735e]';
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -76,38 +80,37 @@ export function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-indigo-50/30 to-slate-100 flex items-center justify-center p-4">
-      {/* Background grid pattern */}
-      <div
-        className="absolute inset-0 opacity-[0.03]"
-        style={{
-          backgroundImage: 'linear-gradient(#6366f1 1px, transparent 1px), linear-gradient(to right, #6366f1 1px, transparent 1px)',
-          backgroundSize: '40px 40px',
-        }}
-      />
-
-      <div className="relative w-full max-w-md">
-        {/* Logo */}
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-12 h-12 bg-indigo-600 rounded-2xl mb-4 shadow-lg shadow-indigo-200">
-            <BookOpen className="w-6 h-6 text-white" />
-          </div>
-          <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Research Workspace</h1>
-          <p className="text-sm text-gray-500 mt-1">Organize your research, collaborate with your team</p>
+    <main className="grid min-h-dvh bg-[#f7f7ef] text-[#20392f] lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <aside className="hidden min-w-0 flex-col justify-between overflow-hidden bg-[#183832] p-10 text-[#f5f5e9] lg:flex xl:p-14">
+        <div className="flex items-center gap-3 text-sm font-semibold"><WorkspaceMark light /> Research Workspace</div>
+        <div className="mx-auto w-full max-w-xl py-9">
+          <p className="mb-4 text-sm font-semibold tracking-widest text-[#dce6bd] uppercase">For student researchers</p>
+          <h2 className="max-w-[12ch] font-serif text-5xl leading-[1.03] tracking-tight xl:text-7xl">From first notes to final paper.</h2>
+          <p className="mt-5 max-w-sm text-base leading-relaxed text-[#d6e3d7]">Keep your projects, sources, and paper drafts together as your research takes shape.</p>
+          <PaperIllustration className="ml-auto mt-5 h-auto max-h-72 w-full max-w-md" />
         </div>
-
-        {/* Card */}
-        <div className="bg-white rounded-2xl shadow-xl shadow-gray-200/60 border border-gray-100 p-8">
+        <div className="border-t border-[#55776b] pt-5 text-sm text-[#d6e3d7]">Projects <span aria-hidden="true" className="px-1.5">/</span> Paper versions <span aria-hidden="true" className="px-1.5">/</span> Personal library</div>
+      </aside>
+      <div className="flex min-w-0 items-center justify-center px-5 py-8 sm:p-10">
+        <div className="w-full max-w-[420px]">
+          <div className="mb-8 flex items-center gap-3 text-sm font-semibold lg:hidden"><WorkspaceMark /> Research Workspace</div>
+          <div className="mb-6">
+            <p className="mb-2 text-sm font-semibold text-[#4c685b]">Your research workspace</p>
+            <h1 className="font-serif text-4xl leading-tight tracking-tight">{signupSuccess || resetSent ? 'Check your inbox' : mode === 'signup' ? 'Create your account' : mode === 'forgot' ? 'Reset your password' : 'Welcome back'}</h1>
+            {mode === 'signin' && <p className="mt-2 text-sm text-[#4c6258]">Sign in to pick up where you left off.</p>}
+          </div>
+        <div className="rounded-2xl border border-[#d8e0d4] bg-[#fffefa] p-5 sm:p-7">
           {/* Tab switcher — hidden on forgot */}
-          {mode !== 'forgot' && (
-            <div className="flex bg-gray-100 rounded-xl p-1 mb-6">
+          {mode !== 'forgot' && !signupSuccess && (
+            <div className="mb-6 flex rounded-lg bg-[#ecf0e7] p-1">
               <button
                 type="button"
                 onClick={() => switchMode('signin')}
-                className={`flex-1 py-2 text-sm font-medium rounded-lg transition-all ${
+                aria-pressed={mode === 'signin'}
+                className={`min-h-11 flex-1 rounded-md text-sm font-semibold focus-visible:outline-2 focus-visible:outline-[#3c735e] ${
                   mode === 'signin'
-                    ? 'bg-white text-gray-900 shadow-sm'
-                    : 'text-gray-500 hover:text-gray-700'
+                    ? 'bg-[#fffefa] text-[#1a3b31] shadow-sm'
+                    : 'text-[#4c6258] hover:text-[#1a3b31]'
                 }`}
               >
                 Sign in
@@ -115,10 +118,11 @@ export function LoginPage() {
               <button
                 type="button"
                 onClick={() => switchMode('signup')}
-                className={`flex-1 py-2 text-sm font-medium rounded-lg transition-all ${
+                aria-pressed={mode === 'signup'}
+                className={`min-h-11 flex-1 rounded-md text-sm font-semibold focus-visible:outline-2 focus-visible:outline-[#3c735e] ${
                   mode === 'signup'
-                    ? 'bg-white text-gray-900 shadow-sm'
-                    : 'text-gray-500 hover:text-gray-700'
+                    ? 'bg-[#fffefa] text-[#1a3b31] shadow-sm'
+                    : 'text-[#4c6258] hover:text-[#1a3b31]'
                 }`}
               >
                 Create account
@@ -138,30 +142,30 @@ export function LoginPage() {
                 <p className="text-sm text-gray-500 mb-6">
                   Check <span className="font-medium text-gray-700">{email}</span> for a link to reset your password.
                 </p>
-                <button type="button" onClick={() => switchMode('signin')} className="text-sm text-indigo-600 hover:text-indigo-700 font-medium">
+                <button type="button" onClick={() => switchMode('signin')} className={linkClass}>
                   Back to sign in
                 </button>
               </div>
             ) : (
               <form onSubmit={handleForgot} className="space-y-4">
                 <div className="mb-1">
-                  <h3 className="text-base font-semibold text-gray-900">Reset your password</h3>
-                  <p className="text-sm text-gray-500 mt-1">Enter your email and we'll send a reset link.</p>
+                  <p className="text-sm text-[#4c6258]">Enter your email and we’ll send you a reset link.</p>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1.5">Email address</label>
+                  <label htmlFor="reset-email" className="mb-1.5 block text-sm font-medium">Email address</label>
                   <input
+                    id="reset-email"
                     type="email"
                     value={email}
                     onChange={e => setEmail(e.target.value)}
                     placeholder="you@university.edu"
                     autoComplete="email"
                     required
-                    className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-gray-200 bg-gray-50 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent focus:bg-white transition-all"
+                    className={fieldClass}
                   />
                 </div>
                 {error && (
-                  <div className="flex items-start gap-2.5 p-3 bg-red-50 border border-red-100 rounded-xl text-sm text-red-700">
+                  <div role="alert" className="flex items-start gap-2.5 p-3 bg-red-50 border border-red-100 rounded-xl text-sm text-red-700">
                     <svg className="w-4 h-4 mt-0.5 flex-none text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
@@ -171,12 +175,12 @@ export function LoginPage() {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-xl transition-colors flex items-center justify-center gap-2 shadow-sm shadow-indigo-200"
+                  className={submitClass}
                 >
                   {loading && <Loader2 className="w-4 h-4 animate-spin" />}
                   {loading ? 'Sending…' : 'Send reset link'}
                 </button>
-                <button type="button" onClick={() => switchMode('signin')} className="w-full text-sm text-gray-500 hover:text-gray-700 py-1">
+                <button type="button" onClick={() => switchMode('signin')} className={`${linkClass} w-full`}>
                   Back to sign in
                 </button>
               </form>
@@ -196,7 +200,7 @@ export function LoginPage() {
               <button
                 type="button"
                 onClick={() => switchMode('signin')}
-                className="text-sm text-indigo-600 hover:text-indigo-700 font-medium"
+                className={linkClass}
               >
                 Back to sign in
               </button>
@@ -205,55 +209,59 @@ export function LoginPage() {
             <form onSubmit={handleSubmit} className="space-y-4">
               {mode === 'signup' && (
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                  <label htmlFor="account-name" className="mb-1.5 block text-sm font-medium">
                     Full name
                   </label>
                   <input
+                    id="account-name"
                     type="text"
                     value={name}
                     onChange={e => setName(e.target.value)}
                     placeholder="Your full name"
                     autoComplete="name"
                     required
-                    className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-gray-200 bg-gray-50 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent focus:bg-white transition-all"
+                    className={fieldClass}
                   />
                 </div>
               )}
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                <label htmlFor="account-email" className="mb-1.5 block text-sm font-medium">
                   Email address
                 </label>
                 <input
+                  id="account-email"
                   type="email"
                   value={email}
                   onChange={e => setEmail(e.target.value)}
                   placeholder="you@university.edu"
                   autoComplete="email"
                   required
-                  className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-gray-200 bg-gray-50 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent focus:bg-white transition-all"
+                  className={fieldClass}
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                <label htmlFor="account-password" className="mb-1.5 block text-sm font-medium">
                   Password
                 </label>
                 <div className="relative">
                   <input
+                    id="account-password"
                     type={showPassword ? 'text' : 'password'}
                     value={password}
                     onChange={e => setPassword(e.target.value)}
                     placeholder={mode === 'signup' ? 'At least 6 characters' : 'Your password'}
                     autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
                     required
-                    className="w-full px-3.5 py-2.5 pr-10 text-sm rounded-xl border border-gray-200 bg-gray-50 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent focus:bg-white transition-all"
+                    minLength={mode === 'signup' ? 6 : undefined}
+                    className={`${fieldClass} pr-14`}
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(v => !v)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
-                    tabIndex={-1}
+                    className="absolute right-0.5 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-md text-[#4c6258] hover:bg-[#ecf0e7] focus-visible:outline-2 focus-visible:outline-[#3c735e]"
+                    aria-label="Show password" aria-pressed={showPassword}
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -261,7 +269,7 @@ export function LoginPage() {
               </div>
 
               {error && (
-                <div className="flex items-start gap-2.5 p-3 bg-red-50 border border-red-100 rounded-xl text-sm text-red-700">
+                <div role="alert" className="flex items-start gap-2.5 p-3 bg-red-50 border border-red-100 rounded-xl text-sm text-red-700">
                   <svg className="w-4 h-4 mt-0.5 flex-none text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                   </svg>
@@ -272,7 +280,7 @@ export function LoginPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-xl transition-colors flex items-center justify-center gap-2 mt-2 shadow-sm shadow-indigo-200"
+                className={submitClass}
               >
                 {loading && <Loader2 className="w-4 h-4 animate-spin" />}
                 {loading
@@ -282,8 +290,8 @@ export function LoginPage() {
               </button>
 
               {mode === 'signup' && (
-                <p className="text-xs text-gray-400 text-center leading-relaxed">
-                  After creating your account, check your email for a confirmation link before signing in.
+                <p className="text-center text-sm leading-relaxed text-[#4c6258]">
+                  If email confirmation is required, we’ll send you an activation link.
                 </p>
               )}
 
@@ -292,7 +300,7 @@ export function LoginPage() {
                   <button
                     type="button"
                     onClick={() => switchMode('forgot')}
-                    className="text-xs text-indigo-500 hover:text-indigo-700 transition-colors"
+                    className={linkClass}
                   >
                     Forgot your password?
                   </button>
@@ -302,10 +310,8 @@ export function LoginPage() {
           )}
         </div>
 
-        <p className="text-center text-xs text-gray-400 mt-6">
-          Research Workspace &copy; {new Date().getFullYear()}
-        </p>
+        </div>
       </div>
-    </div>
+    </main>
   );
 }
