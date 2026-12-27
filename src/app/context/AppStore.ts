@@ -10,6 +10,7 @@ import { useState, useEffect } from 'react';
   document.head.appendChild(link);
 }());
 
+import { userId } from '../lib/userState';
 import { tasksByProject, Task } from '../data/tasks';
 import { resourcesByProject, Resource } from '../data/resources';
 import { inboxByProject, InboxItem } from '../data/inbox';
@@ -120,12 +121,12 @@ function makeGlobalStore<T>(seed: T, storeKey: string) {
   return { get, set, use };
 }
 
-const _tasksStore      = makeProjectStore<Task>(tasksByProject, 'tasks');
-const _resourcesStore  = makeProjectStore<Resource>(resourcesByProject, 'resources');
-const _inboxStore      = makeProjectStore<InboxItem>(inboxByProject, 'inbox');
-const _paperStore      = makeProjectStore<PaperSection>(paperByProject, 'paper');
-const _libraryStore    = makeGlobalStore<LibraryItem[]>([...seedLibraryItems], 'library:items');
-const _categoriesStore = makeGlobalStore<LibraryCategory[]>([...defaultCategories], 'library:categories');
+const _tasksStore      = makeProjectStore<Task>(tasksByProject, `${userId}:tasks`);
+const _resourcesStore  = makeProjectStore<Resource>(resourcesByProject, `${userId}:resources`);
+const _inboxStore      = makeProjectStore<InboxItem>(inboxByProject, `${userId}:inbox`);
+const _paperStore      = makeProjectStore<PaperSection>(paperByProject, `${userId}:paper`);
+const _libraryStore    = makeGlobalStore<LibraryItem[]>([...seedLibraryItems], `${userId}:library:items`);
+const _categoriesStore = makeGlobalStore<LibraryCategory[]>([...defaultCategories], `${userId}:library:categories`);
 
 export const useTasks             = (projectId: number) => _tasksStore.use(projectId);
 export const useResources         = (projectId: number) => _resourcesStore.use(projectId);

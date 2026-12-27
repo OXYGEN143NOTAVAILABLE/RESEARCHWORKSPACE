@@ -6,8 +6,9 @@ import { motion, AnimatePresence } from 'motion/react';
 import { CreateProjectModal } from './CreateProjectModal';
 import { SearchPanel } from './SearchPanel';
 import { ProjectSkeletonCard } from './ProjectSkeletonCard';
-import { ResearchProject, MY_STUDENT } from '../data/projects';
+import { ResearchProject } from '../data/projects';
 import { useProjects } from '../context/ProjectsContext';
+import { useCurrentUser } from '../context/CurrentUser';
 
 const statusFilters = [
   { key: '',          label: 'All',       active: 'bg-gray-800 text-white',   inactive: 'bg-white text-gray-700 border border-gray-200 hover:bg-gray-50' },
@@ -89,6 +90,7 @@ function ProjectRow({ project, onClick }: { project: ResearchProject; onClick: (
 
 export function ProjectLibrary() {
   const navigate = useNavigate();
+  const currentUser = useCurrentUser();
 
   const { projects: projectList, addProject } = useProjects();
   const [isLoading, setIsLoading] = useState(true);
@@ -126,7 +128,7 @@ export function ProjectLibrary() {
 
   const baseList = useMemo(
     () => viewMode === 'mine'
-      ? projectList.filter(p => p.members.some(m => m.name === MY_STUDENT.name))
+      ? projectList.filter(p => p.members.some(m => m.name === currentUser.name))
       : projectList,
     [projectList, viewMode]
   );

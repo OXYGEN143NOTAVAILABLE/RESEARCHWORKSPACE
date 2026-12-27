@@ -4,18 +4,20 @@ import {
   Users, FileText, CheckSquare, Link2,
   Activity, Clock, ChevronRight, LayoutGrid, Circle,
   CheckCircle2, AlertCircle, Eye, ChevronDown, FolderOpen, Inbox,
-  BookOpen, X,
+  BookOpen, X, Trash2,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { toast } from 'sonner';
 import { YourPaperTab } from './YourPaperTab';
 import { ResourcesTab } from './ResourcesTab';
 import { TasksTab } from './TasksTab';
 import { ActivityTab } from './ActivityTab';
 import { InboxTab } from './InboxTab';
-import { useProjects } from '../context/ProjectsContext';
+import { useProjects, updateProject, deleteProject } from '../context/ProjectsContext';
 import { paperByProject } from '../data/paper';
 import { tasksByProject } from '../data/tasks';
 import { activityByProject } from '../data/activity';
+import { getComments } from '../data/comments';
 
 const navTabs = [
   { key: 'overview',  label: 'Overview',   icon: LayoutGrid },
@@ -73,6 +75,12 @@ function OverviewTab({ projectId, onTabChange }: { projectId: number; onTabChang
   const totalTasks = (tasksByProject[projectId] ?? []).length;
   const doneTasks = (tasksByProject[projectId] ?? []).filter(t => t.status === 'Completed').length;
 
+  // Count open (unresolved) comment threads across all paper sections
+  const openComments = sections.reduce((sum, s) => {
+    const threads = getComments(projectId, s.id, s.title, '');
+    return sum + threads.filter(t => !t.resolved).length;
+  }, 0);
+
   return (
     <div className="space-y-5">
       {/* Stats row */}
@@ -80,7 +88,7 @@ function OverviewTab({ projectId, onTabChange }: { projectId: number; onTabChang
         {[
           { label: 'Sections filled', value: `${filledSections.length}/${sections.length}`, color: 'text-blue-600' },
           { label: 'Tasks done',      value: `${doneTasks}/${totalTasks}`,                  color: 'text-green-600' },
-          { label: 'Open comments',   value: '4',                                            color: 'text-amber-600' },
+          { label: 'Open comments',   value: String(openComments),                           color: 'text-amber-600' },
           { label: 'Team members',    value: String(projects.find(p => p.id === projectId)?.members.length ?? 0), color: 'text-indigo-600' },
         ].map(stat => (
           <div key={stat.label} className="bg-white border border-gray-200 rounded-xl p-4">
@@ -223,6 +231,8 @@ export function ProjectWorkspace() {
   const [activeTab, setActiveTab] = useState(initialTab);
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [resourcesOpen, setResourcesOpen] = useState(false);
+  const [editingProgress, setEditingProgress] = useState(false);
+  const [deleteConfirm, setDeleteConfirm] = useState(false);
   const switcherRef = useRef<HTMLDivElement>(null);
 
   const project = projects.find(p => p.id === Number(id));
@@ -326,12 +336,30 @@ export function ProjectWorkspace() {
           {/* Progress + members */}
           <div className="flex items-center gap-3 flex-none">
             <div className="hidden sm:flex flex-col items-end gap-1">
-              <div className="flex items-center gap-2">
-                <div className="w-20 h-1.5 bg-gray-100 rounded-full overflow-hidden">
-                  <div className={`h-full bg-gradient-to-r ${grad} rounded-full`} style={{ width: `${project.progress}%` }} />
+              {editingProgress ? (
+                <div className="flex items-center gap-2">
+                  <input
+                    type="range" min={0} max={100} step={5}
+                    value={project.progress}
+                    onChange={e => updateProject(project.id, { progress: Number(e.target.value) })}
+                    onBlur={() => setEditingProgress(false)}
+                    autoFocus
+                    className="w-20 accent-indigo-600"
+                  />
+                  <span className="text-xs text-gray-700 font-semibold w-8">{project.progress}%</span>
                 </div>
-                <span className="text-xs text-gray-500 font-medium">{project.progress}%</span>
-              </div>
+              ) : (
+                <button
+                  onClick={() => setEditingProgress(true)}
+                  className="flex items-center gap-2 group"
+                  title="Click to edit progress"
+                >
+                  <div className="w-20 h-1.5 bg-gray-100 rounded-full overflow-hidden">
+                    <div className={`h-full bg-gradient-to-r ${grad} rounded-full`} style={{ width: `${project.progress}%` }} />
+                  </div>
+                  <span className="text-xs text-gray-500 font-medium group-hover:text-gray-700">{project.progress}%</span>
+                </button>
+              )}
               <span className="text-[10px] text-gray-400">{project.currentMilestone}</span>
             </div>
             <div className="flex -space-x-1.5">
@@ -344,6 +372,30 @@ export function ProjectWorkspace() {
             <span className="hidden sm:flex items-center gap-1 text-xs text-gray-400">
               <Users className="w-3 h-3" />{project.members.length}
             </span>
+
+            {/* Delete — only user-created projects (id > 1_000_000) */}
+            {project.id > 1_000_000 && (
+              <div className="relative">
+                {deleteConfirm ? (
+                  <div className="flex items-center gap-1.5 bg-red-50 border border-red-200 rounded-lg px-2 py-1">
+                    <span className="text-xs text-red-600 font-medium">Delete?</span>
+                    <button
+                      onClick={() => { deleteProject(project.id); navigate('/projects'); toast.success('Project deleted'); }}
+                      className="text-xs font-semibold text-red-600 hover:text-red-700"
+                    >Yes</button>
+                    <button onClick={() => setDeleteConfirm(false)} className="text-xs text-gray-400 hover:text-gray-600">No</button>
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => setDeleteConfirm(true)}
+                    className="p-1.5 text-gray-300 hover:text-red-400 hover:bg-red-50 rounded-lg transition-colors"
+                    title="Delete project"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         </div>
 

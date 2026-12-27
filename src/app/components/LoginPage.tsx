@@ -2,8 +2,9 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { BookOpen, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { supabase } from '../lib/supabase';
 
-type Mode = 'signin' | 'signup';
+type Mode = 'signin' | 'signup' | 'forgot';
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -17,6 +18,18 @@ export function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [signupSuccess, setSignupSuccess] = useState(false);
+  const [resetSent, setResetSent] = useState(false);
+
+  async function handleForgot(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setLoading(true);
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/login`,
+    });
+    setLoading(false);
+    if (error) { setError(error.message); } else { setResetSent(true); }
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -56,6 +69,7 @@ export function LoginPage() {
     setMode(next);
     setError(null);
     setSignupSuccess(false);
+    setResetSent(false);
     setName('');
     setEmail('');
     setPassword('');
@@ -84,33 +98,90 @@ export function LoginPage() {
 
         {/* Card */}
         <div className="bg-white rounded-2xl shadow-xl shadow-gray-200/60 border border-gray-100 p-8">
-          {/* Tab switcher */}
-          <div className="flex bg-gray-100 rounded-xl p-1 mb-6">
-            <button
-              type="button"
-              onClick={() => switchMode('signin')}
-              className={`flex-1 py-2 text-sm font-medium rounded-lg transition-all ${
-                mode === 'signin'
-                  ? 'bg-white text-gray-900 shadow-sm'
-                  : 'text-gray-500 hover:text-gray-700'
-              }`}
-            >
-              Sign in
-            </button>
-            <button
-              type="button"
-              onClick={() => switchMode('signup')}
-              className={`flex-1 py-2 text-sm font-medium rounded-lg transition-all ${
-                mode === 'signup'
-                  ? 'bg-white text-gray-900 shadow-sm'
-                  : 'text-gray-500 hover:text-gray-700'
-              }`}
-            >
-              Create account
-            </button>
-          </div>
+          {/* Tab switcher — hidden on forgot */}
+          {mode !== 'forgot' && (
+            <div className="flex bg-gray-100 rounded-xl p-1 mb-6">
+              <button
+                type="button"
+                onClick={() => switchMode('signin')}
+                className={`flex-1 py-2 text-sm font-medium rounded-lg transition-all ${
+                  mode === 'signin'
+                    ? 'bg-white text-gray-900 shadow-sm'
+                    : 'text-gray-500 hover:text-gray-700'
+                }`}
+              >
+                Sign in
+              </button>
+              <button
+                type="button"
+                onClick={() => switchMode('signup')}
+                className={`flex-1 py-2 text-sm font-medium rounded-lg transition-all ${
+                  mode === 'signup'
+                    ? 'bg-white text-gray-900 shadow-sm'
+                    : 'text-gray-500 hover:text-gray-700'
+                }`}
+              >
+                Create account
+              </button>
+            </div>
+          )}
 
-          {signupSuccess ? (
+          {mode === 'forgot' ? (
+            resetSent ? (
+              <div className="text-center py-4">
+                <div className="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                  <svg className="w-6 h-6 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                  </svg>
+                </div>
+                <h3 className="text-base font-semibold text-gray-900 mb-1">Reset email sent</h3>
+                <p className="text-sm text-gray-500 mb-6">
+                  Check <span className="font-medium text-gray-700">{email}</span> for a link to reset your password.
+                </p>
+                <button type="button" onClick={() => switchMode('signin')} className="text-sm text-indigo-600 hover:text-indigo-700 font-medium">
+                  Back to sign in
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={handleForgot} className="space-y-4">
+                <div className="mb-1">
+                  <h3 className="text-base font-semibold text-gray-900">Reset your password</h3>
+                  <p className="text-sm text-gray-500 mt-1">Enter your email and we'll send a reset link.</p>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1.5">Email address</label>
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={e => setEmail(e.target.value)}
+                    placeholder="you@university.edu"
+                    autoComplete="email"
+                    required
+                    className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-gray-200 bg-gray-50 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent focus:bg-white transition-all"
+                  />
+                </div>
+                {error && (
+                  <div className="flex items-start gap-2.5 p-3 bg-red-50 border border-red-100 rounded-xl text-sm text-red-700">
+                    <svg className="w-4 h-4 mt-0.5 flex-none text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <span>{error}</span>
+                  </div>
+                )}
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-xl transition-colors flex items-center justify-center gap-2 shadow-sm shadow-indigo-200"
+                >
+                  {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+                  {loading ? 'Sending…' : 'Send reset link'}
+                </button>
+                <button type="button" onClick={() => switchMode('signin')} className="w-full text-sm text-gray-500 hover:text-gray-700 py-1">
+                  Back to sign in
+                </button>
+              </form>
+            )
+          ) : signupSuccess ? (
             <div className="text-center py-4">
               <div className="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
                 <svg className="w-6 h-6 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -213,6 +284,18 @@ export function LoginPage() {
               {mode === 'signup' && (
                 <p className="text-xs text-gray-400 text-center leading-relaxed">
                   After creating your account, check your email for a confirmation link before signing in.
+                </p>
+              )}
+
+              {mode === 'signin' && (
+                <p className="text-center">
+                  <button
+                    type="button"
+                    onClick={() => switchMode('forgot')}
+                    className="text-xs text-indigo-500 hover:text-indigo-700 transition-colors"
+                  >
+                    Forgot your password?
+                  </button>
                 </p>
               )}
             </form>

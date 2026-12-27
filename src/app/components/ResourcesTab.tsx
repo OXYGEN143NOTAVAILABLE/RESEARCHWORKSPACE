@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { RESOURCE_CATEGORIES, Resource } from '../data/resources';
 import { useResources } from '../context/AppStore';
 import { useCurrentUser } from '../context/CurrentUser';
+import { logActivity } from '../utils/api';
 
 interface ResourcesTabProps {
   projectId: number;
@@ -344,6 +345,7 @@ export function ResourcesTab({ projectId }: ResourcesTabProps) {
                     setResources(prev => [...prev, newResource]);
                     setLinkModalOpen(false);
                     toast.success('Link added');
+                    logActivity(projectId, { type: 'resource', author: currentUser.name, initials: currentUser.initials, action: 'added a resource', detail: newResource.title });
                   }}
                   className="px-5 py-2 text-sm font-medium bg-blue-600 text-white rounded-xl hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors shadow-sm"
                 >
@@ -452,6 +454,7 @@ export function ResourcesTab({ projectId }: ResourcesTabProps) {
                     setResources(prev => [...prev, newResource]);
                     setUploadModalOpen(false);
                     toast.success('File uploaded', { description: newResource.title });
+                    logActivity(projectId, { type: 'resource', author: currentUser.name, initials: currentUser.initials, action: 'uploaded a file', detail: newResource.title });
                   }}
                   className="px-5 py-2 text-sm font-medium bg-blue-600 text-white rounded-xl hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors shadow-sm"
                 >

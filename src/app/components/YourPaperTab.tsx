@@ -6,6 +6,8 @@ import { motion, AnimatePresence } from 'motion/react';
 import { PaperSection, PaperVersion } from '../data/paper';
 import { usePaperSections } from '../context/AppStore';
 import { AddVersionModal } from './AddVersionModal';
+import { useCurrentUser } from '../context/CurrentUser';
+import { logActivity } from '../utils/api';
 
 interface YourPaperTabProps {
   projectId: number;
@@ -180,6 +182,7 @@ export function YourPaperTab({ projectId }: YourPaperTabProps) {
   const [sections, setSections] = usePaperSections(projectId);
   const [modalOpen, setModalOpen] = useState(false);
   const [activeSectionId, setActiveSectionId] = useState<string | null>(null);
+  const currentUser = useCurrentUser();
 
   const activeSection = sections.find(s => s.id === activeSectionId);
   const nextVersion = activeSection ? activeSection.versions.length + 1 : 1;
@@ -197,6 +200,13 @@ export function YourPaperTab({ projectId }: YourPaperTabProps) {
       )
     );
     toast.success(`v${version.versionNumber} added to ${activeSection?.title ?? 'section'}`);
+    logActivity(projectId, {
+      type: 'upload',
+      author: currentUser.name,
+      initials: currentUser.initials,
+      action: 'uploaded a version',
+      detail: `${activeSection?.title ?? 'section'} v${version.versionNumber}`,
+    });
   };
 
   const handleRestore = (sectionId: string, version: PaperVersion) => {

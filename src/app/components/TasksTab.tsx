@@ -3,8 +3,9 @@ import { CheckCircle2, Circle, Clock, AlertCircle, Plus, X } from 'lucide-react'
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
 import { Task, TaskStatus } from '../data/tasks';
-import { MY_STUDENT } from '../data/projects';
 import { useTasks } from '../context/AppStore';
+import { useCurrentUser } from '../context/CurrentUser';
+import { logActivity } from '../utils/api';
 
 const STATUS_FILTERS: Array<{ key: TaskStatus | ''; label: string }> = [
   { key: '',           label: 'All' },
@@ -97,6 +98,7 @@ export function TasksTab({ projectId }: { projectId: number }) {
   const [filterStatus, setFilterStatus] = useState<TaskStatus | ''>('');
   const [addingTask, setAddingTask] = useState(false);
   const [newTask, setNewTask] = useState(defaultNewTask);
+  const currentUser = useCurrentUser();
 
   const filtered = filterStatus ? tasks.filter(t => t.status === filterStatus) : tasks;
 
@@ -113,8 +115,8 @@ export function TasksTab({ projectId }: { projectId: number }) {
     const task: Task = {
       id: Date.now(),
       title: newTask.title.trim(),
-      assignee: MY_STUDENT.name,
-      initials: MY_STUDENT.initials,
+      assignee: currentUser.name,
+      initials: currentUser.initials,
       status: 'Pending',
       due: newTask.due || 'No due date',
       priority: newTask.priority,
@@ -123,9 +125,11 @@ export function TasksTab({ projectId }: { projectId: number }) {
     setNewTask(defaultNewTask);
     setAddingTask(false);
     toast.success('Task added');
+    logActivity(projectId, { type: 'task', author: currentUser.name, initials: currentUser.initials, action: 'added a task', detail: task.title });
   };
 
   const handleStatusChange = (id: number, next: TaskStatus) => {
+    const task = tasks.find(t => t.id === id);
     setTasks(prev => prev.map(t => t.id === id ? { ...t, status: next } : t));
     const label: Record<TaskStatus, string> = {
       'In Progress': 'Task started',
@@ -134,6 +138,9 @@ export function TasksTab({ projectId }: { projectId: number }) {
       'Pending':     'Task reopened',
     };
     toast.success(label[next]);
+    if (next === 'Completed' && task) {
+      logActivity(projectId, { type: 'task', author: currentUser.name, initials: currentUser.initials, action: 'completed a task', detail: task.title });
+    }
   };
 
   return (

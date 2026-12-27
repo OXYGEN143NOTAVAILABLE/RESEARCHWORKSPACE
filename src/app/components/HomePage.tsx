@@ -7,8 +7,9 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { CreateProjectModal } from './CreateProjectModal';
-import { ResearchProject, MY_STUDENT } from '../data/projects';
+import { ResearchProject } from '../data/projects';
 import { useProjects } from '../context/ProjectsContext';
+import { useCurrentUser } from '../context/CurrentUser';
 import { tasksByProject, Task } from '../data/tasks';
 import { paperByProject } from '../data/paper';
 import { activityByProject, ActivityType } from '../data/activity';
@@ -494,12 +495,12 @@ function MyProjects({
   );
 }
 
-function TeamActivity({ myProjects }: { myProjects: ResearchProject[] }) {
+function TeamActivity({ myProjects, currentUserName }: { myProjects: ResearchProject[]; currentUserName: string }) {
   const navigate = useNavigate();
   const feed = myProjects
     .flatMap(p =>
       (activityByProject[p.id] ?? [])
-        .filter(e => e.author !== MY_STUDENT.name)
+        .filter(e => e.author !== currentUserName)
         .slice(0, 4)
         .map(e => ({ ...e, projectId: p.id, projectTitle: p.title }))
     )
@@ -548,10 +549,11 @@ function TeamActivity({ myProjects }: { myProjects: ResearchProject[] }) {
 export function HomePage() {
   const navigate = useNavigate();
   const { projects: projectList, addProject } = useProjects();
+  const currentUser = useCurrentUser();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
 
   const myProjects = projectList.filter(p =>
-    p.members.some(m => m.name === MY_STUDENT.name)
+    p.members.some(m => m.name === currentUser.name)
   );
   const activeProject = myProjects.find(p => p.status === 'Active') ?? myProjects[0];
 
@@ -580,7 +582,7 @@ export function HomePage() {
             <div>
               <p className="text-xs text-gray-400">{TODAY}</p>
               <h1 className="text-2xl sm:text-3xl font-semibold text-gray-800 mt-0.5">
-                {greeting()}, {MY_STUDENT.name.split(' ')[0]}
+                {greeting()}, {currentUser.name.split(' ')[0]}
               </h1>
             </div>
             <QuickActions
@@ -618,7 +620,7 @@ export function HomePage() {
                 </div>
               )}
               <MyProjects myProjects={myProjects} taskMap={taskMap} />
-              <TeamActivity myProjects={myProjects} />
+              <TeamActivity myProjects={myProjects} currentUserName={currentUser.name} />
             </div>
 
           </div>
