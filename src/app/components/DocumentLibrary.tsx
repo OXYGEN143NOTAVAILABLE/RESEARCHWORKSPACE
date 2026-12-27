@@ -209,7 +209,7 @@ export function DocumentLibrary() {
       {/* Main Content */}
       <main
         className="pt-20 px-4 sm:px-6 pb-28 max-w-7xl mx-auto transition-all duration-300"
-        style={{ marginLeft: !isMobile && previewDocument ? '360px' : '0' }}
+        style={!isMobile && previewDocument ? { marginLeft: '360px', marginRight: '0' } : undefined}
       >
         <div className="space-y-5">
           {/* Page header */}
