@@ -26,7 +26,7 @@ The visual direction is warm ivory paper with charcoal text and a restrained ink
 - **Use semantic tokens first.** The source of truth is [`src/styles/globals.css`](../src/styles/globals.css). Prefer roles like `bg-card`, `text-foreground`, `bg-primary`, and `border-border` over new hex values. Older blue and indigo utilities use the same ink-blue family.
 - **Give type a job.** Use a serif for page and document titles. Use Plus Jakarta Sans with a system fallback for the interface. Make supporting copy readable instead of uniformly tiny, faint, or uppercase.
 - **Use color sparingly and redundantly.** Ink blue signals selection or primary actions. Reserve green, amber, and red for statuses, and pair color with text or an icon.
-- **Follow system appearance.** The signed-in workspace follows Light, Dark, or Auto through system preferences. Check text, controls, focus rings, and selected states in both appearances. Do not recreate native window controls in the web app.
+- **Follow system appearance by default.** Settings offers Light, Dark, or System and three browser-local palettes: Warm Paper, Neutral, and High Contrast. Check text, focus, and selected controls in light and dark mode. Do not recreate native window controls in the web app.
 - **Keep illustration in a supporting role.** The paper illustration gives the sign-in and first-project screens character. It’s decorative and doesn’t carry instructions that would be lost to a screen reader.
 
 ## 3. Treat UI states as part of the design
@@ -42,6 +42,9 @@ The visual direction is warm ivory paper with charcoal text and a restrained ink
 | Saved | Update the visible data from the saved result. Counts, recent activity, and the selected version should agree with the underlying records. |
 
 **Product lesson:** A visible action is a promise. Don’t say invitations were sent when sharing isn’t implemented. Don’t present section comments as text-anchored annotations. A file version should represent a real upload or a valid external link, and internal files should be previewed or downloaded without exposing storage paths.
+
+- **Organize around the next action.** Put the dashboard’s resume action before the metrics. Keep the Reference Checker reachable even when project records fail to load.
+- **Make filters visible and counts explainable.** Show search, field, sort, and status controls in the project list rather than hiding them behind a shortcut. Status counts reflect the other active filters, and loading or failed reads do not imply a count of zero.
 
 ## 4. Make navigation and controls accessible
 

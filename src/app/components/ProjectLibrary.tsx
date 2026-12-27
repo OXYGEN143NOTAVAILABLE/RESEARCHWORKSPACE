@@ -1,11 +1,10 @@
-import React, { useState, useMemo, useEffect } from 'react';
-import { useNavigate } from 'react-router';
-import { ArrowUpDown, Command, Plus, FolderOpen, ChevronRight, Search, X } from 'lucide-react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { Link, useNavigate } from 'react-router';
+import { Plus, FolderOpen, ChevronRight, Search, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
 import { CreateProjectModal } from './CreateProjectModal';
-import { SearchPanel } from './SearchPanel';
-import { ProjectSkeletonCard } from './ProjectSkeletonCard';
+import { ProjectLoadState } from './ProjectLoadState';
 import { ResearchProject } from '../data/projects';
 import { useProjects } from '../context/ProjectsContext';
 import { useCurrentUser } from '../context/CurrentUser';
@@ -25,23 +24,23 @@ const statusColors: Record<string, string> = {
   Completed: 'bg-gray-100 text-gray-600',
 };
 
-function ProjectRow({ project, onClick }: { project: ResearchProject; onClick: () => void }) {
+function ProjectRow({ project }: { project: ResearchProject }) {
   return (
-    <button
-      onClick={onClick}
-      className="w-full flex items-center gap-4 px-5 py-4 hover:bg-gray-50 transition-colors group text-left"
+    <Link
+      to={`/project/${project.id}`}
+      className="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left hover:bg-muted focus-visible:-outline-offset-2 sm:gap-4 sm:px-5"
     >
       {/* Title + meta */}
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 mb-0.5 flex-wrap">
-          <p className="text-sm font-semibold text-gray-800 group-hover:text-blue-600 transition-colors truncate">
+          <p className="min-w-0 wrap-anywhere text-sm font-semibold text-foreground">
             {project.title}
           </p>
-          <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full flex-none ${statusColors[project.status] ?? ''}`}>
+          <span className={`flex-none rounded-full px-2 py-0.5 text-xs font-medium ${statusColors[project.status] ?? ''}`}>
             {project.status}
           </span>
         </div>
-        <p className="text-xs text-gray-400 truncate">{project.field} · {project.lastUpdated}</p>
+        <p className="wrap-anywhere text-sm text-muted-foreground">{project.field} · {project.lastUpdated}</p>
       </div>
 
       {/* Progress */}
@@ -49,29 +48,29 @@ function ProjectRow({ project, onClick }: { project: ResearchProject; onClick: (
         <div className="w-full h-1.5 bg-gray-100 rounded-full overflow-hidden">
           <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${project.progress}%` }} />
         </div>
-        <span className="text-[10px] text-gray-400">{project.progress}%</span>
+        <span className="text-sm text-muted-foreground">{project.progress}%</span>
       </div>
 
       {/* Members */}
-      <div className="flex -space-x-1.5 flex-none">
+      <div className="hidden flex-none -space-x-1.5 lg:flex">
         {project.members.slice(0, 4).map(m => (
           <div
             key={m.name}
             title={m.name}
-            className="w-6 h-6 rounded-full bg-indigo-100 border-2 border-white flex items-center justify-center"
+            className="flex size-8 items-center justify-center rounded-full border-2 border-card bg-accent"
           >
-            <span className="text-[8px] font-semibold text-indigo-700">{m.initials}</span>
+            <span className="text-xs font-semibold text-accent-foreground">{m.initials}</span>
           </div>
         ))}
         {project.members.length > 4 && (
-          <div className="w-6 h-6 rounded-full bg-gray-100 border-2 border-white flex items-center justify-center">
-            <span className="text-[8px] font-medium text-gray-500">+{project.members.length - 4}</span>
+          <div className="flex size-8 items-center justify-center rounded-full border-2 border-card bg-muted">
+            <span className="text-xs font-medium text-muted-foreground">+{project.members.length - 4}</span>
           </div>
         )}
       </div>
 
-      <ChevronRight className="w-4 h-4 text-gray-300 group-hover:text-blue-400 flex-none transition-colors" />
-    </button>
+      <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+    </Link>
   );
 }
 
@@ -80,9 +79,7 @@ export function ProjectLibrary() {
   const currentUser = useCurrentUser();
 
   const { projects: projectList, addProject, status, reload } = useProjects();
-  const isLoading = status === 'loading';
-
-  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [viewMode, setViewMode] = useState<'all' | 'mine'>('all');
   const [filterStatus, setFilterStatus] = useState('');
@@ -92,22 +89,16 @@ export function ProjectLibrary() {
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+      if (isCreateOpen || e.defaultPrevented || (e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable="true"]'))) return;
+      if (((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') || (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey)) {
+        if (!searchRef.current) return;
         e.preventDefault();
-        setIsSearchOpen(p => !p);
-      }
-      if (
-        e.key === '/' &&
-        !(e.target instanceof HTMLInputElement) &&
-        !(e.target instanceof HTMLTextAreaElement)
-      ) {
-        e.preventDefault();
-        setIsSearchOpen(true);
+        searchRef.current.focus();
       }
     }
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, []);
+  }, [isCreateOpen]);
 
   const baseList = useMemo(
     () => viewMode === 'mine'
@@ -116,10 +107,11 @@ export function ProjectLibrary() {
     [projectList, viewMode, currentUser.name]
   );
 
-  const filteredProjects = useMemo(() => {
+  const fields = useMemo(() => [...new Set(projectList.map(project => project.field))].sort((a, b) => a.localeCompare(b)), [projectList]);
+  const matches = useMemo(() => {
     let result = [...baseList];
     if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
+      const q = searchQuery.trim().toLowerCase();
       result = result.filter(p =>
         p.title.toLowerCase().includes(q) ||
         p.description.toLowerCase().includes(q) ||
@@ -127,8 +119,12 @@ export function ProjectLibrary() {
         p.leader.name.toLowerCase().includes(q)
       );
     }
-    if (filterStatus) result = result.filter(p => p.status === filterStatus);
     if (filterCategory) result = result.filter(p => p.field === filterCategory);
+    return result;
+  }, [baseList, searchQuery, filterCategory]);
+
+  const filteredProjects = useMemo(() => {
+    const result = filterStatus ? matches.filter(p => p.status === filterStatus) : [...matches];
     result.sort((a, b) => {
       if (sortBy === 'newest') return b.id - a.id;
       if (sortBy === 'oldest') return a.id - b.id;
@@ -138,22 +134,24 @@ export function ProjectLibrary() {
       return 0;
     });
     return result;
-  }, [baseList, searchQuery, filterStatus, filterCategory, sortBy]);
+  }, [matches, filterStatus, sortBy]);
 
   const counts = useMemo(() => ({
-    '': baseList.length,
-    Active: baseList.filter(p => p.status === 'Active').length,
-    Planning: baseList.filter(p => p.status === 'Planning').length,
-    'On Hold': baseList.filter(p => p.status === 'On Hold').length,
-    Completed: baseList.filter(p => p.status === 'Completed').length,
-  }), [baseList]);
+    '': matches.length,
+    Active: matches.filter(p => p.status === 'Active').length,
+    Planning: matches.filter(p => p.status === 'Planning').length,
+    'On Hold': matches.filter(p => p.status === 'On Hold').length,
+    Completed: matches.filter(p => p.status === 'Completed').length,
+  }), [matches]);
 
-  const hasActiveFilters = !!(searchQuery || filterStatus || filterCategory);
+  const hasActiveFilters = !!(searchQuery.trim() || filterStatus || filterCategory || viewMode === 'mine');
 
   const handleClearFilters = () => {
     setSearchQuery('');
     setFilterStatus('');
     setFilterCategory('');
+    setViewMode('all');
+    searchRef.current?.focus();
   };
 
   const handleProjectCreated = async (data: { title: string; description: string; field: string }) => {
@@ -164,19 +162,6 @@ export function ProjectLibrary() {
 
   return (
     <div className="min-h-[calc(100dvh-3.5rem)]">
-      <SearchPanel
-        isOpen={isSearchOpen}
-        onClose={() => setIsSearchOpen(false)}
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        filterCategory={filterCategory}
-        onCategoryChange={setFilterCategory}
-        filterStatus={filterStatus}
-        onStatusChange={setFilterStatus}
-        resultCount={filteredProjects.length}
-        totalCount={baseList.length}
-      />
-
       <main className="mx-auto max-w-7xl space-y-5 px-4 py-7 sm:px-8 sm:py-10">
 
         {/* Page header */}
@@ -188,82 +173,57 @@ export function ProjectLibrary() {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {/* View toggle */}
-            <div className="flex gap-1 bg-gray-100 rounded-xl p-1">
+            {status === 'ready' && projectList.length > 0 && <div role="group" aria-label="Project ownership" className="flex gap-1 rounded-xl bg-muted p-1">
               {(['all', 'mine'] as const).map(mode => (
                 <button
                   key={mode}
                   onClick={() => setViewMode(mode)}
                   aria-pressed={viewMode === mode}
                   className={`min-h-11 whitespace-nowrap rounded-lg px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${
-                    viewMode === mode ? 'bg-white shadow-sm text-gray-900' : 'text-gray-700 hover:text-gray-900'
+                    viewMode === mode ? 'bg-card font-semibold text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
-                  {mode === 'all' ? 'All' : 'Mine'}
+                  {mode === 'all' ? 'All projects' : 'Mine'}
                 </button>
               ))}
-            </div>
-            <button
+            </div>}
+            {status === 'ready' && projectList.length > 0 && <button
               onClick={() => setIsCreateOpen(true)}
               className="flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:brightness-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <Plus className="size-4" /> New project
-            </button>
+            </button>}
           </div>
         </div>
 
-        {/* Status filter chips */}
-        <div className="flex gap-2 flex-wrap">
-          {statusFilters.map(({ key, label }) => {
-            const isActive = filterStatus === key;
-            return (
-              <button
-                key={label}
-                onClick={() => setFilterStatus(isActive && key !== '' ? '' : key)}
-                aria-pressed={isActive}
-                className={`flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
-                  isActive ? 'border-ring bg-accent font-semibold text-accent-foreground' : 'border-border bg-card font-medium text-foreground hover:bg-muted'
-                }`}
-              >
-                {label}
-                <span className="text-xs font-semibold">
-                  {counts[key as keyof typeof counts]}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Search + sort row */}
-        <div className="flex items-center gap-3">
-          <div className="relative min-w-0 flex-1">
+        {status === 'ready' && projectList.length > 0 && <section aria-label="Find projects" className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3 sm:p-4">
+        <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(0,auto)]">
+          <div className="relative min-w-0">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
             <input
               type="search" aria-label="Search projects"
+              ref={searchRef}
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               placeholder="Search projects…"
               className="min-h-11 w-full rounded-lg border border-input bg-input-background py-2 pl-9 pr-12 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-search-cancel-button]:hidden"
             />
             {searchQuery && (
-              <button onClick={() => setSearchQuery('')} aria-label="Clear search" className="absolute right-0 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-md text-gray-700 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-ring">
+              <button onClick={() => { setSearchQuery(''); searchRef.current?.focus(); }} aria-label="Clear search" className="absolute right-0 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-md text-gray-700 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-ring">
                 <X className="w-3.5 h-3.5" />
               </button>
             )}
           </div>
-          <button
-            onClick={() => setIsSearchOpen(true)}
-            className="hidden min-h-11 flex-none items-center gap-1.5 rounded-lg border border-input bg-card px-3 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring sm:flex"
-            title="Advanced search (⌘K)"
-          >
-            <Command className="w-3 h-3" /><span>K</span>
-          </button>
-          <div className="flex items-center gap-1.5 flex-none">
-            <ArrowUpDown className="w-3.5 h-3.5 text-gray-300" />
+          <select aria-label="Research field" value={filterCategory} onChange={event => setFilterCategory(event.target.value)}
+            className="min-h-11 min-w-0 max-w-full rounded-lg border border-input bg-input-background px-2 text-sm text-foreground sm:max-w-48">
+            <option value="">All fields</option>
+            {fields.map(field => <option key={field} value={field}>{field}</option>)}
+          </select>
             <select
               aria-label="Sort projects"
               value={sortBy}
               onChange={e => setSortBy(e.target.value)}
-              className="min-h-11 cursor-pointer rounded-lg border border-input bg-input-background px-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring sm:px-3"
+              className="min-h-11 min-w-0 cursor-pointer rounded-lg border border-input bg-input-background px-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring sm:px-3"
             >
               <option value="newest">Newest</option>
               <option value="oldest">Oldest</option>
@@ -271,48 +231,46 @@ export function ProjectLibrary() {
               <option value="za">Z → A</option>
               <option value="progress">Progress</option>
             </select>
-          </div>
         </div>
 
-        {/* Count + clear */}
-        <div className="flex items-center gap-2">
+        <div role="group" aria-label="Project status" className="flex flex-wrap gap-2">
+          {statusFilters.map(({ key, label }) => {
+            const isActive = filterStatus === key;
+            return (
+              <button
+                key={label}
+                onClick={() => setFilterStatus(isActive ? '' : key)}
+                aria-pressed={isActive}
+                className={`flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 text-sm ${
+                  isActive ? 'border-ring bg-accent font-semibold text-accent-foreground' : 'border-border bg-card font-medium text-foreground hover:bg-muted'
+                }`}
+              >
+                {label} <span className="text-xs font-semibold">{counts[key as keyof typeof counts]}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2">
           <p role="status" className="text-sm text-gray-700">
             {hasActiveFilters
-              ? `${filteredProjects.length} of ${baseList.length} projects`
+              ? `${filteredProjects.length} of ${projectList.length} projects`
               : `${baseList.length} project${baseList.length !== 1 ? 's' : ''}`}
           </p>
-          {hasActiveFilters && (
+          {hasActiveFilters && filteredProjects.length > 0 && (
             <button onClick={handleClearFilters} className="min-h-11 rounded-md px-2 text-sm font-medium text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring">
               Clear filters
             </button>
           )}
         </div>
+        </section>}
 
         {/* Project list */}
-        {isLoading ? (
-          <div role="status" aria-label="Loading projects" className="divide-y divide-gray-50 overflow-hidden rounded-xl border border-gray-200 bg-white">
-            {Array.from({ length: 5 }).map((_, i) => (
-              <div key={i} className="flex items-center gap-4 px-5 py-4 motion-safe:animate-pulse">
-                <div className="w-0.5 h-10 bg-gray-200 rounded-full" />
-                <div className="flex-1 space-y-2">
-                  <div className="h-3.5 bg-gray-200 rounded w-48" />
-                  <div className="h-2.5 bg-gray-100 rounded w-32" />
-                </div>
-                <div className="w-20 h-1.5 bg-gray-100 rounded-full hidden sm:block" />
-                <div className="flex gap-1">
-                  {[0,1,2].map(j => <div key={j} className="w-6 h-6 rounded-full bg-gray-100" />)}
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : status === 'error' ? (
-          <section className="rounded-xl border border-gray-200 bg-white p-6">
-            <h2 className="text-lg font-semibold text-gray-900">Couldn’t load projects</h2>
-            <button onClick={() => void reload().catch(() => toast.error('Projects could not be loaded.'))} className="mt-3 min-h-11 rounded-lg border border-input px-4 text-sm font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-ring">Try again</button>
-          </section>
+        {status !== 'ready' ? (
+          <ProjectLoadState loading={status === 'loading'} onRetry={() => void reload().catch(() => {})} />
         ) : filteredProjects.length > 0 ? (
-          <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden">
-            <div className="divide-y divide-gray-50">
+          <div className="overflow-hidden rounded-xl border border-border bg-card">
+            <div className="divide-y divide-border">
               <AnimatePresence mode="popLayout">
                 {filteredProjects.map(project => (
                   <motion.div
@@ -323,17 +281,14 @@ export function ProjectLibrary() {
                     exit={{ opacity: 0 }}
                     transition={{ duration: 0.15 }}
                   >
-                    <ProjectRow
-                      project={project}
-                      onClick={() => navigate(`/project/${project.id}`)}
-                    />
+                    <ProjectRow project={project} />
                   </motion.div>
                 ))}
               </AnimatePresence>
             </div>
           </div>
         ) : (
-          <div className="flex flex-col items-start rounded-xl border border-gray-200 bg-white p-6 sm:p-9">
+          <div className="flex flex-col items-start rounded-xl border border-border bg-card p-6 sm:p-9">
             <div className="w-12 h-12 rounded-2xl bg-gray-100 flex items-center justify-center mb-4">
               <FolderOpen className="size-5 text-accent-foreground" />
             </div>
@@ -346,7 +301,7 @@ export function ProjectLibrary() {
             {(hasActiveFilters || !projectList.length) && (
               <button
                 onClick={hasActiveFilters ? handleClearFilters : () => setIsCreateOpen(true)}
-                className="min-h-11 rounded-lg border border-input px-4 text-sm font-semibold text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+                className={`min-h-11 rounded-lg px-4 text-sm font-semibold ${hasActiveFilters ? 'border border-input text-foreground hover:bg-muted' : 'bg-primary text-primary-foreground hover:brightness-90'}`}
               >
                 {hasActiveFilters ? 'Clear all filters' : 'Create project'}
               </button>

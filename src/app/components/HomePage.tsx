@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import {
   Plus, Upload, Search, ArrowRight, ChevronRight,
   Clock, CheckCircle2, Circle, AlertCircle, Activity,
-  FileText, BookOpen, Folder,
+  FileText, BookOpen, Folder, ListChecks, Library,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { CreateProjectModal } from './CreateProjectModal';
@@ -17,6 +17,7 @@ import { toast } from 'sonner';
 import { getActivity, readKV, type ActivityEntry } from '../utils/api';
 import { useAuth } from '../context/AuthContext';
 import { PaperIllustration } from './WorkspaceIdentity';
+import { ProjectLoadState } from './ProjectLoadState';
 
 // ─── helpers ────────────────────────────────────────────────────────────────
 
@@ -95,29 +96,23 @@ function PanelHeader({
 
 // ─── sub-components ─────────────────────────────────────────────────────────
 
-function QuickActions({
-  onNewProject,
-  onSearch,
-}: {
-  onNewProject: () => void;
-  onSearch: () => void;
-}) {
+function ResearchTools() {
   return (
-    <div className="flex gap-2 flex-wrap">
-      <button
-        onClick={onNewProject}
-        className={actionClass}
-      >
-        <Plus className="size-4" /> New project
-      </button>
-      <button
-        onClick={onSearch}
-        className={secondaryClass}
-      >
-        <Folder className="size-4" />
-        Browse projects
-      </button>
-    </div>
+    <section aria-labelledby="research-tools-title" className="rounded-xl border border-border bg-card p-4 sm:p-5">
+      <h2 id="research-tools-title" className="text-base font-semibold text-foreground">Research tools</h2>
+      <div className="mt-3 grid gap-2 sm:grid-cols-2">
+        {[
+          { label: 'Reference Checker', detail: 'Check citations against public records.', to: '/reference-checker', icon: ListChecks },
+          { label: 'Personal Library', detail: 'Find and organize saved sources.', to: '/library', icon: Library },
+        ].map(({ label, detail, to, icon: Icon }) => (
+          <Link key={to} to={to} className="flex min-h-16 items-center gap-3 rounded-lg border border-border p-3 hover:bg-muted">
+            <Icon className="size-5 shrink-0 text-accent-foreground" aria-hidden="true" />
+            <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-foreground">{label}</span><span className="block text-sm text-muted-foreground">{detail}</span></span>
+            <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          </Link>
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -126,7 +121,7 @@ function StatsRow({
   activeProjects,
   paperPct,
 }: {
-  openTasks: number;
+  openTasks: number | string;
   activeProjects: number;
   paperPct: string;
 }) {
@@ -137,11 +132,11 @@ function StatsRow({
         { label: 'Active projects', value: activeProjects, icon: Folder },
         { label: 'Paper sections filled', value: paperPct, icon: FileText },
       ].map(({ label, value, icon: Icon }) => (
-        <div key={label} className="flex min-w-0 items-center gap-3 rounded-xl border border-gray-200 bg-white p-4 min-[440px]:flex-col min-[440px]:items-start xl:flex-row xl:items-center">
+        <div key={label} className="flex min-w-0 items-center gap-3 rounded-xl border border-border bg-card p-3 sm:p-4 min-[440px]:flex-col min-[440px]:items-start xl:flex-row xl:items-center">
           <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-accent text-accent-foreground" aria-hidden="true"><Icon className="size-[18px]" /></span>
           <div className="min-w-0">
-            <dt className="text-sm leading-tight text-gray-700">{label}</dt>
-            <dd className="mt-1 text-2xl font-semibold leading-none tracking-tight text-gray-900 tabular-nums">{value}</dd>
+            <dt className="text-sm leading-tight text-muted-foreground">{label}</dt>
+            <dd className={`mt-1 font-semibold leading-tight text-foreground ${typeof value === 'number' || /^\d/.test(value) ? 'text-2xl tabular-nums' : 'text-sm'}`}>{value}</dd>
           </div>
         </div>
       ))}
@@ -150,62 +145,35 @@ function StatsRow({
 }
 
 function ContinueWorking({ project }: { project: ResearchProject }) {
-  const navigate = useNavigate();
-  const [sections] = usePaperSections(project.id);
-  const lastFilled = [...sections].reverse().find(s => s.versions.length > 0);
+  const [sections, , status] = usePaperSections(project.id);
+  const lastFilled = status === 'ready' ? [...sections].reverse().find(s => s.versions.length > 0) : undefined;
   const current = lastFilled?.versions[0];
-
-  const handleContinue = () => {
-    if (lastFilled) {
-      navigate(`/project/${project.id}/paper/${lastFilled.id}`);
-    } else {
-      navigate(`/project/${project.id}?tab=paper`);
-    }
-  };
+  const destination = lastFilled ? `/project/${project.id}/paper/${lastFilled.id}` : `/project/${project.id}?tab=paper`;
 
   return (
-    <button
-      onClick={handleContinue}
-      className="group w-full overflow-hidden rounded-xl border border-border bg-card text-left hover:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-    >
-      <div className="h-1 bg-accent" />
-      <div className="p-4 flex items-start gap-4">
-        <div className="flex size-10 flex-none items-center justify-center rounded-xl bg-accent text-accent-foreground">
-          <Clock className="size-4.5" />
-        </div>
-        <div className="flex-1 min-w-0">
-          <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest mb-1">Continue Working</p>
-          <p className="text-sm font-semibold text-gray-800 truncate">{project.title}</p>
-          {lastFilled && current ? (
-            <p className="text-xs text-gray-500 mt-0.5">
-              {lastFilled.title}
-              <span className="text-gray-400"> · v{current.versionNumber} · {current.uploadedAt}</span>
-            </p>
-          ) : (
-            <p className="text-xs text-gray-400 mt-0.5">No sections uploaded yet — start your paper</p>
-          )}
-          <div className="flex items-center gap-3 mt-2.5">
-            <div className="flex-1 h-1 bg-gray-100 rounded-full overflow-hidden">
-              <div
-                className="h-full bg-blue-400 rounded-full transition-all"
-                style={{ width: `${project.progress}%` }}
-              />
-            </div>
-            <span className="text-[10px] font-medium text-gray-500 flex-none">{project.progress}%</span>
-          </div>
-        </div>
-        <ArrowRight className="w-4 h-4 text-gray-300 group-hover:text-blue-500 group-hover:translate-x-0.5 transition-all flex-none mt-1" />
+    <section aria-labelledby="continue-title" className="flex flex-wrap items-center gap-x-6 gap-y-4 rounded-2xl border border-border bg-secondary p-5 text-secondary-foreground sm:p-7">
+      <div className="min-w-0 flex-1 basis-56">
+        <p className="text-sm font-semibold text-accent-foreground">Continue working</p>
+        <h2 id="continue-title" className="mt-1 wrap-anywhere font-serif text-3xl leading-tight">{project.title}</h2>
+        <p className="mt-2 wrap-anywhere text-sm text-muted-foreground">
+          {lastFilled && current ? `${lastFilled.title} · Version ${current.versionNumber}` : status === 'loading' ? 'Checking for saved paper sections…' : status === 'error' ? 'Saved paper sections could not be loaded.' : 'No draft has been added yet.'}
+        </p>
       </div>
-    </button>
+      <Link to={destination} className={actionClass}>{lastFilled ? 'Resume draft' : 'Open paper'} <ArrowRight className="size-4" aria-hidden="true" /></Link>
+    </section>
   );
 }
 
 function OpenTasks({
   tasks,
   projectMap,
+  status,
+  onRetry,
 }: {
   tasks: Array<Task & { projectId: number }>;
   projectMap: Record<number, ResearchProject>;
+  status: 'loading' | 'ready' | 'error';
+  onRetry: () => void;
 }) {
   const navigate = useNavigate();
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -220,13 +188,15 @@ function OpenTasks({
         icon={CheckCircle2}
         title="Open Tasks"
         right={
-          <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-muted-foreground">
+          status === 'ready' && <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-muted-foreground">
             {allOpen.length} remaining
           </span>
         }
       />
 
-      {open.length === 0 ? (
+      {status === 'loading' ? <p role="status" className="p-5 text-sm text-muted-foreground">Loading tasks…</p> : status === 'error' ? (
+        <div className="space-y-3 p-5"><p className="text-sm text-muted-foreground">Couldn’t load all project tasks.</p><button type="button" onClick={onRetry} className={secondaryClass}>Retry tasks</button></div>
+      ) : open.length === 0 ? (
         <div className="px-5 py-6">
           <p className="text-sm font-semibold text-gray-900">No open tasks</p>
           <p className="mt-1 text-sm text-gray-700">Tasks you add to a project will appear here until they’re completed.</p>
@@ -306,7 +276,7 @@ function OpenTasks({
                         </div>
                         <button
                           onClick={(e) => { e.stopPropagation(); navigate(`/project/${task.projectId}?tab=tasks`); }}
-                          className="flex items-center gap-1 text-[11px] text-blue-600 hover:text-blue-700 font-medium transition-colors"
+                          className="flex min-h-11 items-center gap-1 text-sm font-medium text-accent-foreground hover:underline"
                         >
                           Go to project tasks <ChevronRight className="w-3 h-3" />
                         </button>
@@ -320,10 +290,11 @@ function OpenTasks({
         </div>
       )}
 
-      {allOpen.length > 7 && (
+      {status === 'ready' && allOpen.length > 7 && (
         <button
           onClick={() => setShowAll(p => !p)}
-          className="w-full py-2.5 text-xs text-blue-600 hover:text-blue-700 border-t border-gray-100 hover:bg-blue-50 transition-colors"
+          aria-expanded={showAll}
+          className="min-h-11 w-full border-t border-border text-sm font-medium text-accent-foreground hover:bg-accent"
         >
           {showAll ? 'Show fewer ↑' : `View all ${allOpen.length} open tasks ↓`}
         </button>
@@ -334,7 +305,7 @@ function OpenTasks({
 
 function SectionMap({ project }: { project: ResearchProject }) {
   const navigate = useNavigate();
-  const [sections] = usePaperSections(project.id);
+  const [sections, , status, reload] = usePaperSections(project.id);
   const filledCount = sections.filter(s => s.versions.length > 0).length;
   const pct = sections.length > 0 ? Math.round((filledCount / sections.length) * 100) : 0;
 
@@ -353,7 +324,9 @@ function SectionMap({ project }: { project: ResearchProject }) {
         }
       />
 
-      <div className="p-4">
+      {status === 'loading' ? <p role="status" className="p-4 text-sm text-muted-foreground">Loading paper sections…</p> : status === 'error' ? (
+        <div className="space-y-3 p-4"><p className="text-sm text-muted-foreground">Couldn’t load paper sections.</p><button className={secondaryClass} onClick={() => void reload().catch(() => {})}>Retry sections</button></div>
+      ) : <div className="p-4">
         <div className="grid grid-cols-3 gap-2">
           {sections.map(section => {
             const filled = section.versions.length > 0;
@@ -366,43 +339,20 @@ function SectionMap({ project }: { project: ResearchProject }) {
                 onClick={() => navigate(filled ? `/project/${project.id}/paper/${section.id}` : `/project/${project.id}?tab=paper`)}
                 aria-label={`${section.title}, ${filled ? `version ${current.versionNumber}` : 'no version yet'}`}
                 title={section.title}
-                className={`relative rounded-xl overflow-hidden transition-all text-left group ${
-                  filled ? 'hover:shadow-sm hover:scale-[1.02]' : 'hover:border-gray-300'
-                }`}
+                className="flex min-h-16 flex-col items-start justify-center gap-1 rounded-lg border border-border bg-card p-2 text-left hover:border-ring hover:bg-muted"
               >
-                {filled ? (
-                  <div className="bg-gray-50 border border-gray-200 rounded-xl p-2.5">
-                    <div className="mb-2 h-0.5 w-6 rounded bg-ring" />
-                    <p className="text-[10px] font-semibold text-gray-700 leading-tight">{label}</p>
-                    {current && (
-                      <p className="text-[9px] text-gray-400 mt-0.5">v{current.versionNumber}</p>
-                    )}
-                  </div>
-                ) : (
-                  <div className="border-2 border-dashed border-gray-200 rounded-xl p-2.5 flex flex-col items-center justify-center min-h-[58px] hover:border-blue-200 hover:bg-blue-50 transition-colors">
-                    <Plus className="w-3 h-3 text-gray-300 group-hover:text-blue-400 transition-colors" />
-                    <p className="text-[9px] text-gray-400 mt-1 text-center leading-tight group-hover:text-blue-500">{label}</p>
-                  </div>
-                )}
+                <span className="wrap-anywhere text-sm font-semibold leading-tight text-foreground">{label}</span>
+                <span className={`rounded px-1 text-xs ${filled ? 'bg-accent text-accent-foreground' : 'bg-muted text-muted-foreground'}`}>{filled ? `v${current.versionNumber}` : 'Empty'}</span>
               </button>
             );
           })}
         </div>
 
-        <div className="flex items-center justify-between mt-3">
-          <div className="flex items-center gap-3 text-[10px] text-gray-400">
-            <span className="flex items-center gap-1">
-              <span className="w-2 h-2 rounded bg-gray-200 inline-block" />
-              {filledCount} filled
-            </span>
-            <span className="flex items-center gap-1">
-              <span className="w-2 h-2 rounded border-2 border-dashed border-gray-300 inline-block" />
-              {sections.length - filledCount} empty
-            </span>
-          </div>
-          <span className="text-[10px] font-medium text-gray-500">{pct}% complete</span>
+        <div className="mt-3 flex flex-wrap justify-between gap-1 text-sm text-muted-foreground">
+          <span>{filledCount} of {sections.length} filled</span>
+          <span>{pct}% complete</span>
         </div>
-      </div>
+      </div>}
     </div>
   );
 }
@@ -534,23 +484,29 @@ export function HomePage() {
   const activeProject = myProjects.find(p => p.status === 'Active') ?? myProjects[0];
   const [paperSections, , paperStatus] = usePaperSections(activeProject?.id ?? 0);
 
-  const [taskMap, setTaskMap] = useState<Record<number, Task[]>>({});
+  const [taskLoad, setTaskLoad] = useState<{ projects: ResearchProject[]; status: 'ready' | 'error'; map: Record<number, Task[]> }>();
+  const [taskRetry, setTaskRetry] = useState(0);
+  const taskStatus = taskLoad?.projects === myProjects ? taskLoad.status : 'loading';
+  const taskMap = taskLoad?.projects === myProjects ? taskLoad.map : {};
   useEffect(() => {
     let active = true;
-    setTaskMap({});
     if (user) {
       void Promise.all(myProjects.map(async project => [
-        project.id, await readKV<Task[]>(`${user.id}:tasks:${project.id}`).catch(() => null) ?? [],
-      ] as const)).then(entries => { if (active) setTaskMap(Object.fromEntries(entries)); });
+        project.id, await readKV<Task[]>(`${user.id}:tasks:${project.id}`) ?? [],
+      ] as const)).then(entries => {
+        if (active) setTaskLoad({ projects: myProjects, status: 'ready', map: Object.fromEntries(entries) });
+      }).catch(() => {
+        if (active) setTaskLoad({ projects: myProjects, status: 'error', map: {} });
+      });
     }
     return () => { active = false; };
-  }, [myProjects, user?.id]);
+  }, [myProjects, user?.id, taskRetry]);
   const allMyTasks = myProjects.flatMap(project => (taskMap[project.id] ?? []).map(task => ({ ...task, projectId: project.id })));
   const projectMap = Object.fromEntries(myProjects.map(p => [p.id, p]));
 
   const openTaskCount = allMyTasks.filter(t => t.status !== 'Completed').length;
   const activeCount = myProjects.filter(p => p.status === 'Active').length;
-  const paperPct = paperStatus === 'ready' ? `${paperSections.filter(section => section.versions.length > 0).length}/${paperSections.length}` : '—';
+  const paperPct = paperStatus === 'ready' ? `${paperSections.filter(section => section.versions.length > 0).length}/${paperSections.length}` : paperStatus === 'loading' ? 'Loading…' : 'Unavailable';
   const today = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
 
   const handleConfirmCreate = async (data: { title: string; description: string; field: string }) => {
@@ -573,20 +529,11 @@ export function HomePage() {
               </h1>
               <p className="mt-2 text-sm text-gray-700">Pick up a draft, check your tasks, or start a new project.</p>
             </div>
-            {activeProject && <QuickActions
-              onNewProject={() => setIsCreateOpen(true)}
-              onSearch={() => navigate('/projects')}
-            />}
+            {status === 'ready' && activeProject && <button className={secondaryClass} onClick={() => setIsCreateOpen(true)}><Plus className="size-4" /> New project</button>}
           </div>
 
-          {status === 'error' ? (
-            <section className="rounded-xl border border-gray-200 bg-white p-6">
-              <h2 className="text-lg font-semibold text-gray-900">Projects couldn’t be loaded</h2>
-              <p className="mb-4 mt-1 text-sm text-gray-700">Try loading your workspace again.</p>
-              <button className={secondaryClass} onClick={() => void reload().catch(() => toast.error('Projects could not be loaded.'))}>Retry</button>
-            </section>
-          ) : status === 'loading' ? (
-            <p role="status" className="rounded-xl border border-gray-200 bg-white p-6 text-sm text-gray-700">Loading workspace…</p>
+          {status !== 'ready' ? (
+            <ProjectLoadState loading={status === 'loading'} onRetry={() => void reload().catch(() => {})} />
           ) : !activeProject ? (
             <section aria-labelledby="first-project-title" className="relative grid min-h-72 overflow-hidden rounded-2xl border border-border bg-secondary p-6 text-secondary-foreground sm:p-9 md:grid-cols-[1.1fr_1fr] md:items-center">
               <div className="relative z-10 max-w-lg">
@@ -598,8 +545,9 @@ export function HomePage() {
               <PaperIllustration className="mx-auto mt-5 h-auto max-h-60 w-full max-w-sm md:mt-0" />
             </section>
           ) : <>
+          <ContinueWorking project={activeProject} />
           <StatsRow
-            openTasks={openTaskCount}
+            openTasks={taskStatus === 'ready' ? openTaskCount : taskStatus === 'loading' ? 'Loading…' : 'Unavailable'}
             activeProjects={activeCount}
             paperPct={paperPct}
           />
@@ -609,8 +557,7 @@ export function HomePage() {
 
             {/* ── Left ── */}
             <div className="space-y-5">
-              {activeProject && <ContinueWorking project={activeProject} />}
-              <OpenTasks tasks={allMyTasks} projectMap={projectMap} />
+              <OpenTasks tasks={allMyTasks} projectMap={projectMap} status={taskStatus} onRetry={() => { setTaskLoad(undefined); setTaskRetry(count => count + 1); }} />
             </div>
 
             {/* ── Right ── */}
@@ -622,6 +569,7 @@ export function HomePage() {
 
           </div>
           </>}
+          <ResearchTools />
         </div>
       </main>
 
