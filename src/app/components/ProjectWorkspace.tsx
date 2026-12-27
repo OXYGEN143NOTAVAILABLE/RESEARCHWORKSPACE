@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useParams, useNavigate } from 'react-router';
 import { ArrowLeft, Users, CheckSquare, BookOpen, Link2, Activity } from 'lucide-react';
 import { TopNav } from './TopNav';
@@ -23,8 +23,8 @@ const statusColors: Record<string, string> = {
 export function ProjectWorkspace() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const [isProfileOpen, setIsProfileOpen] = React.useState(false);
-  const [activeTab, setActiveTab] = React.useState('overview');
+  const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState('overview');
 
   const project = projects.find(p => p.id === Number(id));
 
@@ -127,9 +127,7 @@ export function ProjectWorkspace() {
         {/* Tab placeholder content */}
         <div className="flex flex-col items-center justify-center py-24 text-center">
           <div className="w-16 h-16 rounded-2xl bg-gray-100 flex items-center justify-center mb-5">
-            {React.createElement(navTabs.find(t => t.key === activeTab)?.icon ?? BookOpen, {
-              className: 'w-8 h-8 text-gray-400',
-            })}
+            <BookOpen className="w-8 h-8 text-gray-400" />
           </div>
           <h3 className="font-semibold text-gray-700 mb-1.5 capitalize">{activeTab} — coming next</h3>
           <p className="text-sm text-gray-400 max-w-xs">
