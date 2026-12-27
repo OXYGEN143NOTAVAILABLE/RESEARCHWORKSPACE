@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router';
 import {
-  ArrowLeft, Users, FileText, CheckSquare, Link2,
+  Users, FileText, CheckSquare, Link2,
   Activity, Clock, ChevronRight, LayoutGrid, Circle,
-  CheckCircle2, AlertCircle, Eye,
+  CheckCircle2, AlertCircle, Eye, ChevronDown, FolderOpen,
 } from 'lucide-react';
 import { TopNav } from './TopNav';
 import { ProfileModal } from './ProfileModal';
@@ -29,6 +29,15 @@ const statusColors: Record<string, string> = {
   Planning:  'bg-blue-100 text-blue-700',
   'On Hold': 'bg-amber-100 text-amber-700',
   Completed: 'bg-gray-100 text-gray-600',
+};
+
+const fieldGradient: Record<string, string> = {
+  'Computer Science':      'from-blue-500 to-indigo-600',
+  'Biology':               'from-emerald-500 to-green-600',
+  'Psychology':            'from-purple-500 to-violet-600',
+  'Engineering':           'from-orange-500 to-amber-600',
+  'Environmental Science': 'from-teal-500 to-cyan-600',
+  'Education':             'from-rose-400 to-pink-500',
 };
 
 const taskStatusConfig: Record<string, { label: string; icon: React.ReactNode; chip: string }> = {
@@ -232,11 +241,24 @@ export function ProjectWorkspace() {
   const { id } = useParams();
   const navigate = useNavigate();
   const [isProfileOpen, setIsProfileOpen] = useState(false);
-  // Read initial tab from ?tab= query param
   const initialTab = new URLSearchParams(window.location.search).get('tab') ?? 'overview';
   const [activeTab, setActiveTab] = useState(initialTab);
+  const [switcherOpen, setSwitcherOpen] = useState(false);
+  const switcherRef = useRef<HTMLDivElement>(null);
 
   const project = projects.find(p => p.id === Number(id));
+  const grad = project ? (fieldGradient[project.field] ?? 'from-gray-400 to-gray-600') : '';
+  const otherProjects = projects.filter(p => p.id !== project?.id);
+
+  useEffect(() => {
+    function handler(e: MouseEvent) {
+      if (switcherRef.current && !switcherRef.current.contains(e.target as Node)) {
+        setSwitcherOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, []);
 
   if (!project) {
     return (
@@ -255,29 +277,84 @@ export function ProjectWorkspace() {
     <div className="min-h-screen bg-gray-50">
       <TopNav onProfileClick={() => setIsProfileOpen(true)} />
 
-      <main className="pt-16 max-w-7xl mx-auto px-4 sm:px-6 pb-20">
+      {/* Field color accent band */}
+      <div className={`fixed top-[57px] left-0 right-0 h-0.5 bg-gradient-to-r ${grad} z-30`} />
 
-        {/* Back + header */}
-        <div className="py-5 space-y-4">
+      <main className="pt-16 max-w-7xl mx-auto px-4 sm:px-6 pb-16">
+
+        {/* Breadcrumb + project switcher */}
+        <div className="flex items-center gap-1.5 pt-5 pb-4 text-sm min-w-0">
           <button
             onClick={() => navigate('/projects')}
-            className="flex items-center gap-1.5 text-sm text-gray-400 hover:text-gray-600 transition-colors"
+            className="flex items-center gap-1.5 text-gray-400 hover:text-gray-700 transition-colors flex-none"
           >
-            <ArrowLeft className="w-4 h-4" />
-            All Projects
+            <FolderOpen className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Projects</span>
           </button>
+          <ChevronRight className="w-3.5 h-3.5 text-gray-300 flex-none" />
 
-          <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+          {/* Project name + switcher */}
+          <div className="relative min-w-0 flex-1" ref={switcherRef}>
+            <button
+              onClick={() => setSwitcherOpen(p => !p)}
+              className="flex items-center gap-1.5 text-gray-800 font-medium hover:text-blue-600 transition-colors max-w-full group"
+            >
+              <span className="truncate">{project.title}</span>
+              <ChevronDown className={`w-3.5 h-3.5 flex-none text-gray-400 group-hover:text-blue-500 transition-transform ${switcherOpen ? 'rotate-180' : ''}`} />
+            </button>
+
+            {/* Switcher dropdown */}
+            {switcherOpen && (
+              <div className="absolute left-0 top-full mt-2 w-72 bg-white rounded-xl shadow-lg border border-gray-200 py-1.5 z-50 overflow-hidden">
+                <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest px-3 pt-1 pb-2">Switch project</p>
+                {otherProjects.map(p => {
+                  const g = fieldGradient[p.field] ?? 'from-gray-400 to-gray-600';
+                  return (
+                    <button
+                      key={p.id}
+                      onClick={() => { navigate(`/project/${p.id}`); setSwitcherOpen(false); }}
+                      className="w-full flex items-center gap-3 px-3 py-2.5 hover:bg-gray-50 transition-colors text-left"
+                    >
+                      <div className={`w-6 h-6 rounded-lg bg-gradient-to-br ${g} flex items-center justify-center flex-none`}>
+                        <span className="text-[8px] font-bold text-white">
+                          {p.title.split(' ').slice(0, 2).map(w => w[0]).join('')}
+                        </span>
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm text-gray-800 font-medium truncate">{p.title}</p>
+                        <p className="text-[10px] text-gray-400">{p.field} · {p.status}</p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Project header */}
+        <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden mb-5">
+          {/* Color band */}
+          <div className={`h-1 bg-gradient-to-r ${grad}`} />
+
+          <div className="px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div className="min-w-0">
-              <div className="flex items-center gap-2 mb-1.5">
+              <div className="flex items-center gap-2 mb-1">
                 <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${statusColors[project.status] ?? ''}`}>
                   {project.status}
                 </span>
                 <span className="text-xs text-gray-400">{project.field}</span>
               </div>
-              <h1 className="text-xl sm:text-2xl font-semibold text-gray-800 leading-snug">
+              <h1 className="text-lg sm:text-xl font-semibold text-gray-800 leading-snug">
                 {project.title}
               </h1>
+              <div className="flex items-center gap-3 mt-2">
+                <div className="flex-1 max-w-[200px] h-1.5 bg-gray-100 rounded-full overflow-hidden">
+                  <div className={`h-full bg-gradient-to-r ${grad} rounded-full`} style={{ width: `${project.progress}%` }} />
+                </div>
+                <span className="text-xs text-gray-500 font-medium">{project.progress}%</span>
+                <span className="text-xs text-gray-400 hidden sm:block">{project.currentMilestone}</span>
+              </div>
             </div>
 
             {/* Members */}
@@ -295,28 +372,14 @@ export function ProjectWorkspace() {
               </div>
               <span className="text-xs text-gray-400 flex items-center gap-1">
                 <Users className="w-3 h-3" />
-                {project.members.length} · {project.leader.name.split(' ')[0]}
+                {project.members.length} · led by {project.leader.name.split(' ')[0]}
               </span>
-            </div>
-          </div>
-
-          {/* Progress */}
-          <div className="space-y-1.5">
-            <div className="flex justify-between text-xs text-gray-400">
-              <span>{project.currentMilestone}</span>
-              <span className="font-medium text-gray-600">{project.progress}%</span>
-            </div>
-            <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
-              <div
-                className="h-full bg-blue-500 rounded-full"
-                style={{ width: `${project.progress}%` }}
-              />
             </div>
           </div>
         </div>
 
         {/* Tabs */}
-        <div className="flex border-b border-gray-200 mb-6 overflow-x-auto gap-0">
+        <div className="flex border-b border-gray-200 mb-6 overflow-x-auto">
           {navTabs.map(({ key, label, icon: Icon }) => (
             <button
               key={key}
