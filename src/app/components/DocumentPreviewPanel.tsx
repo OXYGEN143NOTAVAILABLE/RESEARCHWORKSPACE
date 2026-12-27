@@ -77,29 +77,32 @@ export function DocumentPreviewPanel({ document, isOpen, onClose, onViewDocument
           </div>
 
           {/* Collapsed Content - Always Visible */}
-          <div className="p-4 space-y-3">
-            {/* Status Badge */}
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-gray-500">Status:</span>
-              <Badge variant={document.status === 'Approved' ? 'default' : 'secondary'}>
-                {document.status}
-              </Badge>
-            </div>
+          <div className="p-4 space-y-4 pb-20">
+            {/* Document State Block */}
+            <div className="space-y-3 pb-4 border-b border-gray-200">
+              {/* Status Badge */}
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-gray-500">Status:</span>
+                <Badge variant={document.status === 'Approved' ? 'default' : 'secondary'}>
+                  {document.status}
+                </Badge>
+              </div>
 
-            {/* Submission Date */}
-            <div className="flex items-center gap-2 text-sm text-gray-700">
-              <Calendar className="w-4 h-4 text-gray-400" />
-              <span className="text-xs text-gray-500">Submitted:</span>
-              <span className="text-xs text-gray-700">{document.submissionDate}</span>
+              {/* Submission Date */}
+              <div className="flex items-center gap-2 text-sm text-gray-700">
+                <Calendar className="w-4 h-4 text-gray-400" />
+                <span className="text-xs text-gray-500">Submitted:</span>
+                <span className="text-xs text-gray-700">{document.submissionDate}</span>
+              </div>
             </div>
 
             {/* Expand/Collapse Toggle */}
             <button
               onClick={() => setIsExpanded(!isExpanded)}
-              className="w-full flex items-center justify-between text-sm text-blue-600 hover:text-blue-700 py-2 border-t border-gray-100 mt-4 pt-4"
+              className="w-full flex items-center justify-between text-sm text-blue-600 hover:text-blue-700 py-2 transition-colors group"
             >
-              <span className="font-medium">{isExpanded ? 'Show less' : 'Show more details'}</span>
-              {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+              <span className="font-medium">{isExpanded ? 'Collapse details' : 'Show more details'}</span>
+              <ChevronDown className={`w-4 h-4 transition-transform duration-300 ${isExpanded ? 'rotate-180' : 'rotate-0'}`} />
             </button>
           </div>
 
@@ -113,48 +116,53 @@ export function DocumentPreviewPanel({ document, isOpen, onClose, onViewDocument
                 transition={{ duration: 0.3 }}
                 className="overflow-hidden"
               >
-                <div className="px-4 pb-4 space-y-4 border-t border-gray-100 pt-4">
+                <div className="px-4 pb-24 space-y-5 border-t border-gray-100 pt-4">
                   {/* Description */}
                   <div>
-                    <h4 className="text-xs font-medium text-gray-500 mb-2">Description</h4>
-                    <p className="text-sm text-gray-700 leading-relaxed">{document.description}</p>
+                    <h4 className="text-[11px] font-medium text-gray-400 uppercase tracking-wide mb-2">Description</h4>
+                    <p className="text-sm text-gray-800 leading-relaxed">{document.description}</p>
                   </div>
 
                   {/* Document Type */}
                   <div>
-                    <h4 className="text-xs font-medium text-gray-500 mb-2">Document Type</h4>
+                    <h4 className="text-[11px] font-medium text-gray-400 uppercase tracking-wide mb-2">Document Type</h4>
                     <div className="flex items-center gap-2">
                       <Tag className="w-4 h-4 text-gray-400" />
-                      <span className="text-sm text-gray-700">{document.documentType}</span>
+                      <span className="text-sm text-gray-800">{document.documentType}</span>
                     </div>
                   </div>
 
                   {/* Academic Info */}
                   <div>
-                    <h4 className="text-xs font-medium text-gray-500 mb-2">Academic Period</h4>
-                    <div className="space-y-1">
-                      <p className="text-sm text-gray-700">Year: {document.academicYear}</p>
-                      <p className="text-sm text-gray-700">Term: {document.term}</p>
+                    <h4 className="text-[11px] font-medium text-gray-400 uppercase tracking-wide mb-2">Academic Period</h4>
+                    <div className="space-y-1.5">
+                      <p className="text-sm text-gray-800"><span className="text-gray-500 text-xs">Year:</span> {document.academicYear}</p>
+                      <p className="text-sm text-gray-800"><span className="text-gray-500 text-xs">Term:</span> {document.term}</p>
                     </div>
                   </div>
 
                   {/* File Information */}
                   <div>
-                    <h4 className="text-xs font-medium text-gray-500 mb-2">File Information</h4>
-                    <div className="space-y-1">
-                      <p className="text-sm text-gray-700">Type: {document.fileInfo.type}</p>
-                      <p className="text-sm text-gray-700">Size: {document.fileInfo.size}</p>
+                    <h4 className="text-[11px] font-medium text-gray-400 uppercase tracking-wide mb-2">File Information</h4>
+                    <div className="space-y-1.5">
+                      <p className="text-sm text-gray-800"><span className="text-gray-500 text-xs">Type:</span> {document.fileInfo.type}</p>
+                      <p className="text-sm text-gray-800"><span className="text-gray-500 text-xs">Size:</span> {document.fileInfo.size}</p>
                     </div>
                   </div>
 
                   {/* Activity Log */}
-                  <div>
+                  <div className="pt-1">
                     <button
                       onClick={() => setShowActivityLog(!showActivityLog)}
-                      className="flex items-center justify-between w-full text-xs font-medium text-gray-500 mb-2 hover:text-gray-700"
+                      className="flex items-center justify-between w-full text-[11px] font-medium text-gray-400 uppercase tracking-wide mb-3 hover:text-gray-600 transition-colors group"
                     >
-                      <span>Activity Log</span>
-                      {showActivityLog ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                      <div className="flex items-center gap-2">
+                        <span>Activity Log</span>
+                        <span className="text-[10px] normal-case text-gray-400 font-normal group-hover:text-gray-500">
+                          {showActivityLog ? '' : 'View history'}
+                        </span>
+                      </div>
+                      <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-300 ${showActivityLog ? 'rotate-180' : 'rotate-0'}`} />
                     </button>
                     <AnimatePresence>
                       {showActivityLog && (
@@ -163,12 +171,12 @@ export function DocumentPreviewPanel({ document, isOpen, onClose, onViewDocument
                           animate={{ height: 'auto', opacity: 1 }}
                           exit={{ height: 0, opacity: 0 }}
                           transition={{ duration: 0.2 }}
-                          className="overflow-hidden space-y-2"
+                          className="overflow-hidden space-y-3"
                         >
                           {document.activityLog.map((log, index) => (
-                            <div key={index} className="text-xs text-gray-600 pl-3 border-l-2 border-gray-200">
-                              <p className="font-medium text-gray-700">{log.action}</p>
-                              <p className="text-gray-500">{log.date}</p>
+                            <div key={index} className="text-xs pl-3 border-l-2 border-gray-200 py-1">
+                              <p className="font-medium text-gray-800 mb-0.5">{log.action}</p>
+                              <p className="text-[11px] text-gray-400">{log.date}</p>
                             </div>
                           ))}
                         </motion.div>
