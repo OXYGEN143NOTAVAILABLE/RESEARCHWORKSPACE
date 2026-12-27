@@ -147,8 +147,8 @@ export function RadialActionButton({
         {/* Center button — shows dot when search is active but panel is collapsed */}
         <motion.button
           onClick={handleCenterClick}
-          className="relative w-[54px] h-[54px] bg-blue-600 hover:bg-blue-700 rounded-full flex items-center justify-center text-white transition-colors"
-          style={{ boxShadow: '0 4px 20px rgba(37,99,235,0.45), inset 0 1px 0 rgba(255,255,255,0.2)' }}
+          className="relative w-[54px] h-[54px] bg-white hover:bg-gray-50 rounded-full flex items-center justify-center text-blue-600 transition-colors"
+          style={{ boxShadow: '0 4px 20px rgba(0,0,0,0.15), inset 0 1px 0 rgba(255,255,255,0.9)' }}
           whileHover={{ scale: 1.05 }}
           whileTap={{ scale: 0.95 }}
           aria-label="Upload document"
