@@ -42,11 +42,11 @@
 }
 
 .dark {
-  --background: oklch(0.10 0.005 258);
+  --background: #121212;
   --foreground: oklch(0.985 0 0);
-  --card: oklch(0.14 0.005 258);
+  --card: #1e1e1e;
   --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.145 0 0);
+  --popover: #1e1e1e;
   --popover-foreground: oklch(0.985 0 0);
   --primary: oklch(0.985 0 0);
   --primary-foreground: oklch(0.205 0 0);
@@ -210,10 +210,10 @@ html {
    ═══════════════════════════════════════════════════════════════════════════ */
 
 /* ── Surfaces ──────────────────────────────────────────────────────────────── */
-.dark .bg-white     { background-color: oklch(0.15 0.005 258); }
-.dark .bg-gray-50   { background-color: oklch(0.17 0.004 258); }
-.dark .bg-gray-100  { background-color: oklch(0.20 0.004 258); }
-.dark .bg-gray-200  { background-color: oklch(0.26 0.003 258); }
+.dark .bg-white     { background-color: #1e1e1e; }
+.dark .bg-gray-50   { background-color: #232323; }
+.dark .bg-gray-100  { background-color: #2a2a2a; }
+.dark .bg-gray-200  { background-color: #333333; }
 
 /* ── Text ──────────────────────────────────────────────────────────────────── */
 .dark .text-gray-900 { color: oklch(0.94 0 0); }
@@ -226,10 +226,10 @@ html {
 .dark .placeholder\:text-gray-400::placeholder { color: oklch(0.40 0 0); }
 
 /* ── Borders ───────────────────────────────────────────────────────────────── */
-.dark .border-gray-100 { border-color: oklch(0.22 0.003 258); }
-.dark .border-gray-200 { border-color: oklch(0.28 0.003 258); }
-.dark .border-gray-300 { border-color: oklch(0.33 0.003 258); }
-.dark .divide-gray-100 > * + * { border-color: oklch(0.22 0.003 258); }
+.dark .border-gray-100 { border-color: #2a2a2a; }
+.dark .border-gray-200 { border-color: #333333; }
+.dark .border-gray-300 { border-color: #3d3d3d; }
+.dark .divide-gray-100 > * + * { border-color: #2a2a2a; }
 
 /* ── Active-state chips: .bg-gray-800.text-white → inverted in dark ─────────
    Specificity [0,3,0] — beats both plain bg and text rules                   */
@@ -238,14 +238,14 @@ html {
   color: oklch(0.12 0 0);
   border-color: oklch(0.84 0 0);
 }
-.dark .border-gray-800 { border-color: oklch(0.28 0.003 258); }
+.dark .border-gray-800 { border-color: #333333; }
 /* Standalone bg-gray-800 (ImageViewer hovers, non-chip) stays dark */
-.dark .bg-gray-800  { background-color: oklch(0.22 0.003 258); }
+.dark .bg-gray-800  { background-color: #2a2a2a; }
 
 /* ── Hover states ──────────────────────────────────────────────────────────── */
-.dark .hover\:bg-gray-50:hover   { background-color: oklch(0.20 0.004 258); }
-.dark .hover\:bg-gray-100:hover  { background-color: oklch(0.23 0.004 258); }
-.dark .hover\:bg-gray-200:hover  { background-color: oklch(0.28 0.003 258); }
+.dark .hover\:bg-gray-50:hover   { background-color: #2a2a2a; }
+.dark .hover\:bg-gray-100:hover  { background-color: #303030; }
+.dark .hover\:bg-gray-200:hover  { background-color: #383838; }
 .dark .group:hover .group-hover\:text-blue-600 { color: oklch(0.66 0.18 264); }
 
 /* ── Blue accents ──────────────────────────────────────────────────────────── */
