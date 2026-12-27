@@ -27,10 +27,10 @@ export function RadialActionButton({ onUploadClick }: RadialActionButtonProps) {
     if (hoverTimeoutRef.current) {
       clearTimeout(hoverTimeoutRef.current);
     }
-    // Add 200ms delay before collapsing
+    // Add 500ms delay before collapsing
     leaveTimeoutRef.current = setTimeout(() => {
       setIsExpanded(false);
-    }, 100);
+    }, 500);
   };
 
   const handleTouchStart = (e: React.TouchEvent) => {
@@ -149,7 +149,10 @@ export function RadialActionButton({ onUploadClick }: RadialActionButtonProps) {
         {/* Center Button */}
         <motion.button
           onClick={handleCenterClick}
-          className="relative w-16 h-16 bg-gray-100 rounded-full shadow-lg flex items-center justify-center text-gray-700 hover:bg-gray-200 transition-colors"
+          className="relative w-[54px] h-[54px] bg-gray-100 rounded-full shadow-xl flex items-center justify-center text-gray-700 hover:bg-gray-200 transition-colors"
+          style={{
+            boxShadow: '0 4px 20px rgba(0, 0, 0, 0.12), inset 0 2px 4px rgba(255, 255, 255, 0.5)',
+          }}
           whileHover={{ scale: 1.05 }}
           whileTap={{ scale: 0.95 }}
           aria-label="Upload document"

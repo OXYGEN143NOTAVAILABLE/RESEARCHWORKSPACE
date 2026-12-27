@@ -1,5 +1,5 @@
 import React from 'react';
-import { FileText, Image as ImageIcon } from 'lucide-react';
+import { FileText, Image as ImageIcon, Eye } from 'lucide-react';
 
 interface DocumentCardProps {
   id: number;
@@ -8,13 +8,14 @@ interface DocumentCardProps {
   type: 'pdf' | 'image';
   thumbnail?: string;
   onClick: () => void;
+  onPreviewClick: (e: React.MouseEvent) => void;
 }
 
-export function DocumentCard({ id, title, description, type, thumbnail, onClick }: DocumentCardProps) {
+export function DocumentCard({ id, title, description, type, thumbnail, onClick, onPreviewClick }: DocumentCardProps) {
   return (
     <div
       onClick={onClick}
-      className="bg-white border border-gray-200 rounded-lg overflow-hidden cursor-pointer transition-all hover:shadow-lg group"
+      className="relative bg-white border border-gray-200 rounded-lg overflow-hidden cursor-pointer transition-all hover:shadow-lg group"
     >
       {/* Thumbnail */}
       <div className="relative h-[140px] bg-gray-100 overflow-hidden">
@@ -39,6 +40,15 @@ export function DocumentCard({ id, title, description, type, thumbnail, onClick 
         <h3 className="font-semibold text-gray-800 mb-1">{title}</h3>
         <p className="text-sm text-gray-500">{description}</p>
       </div>
+      
+      {/* Preview Icon - Bottom Right Corner */}
+      <button
+        onClick={onPreviewClick}
+        className="absolute bottom-4 right-4 p-2 bg-white rounded-full shadow-md border border-gray-200 opacity-0 group-hover:opacity-100 transition-opacity hover:bg-blue-50 hover:border-blue-300"
+        aria-label="Preview document"
+      >
+        <Eye className="w-4 h-4 text-gray-600 hover:text-blue-600" />
+      </button>
     </div>
   );
 }
