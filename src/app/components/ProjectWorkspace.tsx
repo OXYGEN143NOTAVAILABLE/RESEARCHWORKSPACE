@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router';
 import {
   Users, FileText, CheckSquare, Link2,
   Activity, Clock, ChevronRight, LayoutGrid, Circle,
-  CheckCircle2, AlertCircle, Eye, ChevronDown, FolderOpen,
+  CheckCircle2, AlertCircle, Eye, ChevronDown, FolderOpen, Inbox,
 } from 'lucide-react';
 import { TopNav } from './TopNav';
 import { ProfileModal } from './ProfileModal';
@@ -11,6 +11,7 @@ import { YourPaperTab } from './YourPaperTab';
 import { ResourcesTab } from './ResourcesTab';
 import { TasksTab } from './TasksTab';
 import { ActivityTab } from './ActivityTab';
+import { InboxTab } from './InboxTab';
 import { projects } from '../data/projects';
 import { paperByProject } from '../data/paper';
 import { tasksByProject } from '../data/tasks';
@@ -22,6 +23,7 @@ const navTabs = [
   { key: 'tasks',     label: 'Tasks',      icon: CheckSquare },
   { key: 'resources', label: 'Resources',  icon: Link2 },
   { key: 'activity',  label: 'Activity',   icon: Activity },
+  { key: 'inbox',     label: 'Inbox',      icon: Inbox },
 ];
 
 const statusColors: Record<string, string> = {
@@ -397,6 +399,7 @@ export function ProjectWorkspace() {
         {activeTab === 'resources' && <ResourcesTab projectId={project.id} />}
         {activeTab === 'tasks'     && <TasksTab projectId={project.id} />}
         {activeTab === 'activity'  && <ActivityTab projectId={project.id} />}
+        {activeTab === 'inbox'     && <InboxTab projectId={project.id} />}
       </main>
 
       <ProfileModal isOpen={isProfileOpen} onClose={() => setIsProfileOpen(false)} />
