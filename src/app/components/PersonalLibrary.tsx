@@ -12,7 +12,8 @@ import {
   LibraryCategory, CAT_COLOR_KEYS, CatColorKey,
 } from '../data/library';
 import { useLibraryItems, useLibraryCategories } from '../context/AppStore';
-import { projects } from '../data/projects';
+import { useProjects } from '../context/ProjectsContext';
+import { ResearchProject } from '../data/projects';
 
 // ─── color styles ─────────────────────────────────────────────────────────────
 
@@ -265,6 +266,7 @@ function LibraryRow({
   item,
   query,
   categories,
+  allProjects,
   onBookmark,
   onDelete,
   onCategoryChange,
@@ -272,6 +274,7 @@ function LibraryRow({
   item: LibraryItem;
   query: string;
   categories: LibraryCategory[];
+  allProjects: ResearchProject[];
   onBookmark: (id: string) => void;
   onDelete: (id: string) => void;
   onCategoryChange: (id: string, categoryId: string | undefined) => void;
@@ -280,7 +283,7 @@ function LibraryRow({
   const menuRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
 
-  const linkedProjects = projects.filter(p => item.linkedProjectIds.includes(p.id));
+  const linkedProjects = allProjects.filter(p => item.linkedProjectIds.includes(p.id));
   const assignedCat = categories.find(c => c.id === item.category);
 
   return (
@@ -592,6 +595,7 @@ export function PersonalLibrary() {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<FilterKey>('all');
   const [categories, setCategories] = useLibraryCategories();
+  const { projects: allProjects } = useProjects();
   const [activeCategoryId, setActiveCategoryId] = useState<string | null>(null);
   const [showNewCat, setShowNewCat] = useState(false);
   const [newCatName, setNewCatName] = useState('');
@@ -796,6 +800,7 @@ export function PersonalLibrary() {
                             item={item}
                             query={query}
                             categories={categories}
+                            allProjects={allProjects}
                             onBookmark={handleBookmark}
                             onDelete={handleDelete}
                             onCategoryChange={handleCategoryChange}

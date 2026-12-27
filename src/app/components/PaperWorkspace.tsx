@@ -5,7 +5,7 @@ import {
   CheckCircle2, Plus, Send, FileText, Link2, X,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { projects } from '../data/projects';
+import { useProjects } from '../context/ProjectsContext';
 import { paperByProject, PaperSection } from '../data/paper';
 import { getDocContent, DocParagraph } from '../data/documentContent';
 import { getComments, CommentThread, CommentReply } from '../data/comments';
@@ -466,6 +466,7 @@ function ExternalSectionView({ url, fileType }: { url: string; fileType?: string
 export function PaperWorkspace() {
   const { id, sectionId } = useParams<{ id: string; sectionId: string }>();
   const navigate = useNavigate();
+  const { projects } = useProjects();
 
   const project = projects.find(p => p.id === Number(id));
   const sections = project ? (paperByProject[project.id] ?? []) : [];
