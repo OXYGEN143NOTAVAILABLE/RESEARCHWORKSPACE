@@ -109,11 +109,13 @@ export function SearchPanel({
                     onChange={(e) => onCategoryChange(e.target.value)}
                     className="px-3 py-1.5 text-xs bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-700 cursor-pointer"
                   >
-                    <option value="">All Categories</option>
-                    <option value="Course Materials">Course Materials</option>
-                    <option value="Research Papers">Research Papers</option>
-                    <option value="Administrative">Administrative</option>
-                    <option value="Student Resources">Student Resources</option>
+                    <option value="">All Fields</option>
+                    <option value="Computer Science">Computer Science</option>
+                    <option value="Biology">Biology</option>
+                    <option value="Psychology">Psychology</option>
+                    <option value="Engineering">Engineering</option>
+                    <option value="Environmental Science">Environmental Science</option>
+                    <option value="Education">Education</option>
                   </select>
 
                   <select
@@ -122,9 +124,10 @@ export function SearchPanel({
                     className="px-3 py-1.5 text-xs bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-700 cursor-pointer"
                   >
                     <option value="">All Statuses</option>
-                    <option value="Approved">Approved</option>
-                    <option value="Under Review">Under Review</option>
-                    <option value="Pending">Pending</option>
+                    <option value="Active">Active</option>
+                    <option value="Planning">Planning</option>
+                    <option value="On Hold">On Hold</option>
+                    <option value="Completed">Completed</option>
                   </select>
 
                   {/* Active chips */}

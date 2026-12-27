@@ -25,10 +25,10 @@ export function TopNav({ onProfileClick }: TopNavProps) {
         {/* Left — title */}
         <div className="min-w-0">
           <h1 className="text-base sm:text-lg font-semibold text-gray-800 tracking-tight truncate">
-            <span className="hidden sm:inline">Faculty Repository System</span>
-            <span className="sm:hidden">Faculty Repository</span>
+            <span className="hidden sm:inline">Research Workspace</span>
+            <span className="sm:hidden">Research</span>
           </h1>
-          <p className="text-[11px] text-gray-400 leading-none mt-0.5">Spring 2026</p>
+          <p className="text-[11px] text-gray-400 leading-none mt-0.5">Student Portal · Spring 2026</p>
         </div>
 
         {/* Right — profile */}
@@ -38,12 +38,12 @@ export function TopNav({ onProfileClick }: TopNavProps) {
             className="flex items-center gap-2.5 hover:bg-gray-50 rounded-full pl-2 pr-3 py-1.5 transition-colors"
             aria-label="Profile menu"
           >
-            <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center flex-none">
-              <span className="text-blue-700 font-semibold text-xs">SJ</span>
+            <div className="w-8 h-8 rounded-full bg-indigo-100 flex items-center justify-center flex-none">
+              <span className="text-indigo-700 font-semibold text-xs">MS</span>
             </div>
             <div className="hidden sm:block text-left">
-              <p className="text-sm font-medium text-gray-700 leading-tight">Dr. Sarah Johnson</p>
-              <p className="text-[10px] text-gray-400 leading-tight">Faculty</p>
+              <p className="text-sm font-medium text-gray-700 leading-tight">Maria Santos</p>
+              <p className="text-[10px] text-gray-400 leading-tight">Student</p>
             </div>
           </button>
 
