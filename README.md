@@ -22,6 +22,13 @@ Paper versions use opaque file IDs. The authenticated file endpoint returns the 
 
 ## UI references
 
+### Appearance and reference checks
+
+- **Settings → Appearance** selects Light, Dark, or System and Warm Paper, Neutral, or High Contrast. It is a browser preference, not an account setting.
+- **Reference Checker** accepts mixed bibliographies (one entry per line, up to 25 unique entries). In a project, open **Resources → Check references** to review results and import selected links. The paste and evidence stay in view state; only imported links are saved to the project.
+- Browser lookups use [Crossref](https://www.crossref.org/documentation/retrieve-metadata/rest-api/) for registrations and citation suggestions, [DataCite](https://support.datacite.org/docs/api-get-doi) for additional DOI coverage, [Google Public DNS](https://developers.google.com/speed/public-dns/docs/doh/json) for hostname evidence, and the [Wayback availability API](https://archive.org/help/wayback_api.php) for snapshots. The checker does not request arbitrary URLs, submit new archive captures, inspect the live page for empty content, or assign trust scores. A citation match is a suggestion. Only paste public references; checks may send citation text, DOI, host, or URL path to those providers. URL query strings and fragments are not forwarded to providers.
+- Test while signed in with `https://example.org/`, `10.1038/nature14539`, and a citation without an identifier. Verify distinct signals and duplicate removal. A missing provider response should appear as unavailable, not as evidence that a site is fake. Project imports require the existing Supabase KV routes to be deployed; verify imported links persist after refresh.
+
 See [UI Design Learnings](guidelines/UI-Design-Learnings.md) for the project’s design decisions, visual system, and review checklist.
 
 - [Carbon Design System: Empty states](https://carbondesignsystem.com/patterns/empty-states-pattern/): distinguish first use from loading, errors, and filtered results. Give a first-time researcher a clear next step without adding sample data.

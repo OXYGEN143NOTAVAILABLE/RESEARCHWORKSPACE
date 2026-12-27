@@ -187,6 +187,92 @@
   --color-red-600: oklch(0.62 0.22 25);
 }
 
+:root[data-workspace-palette="neutral"] {
+  --background: #f2f4f7;
+  --foreground: #232b35;
+  --card: #fcfdff;
+  --secondary: #e7ebf0;
+  --secondary-foreground: #344353;
+  --muted: #edf0f4;
+  --muted-foreground: #4c596a;
+  --sidebar: #e7ebf0;
+  --sidebar-foreground: #232b35;
+  --sidebar-accent: #dbe2eb;
+  --sidebar-border: #c7d0dc;
+  --border: #ced6e0;
+  --input: #697787;
+  --input-background: #fcfdff;
+  --color-gray-50: var(--background);
+  --color-gray-100: var(--muted);
+  --color-gray-200: var(--border);
+}
+
+:root.dark[data-workspace-palette="neutral"] {
+  --background: #171c24;
+  --foreground: #eef2f7;
+  --card: #232a35;
+  --secondary: #2d3644;
+  --secondary-foreground: #eef2f7;
+  --muted: #2b3442;
+  --muted-foreground: #c0ccd9;
+  --sidebar: #202732;
+  --sidebar-foreground: #eef2f7;
+  --sidebar-accent: #313c4a;
+  --sidebar-border: #465367;
+  --border: #465367;
+  --input: #8798ad;
+  --input-background: #222a35;
+}
+
+:root[data-workspace-palette="contrast"] {
+  --background: #ffffff;
+  --foreground: #101010;
+  --card: #ffffff;
+  --primary: #123a72;
+  --primary-foreground: #ffffff;
+  --secondary: #eeeeee;
+  --secondary-foreground: #151515;
+  --muted: #eeeeee;
+  --muted-foreground: #303030;
+  --accent: #dce9ff;
+  --accent-foreground: #112c55;
+  --border: #646464;
+  --input: #454545;
+  --input-background: var(--card);
+  --ring: #003c8b;
+  --sidebar: #f2f2f2;
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--accent);
+  --sidebar-primary-foreground: var(--accent-foreground);
+  --sidebar-accent: var(--muted);
+  --sidebar-border: var(--border);
+  --color-gray-50: var(--background);
+  --color-gray-100: var(--muted);
+  --color-gray-200: var(--border);
+  --color-gray-300: var(--border);
+  --color-gray-400: var(--muted-foreground);
+  --color-gray-500: var(--muted-foreground);
+  --color-gray-600: var(--foreground);
+}
+
+:root.dark[data-workspace-palette="contrast"] {
+  --background: #101010;
+  --foreground: #ffffff;
+  --card: #191919;
+  --primary: #bfd8ff;
+  --primary-foreground: #101010;
+  --secondary: #292929;
+  --secondary-foreground: #ffffff;
+  --muted: #292929;
+  --muted-foreground: #eeeeee;
+  --accent: #24384f;
+  --accent-foreground: #e5efff;
+  --border: #a8a8a8;
+  --input: #dedede;
+  --ring: #c1daff;
+  --sidebar: #191919;
+}
+
 /* ═══════════════════════════════════════════════════════════════════════════
    @THEME INLINE — maps CSS tokens → Tailwind color utilities
    Preserve this block exactly; only token names used by the app are listed.

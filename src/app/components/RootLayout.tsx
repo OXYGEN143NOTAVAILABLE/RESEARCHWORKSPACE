@@ -8,27 +8,18 @@ import { MotionConfig } from 'motion/react';
 import { ProjectsProvider } from '../context/ProjectsContext';
 import { useAuth } from '../context/AuthContext';
 import { ProfileModal } from './ProfileModal';
+import { AppearanceSettings, useAppearance } from './AppearanceSettings';
 
 export function RootLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [desktopSidebar, setDesktopSidebar] = useState(true);
   const [profileOpen, setProfileOpen] = useState(false);
+  const appearance = useAppearance();
   const { user, loading } = useAuth();
   const { pathname } = useLocation();
   const isReading = !!useMatch('/project/:id/paper/:sectionId');
-  const activeArea = pathname.startsWith('/project') ? 'Projects' : pathname.startsWith('/library') ? 'Library' : 'Overview';
+  const activeArea = pathname.startsWith('/project') ? 'Projects' : pathname === '/reference-checker' ? 'Reference Checker' : pathname.startsWith('/library') ? 'Library' : 'Overview';
   const navigate = useNavigate();
-
-  useEffect(() => {
-    const appearance = window.matchMedia('(prefers-color-scheme: dark)');
-    const sync = () => document.documentElement.classList.toggle('dark', appearance.matches);
-    sync();
-    appearance.addEventListener('change', sync);
-    return () => {
-      appearance.removeEventListener('change', sync);
-      document.documentElement.classList.remove('dark');
-    };
-  }, []);
 
   useEffect(() => {
     if (!loading && !user) {
@@ -65,6 +56,7 @@ export function RootLayout() {
             <PanelLeft className="size-5" />
           </button>
           <span className="mr-auto truncate text-sm font-semibold text-foreground">{activeArea}</span>
+          <AppearanceSettings {...appearance} />
         </header>
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />

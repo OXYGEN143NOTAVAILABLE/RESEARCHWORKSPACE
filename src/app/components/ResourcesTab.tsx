@@ -6,6 +6,7 @@ import { RESOURCE_CATEGORIES, Resource } from '../data/resources';
 import { useResources } from '../context/AppStore';
 import { useCurrentUser } from '../context/CurrentUser';
 import { logActivity } from '../utils/api';
+import { ReferenceChecker, type ReviewedLink } from './ReferenceChecker';
 
 interface ResourcesTabProps {
   projectId: number;
@@ -101,6 +102,7 @@ export function ResourcesTab({ projectId }: ResourcesTabProps) {
   const [resources, setResources] = useResources(projectId);
   const [activeCategory, setActiveCategory] = useState('');
   const [query, setQuery] = useState('');
+  const [checkerOpen, setCheckerOpen] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const currentUser = useCurrentUser();
@@ -114,6 +116,21 @@ export function ResourcesTab({ projectId }: ResourcesTabProps) {
   const [uploadForm, setUploadForm] = useState({ title: '', category: RESOURCE_CATEGORIES[0], description: '', file: null as File | null });
 
   const all = resources;
+
+  async function saveCheckedLinks(links: ReviewedLink[]) {
+    const addedAt = new Date().toLocaleDateString();
+    const additions = links.map(({ url, title }): Resource => ({
+      id: crypto.randomUUID(), type: 'link', url, title, category: 'Related Literature', addedAt, addedBy: currentUser.name,
+    }));
+    await setResources(previous => {
+      const known = new Set(previous.map(resource => resource.url));
+      return [...previous, ...additions.filter(resource => {
+        if (known.has(resource.url)) return false;
+        known.add(resource.url);
+        return true;
+      })];
+    });
+  }
 
   const q = query.trim().toLowerCase();
 
@@ -189,7 +206,10 @@ export function ResourcesTab({ projectId }: ResourcesTabProps) {
           ))}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={() => setCheckerOpen(open => !open)} aria-expanded={checkerOpen} className="min-h-11 rounded-lg border border-input bg-card px-3 text-sm font-semibold hover:bg-muted">
+            {checkerOpen ? 'Hide reference checker' : 'Check references'}
+          </button>
           <button
             onClick={() => { setLinkForm(defaultLink); setLinkModalOpen(true); }}
             className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-gray-600 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
@@ -204,6 +224,8 @@ export function ResourcesTab({ projectId }: ResourcesTabProps) {
           </button>
         </div>
       </div>
+
+      {checkerOpen && <ReferenceChecker key={projectId} onSave={saveCheckedLinks} />}
 
       {/* Grouped resource list */}
       {filtered.length === 0 ? (
@@ -469,4 +491,3 @@ export function ResourcesTab({ projectId }: ResourcesTabProps) {
     </>
   );
 }
-

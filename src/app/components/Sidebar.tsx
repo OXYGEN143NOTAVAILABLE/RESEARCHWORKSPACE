@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router';
-import { LayoutGrid, FolderOpen, Library, LogOut, X, ChevronsUpDown } from 'lucide-react';
+import { LayoutGrid, FolderOpen, Library, LogOut, X, ChevronsUpDown, ListChecks } from 'lucide-react';
 import { signOut } from '../utils/api';
 import { useCurrentUser } from '../context/CurrentUser';
 import { WorkspaceMark } from './WorkspaceIdentity';
@@ -8,6 +8,7 @@ const NAV = [
   { label: 'Overview', path: '/',         icon: LayoutGrid },
   { label: 'Projects', path: '/projects', icon: FolderOpen },
   { label: 'Library',  path: '/library',  icon: Library },
+  { label: 'Reference Checker', path: '/reference-checker', icon: ListChecks },
 ] as const;
 
 interface SidebarProps {

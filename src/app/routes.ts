@@ -7,6 +7,7 @@ import { ProjectLibrary } from './components/ProjectLibrary';
 import { ProjectWorkspace } from './components/ProjectWorkspace';
 import { PaperWorkspace } from './components/PaperWorkspace';
 import { PersonalLibrary } from './components/PersonalLibrary';
+import { ReferenceCheckerPage } from './components/ReferenceChecker';
 
 export const router = createBrowserRouter([
   // Auth wrapper — provides AuthProvider to every route
@@ -24,6 +25,7 @@ export const router = createBrowserRouter([
           { path: '/project/:id', Component: ProjectWorkspace },
           { path: '/project/:id/paper/:sectionId', Component: PaperWorkspace },
           { path: '/library', Component: PersonalLibrary },
+          { path: '/reference-checker', Component: ReferenceCheckerPage },
         ],
       },
     ],

@@ -2,6 +2,7 @@
 // Backend: supabase/functions/server/index.tsx
 
 import { supabase, SUPABASE_URL } from '../lib/supabase';
+import { APPEARANCE_KEY } from './appearance';
 
 const BASE = `${SUPABASE_URL}/functions/v1/make-server-a01f8da9`;
 
@@ -96,7 +97,11 @@ export async function getActivity(projectId: number): Promise<ActivityEntry[]> {
 
 export async function signOut(): Promise<void> {
   await supabase.auth.signOut().catch(() => {});
-  try { localStorage.clear(); } catch {}
+  try {
+    const appearance = localStorage.getItem(APPEARANCE_KEY);
+    localStorage.clear();
+    if (appearance) localStorage.setItem(APPEARANCE_KEY, appearance);
+  } catch {}
   // Desktop: replace with Electron session.clearStorageData() + reload
   window.location.href = "/login";
 }
