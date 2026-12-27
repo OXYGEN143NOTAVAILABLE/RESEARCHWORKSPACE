@@ -81,9 +81,9 @@ export function UploadModal({ isOpen, onClose }: UploadModalProps) {
             exit={{ opacity: 0, scale: 0.95 }}
             className="fixed inset-0 z-50 flex items-center justify-center p-4"
           >
-            <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-auto">
-              {/* Header */}
-              <div className="flex items-center justify-between p-6 border-b border-gray-200">
+            <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] flex flex-col">
+              {/* Header - Sticky at Top */}
+              <div className="flex-none flex items-center justify-between p-6 border-b border-gray-200 bg-white rounded-t-lg shadow-sm">
                 <h2 className="text-2xl font-semibold text-gray-800">Upload Document</h2>
                 <button
                   onClick={handleClose}
@@ -94,8 +94,8 @@ export function UploadModal({ isOpen, onClose }: UploadModalProps) {
                 </button>
               </div>
 
-              {/* Content */}
-              <div className="p-6 space-y-6">
+              {/* Scrollable Content Area */}
+              <div className="flex-1 overflow-y-auto p-6 space-y-6" style={{ scrollbarWidth: 'thin', scrollbarColor: '#cbd5e0 transparent' }}>
                 {/* Drag & Drop Area */}
                 <div
                   onDragEnter={handleDragEnter}
@@ -199,8 +199,8 @@ export function UploadModal({ isOpen, onClose }: UploadModalProps) {
                 </div>
               </div>
 
-              {/* Footer */}
-              <div className="flex items-center justify-end gap-3 p-6 border-t border-gray-200">
+              {/* Footer - Sticky at Bottom */}
+              <div className="flex-none flex items-center justify-end gap-3 p-6 border-t border-gray-200 bg-white rounded-b-lg shadow-sm">
                 <button
                   onClick={handleClose}
                   className="px-6 py-2 text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
