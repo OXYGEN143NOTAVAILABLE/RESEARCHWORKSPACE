@@ -1027,7 +1027,7 @@
         function renderDocuments() {
             const grid = document.getElementById('documentGrid');
             grid.innerHTML = documents.map(doc => `
-                <div class="document-card" data-doc-id="${doc.id}" onclick="openPreview(${doc.id})">
+                <div class="document-card" data-doc-id="${doc.id}">
                     <div class="card-thumbnail">
                         ${doc.thumbnail ? `<img src="${doc.thumbnail}" alt="${doc.title}">` : ''}
                         <div class="card-icon">
@@ -1043,6 +1043,14 @@
                     </div>
                 </div>
             `).join('');
+            
+            // Attach click event listeners after rendering
+            document.querySelectorAll('.document-card').forEach(card => {
+                card.addEventListener('click', function() {
+                    const docId = parseInt(this.getAttribute('data-doc-id'));
+                    openPreview(docId);
+                });
+            });
         }
 
         // Profile dropdown
