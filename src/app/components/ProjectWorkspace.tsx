@@ -8,6 +8,7 @@ import { TopNav } from './TopNav';
 import { ProfileModal } from './ProfileModal';
 import { YourPaperTab } from './YourPaperTab';
 import { ResourcesTab } from './ResourcesTab';
+import { TasksTab } from './TasksTab';
 import { projects } from '../data/projects';
 
 const navTabs = [
@@ -361,7 +362,8 @@ export function ProjectWorkspace() {
         {activeTab === 'overview'   && <OverviewTab projectId={project.id} />}
         {activeTab === 'paper'      && <YourPaperTab projectId={project.id} />}
         {activeTab === 'resources'  && <ResourcesTab projectId={project.id} />}
-        {activeTab !== 'overview' && activeTab !== 'paper' && activeTab !== 'resources' && (
+        {activeTab === 'tasks'      && <TasksTab projectId={project.id} />}
+        {activeTab !== 'overview' && activeTab !== 'paper' && activeTab !== 'resources' && activeTab !== 'tasks' && (
           <PlaceholderTab label={navTabs.find(t => t.key === activeTab)?.label ?? ''} />
         )}
       </main>
