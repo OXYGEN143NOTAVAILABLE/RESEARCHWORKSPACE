@@ -209,6 +209,12 @@ export function LoginPage() {
                   : (mode === 'signin' ? 'Sign in' : 'Create account')
                 }
               </button>
+
+              {mode === 'signup' && (
+                <p className="text-xs text-gray-400 text-center leading-relaxed">
+                  After creating your account, check your email for a confirmation link before signing in.
+                </p>
+              )}
             </form>
           )}
         </div>
