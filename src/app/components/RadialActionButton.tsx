@@ -85,7 +85,7 @@ export function RadialActionButton({ onUploadClick }: RadialActionButtonProps) {
   };
 
   return (
-    <div className="fixed bottom-30 right-30 z-50">
+    <div className="fixed z-50" style={{ bottom: '108px', right: '108px' }}>
       <div
         className="relative"
         onMouseEnter={handleMouseEnter}
@@ -101,7 +101,12 @@ export function RadialActionButton({ onUploadClick }: RadialActionButtonProps) {
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0, opacity: 0 }}
               transition={{ duration: 0.3 }}
-              className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-64 h-64 bg-gray-900/10 backdrop-blur-sm rounded-full -z-10"
+              className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full -z-10 backdrop-blur-sm"
+              style={{ 
+                width: '208px', 
+                height: '208px',
+                backgroundColor: 'rgba(0, 0, 0, 0.05)'
+              }}
             />
           )}
         </AnimatePresence>
