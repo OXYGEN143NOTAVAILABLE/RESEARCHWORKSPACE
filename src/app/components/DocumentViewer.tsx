@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { ArrowLeft, Plus, Minus, Download } from 'lucide-react';
+import { toast } from 'sonner';
 import { documents } from '../data/documents';
 
 export function DocumentViewer() {
@@ -60,6 +61,7 @@ export function DocumentViewer() {
         </div>
 
         <button
+          onClick={() => toast.success('Download started', { description: doc?.title })}
           className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors"
           title="Download"
         >

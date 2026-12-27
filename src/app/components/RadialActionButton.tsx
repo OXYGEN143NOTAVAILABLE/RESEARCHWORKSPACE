@@ -7,6 +7,7 @@ interface RadialActionButtonProps {
   onSearchClick: () => void;
   onHomeClick: () => void;
   onProfileClick: () => void;
+  isSearchActive?: boolean;
 }
 
 export function RadialActionButton({
@@ -14,6 +15,7 @@ export function RadialActionButton({
   onSearchClick,
   onHomeClick,
   onProfileClick,
+  isSearchActive = false,
 }: RadialActionButtonProps) {
   const [isExpanded, setIsExpanded] = useState(false);
   const [isTouchHolding, setIsTouchHolding] = useState(false);
@@ -61,7 +63,7 @@ export function RadialActionButton({
   const radialButtons = [
     { icon: Home, label: 'Home', position: 'top', onClick: onHomeClick },
     { icon: Plus, label: 'Upload', position: 'left', onClick: onUploadClick },
-    { icon: Search, label: 'Search', position: 'right', onClick: onSearchClick },
+    { icon: Search, label: 'Search', position: 'right', onClick: onSearchClick, hasIndicator: isSearchActive },
     { icon: User, label: 'Profile', position: 'bottom', onClick: onProfileClick },
   ];
 
@@ -116,17 +118,25 @@ export function RadialActionButton({
                     button.onClick();
                     setIsExpanded(false);
                   }}
-                  className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-12 h-12 bg-white rounded-full shadow-lg border border-gray-200 flex flex-col items-center justify-center text-gray-700 hover:bg-blue-50 hover:text-blue-600 hover:border-blue-300 transition-colors gap-0.5"
+                  className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-12 h-12 rounded-full shadow-lg border flex flex-col items-center justify-center gap-0.5 transition-colors ${
+                    button.hasIndicator
+                      ? 'bg-blue-50 border-blue-300 text-blue-600'
+                      : 'bg-white border-gray-200 text-gray-700 hover:bg-blue-50 hover:text-blue-600 hover:border-blue-300'
+                  }`}
                   aria-label={button.label}
                 >
                   <button.icon className="w-4 h-4" />
                   <span className="text-[9px] font-medium leading-none">{button.label}</span>
+                  {/* Active indicator dot */}
+                  {button.hasIndicator && (
+                    <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 bg-blue-500 rounded-full border-2 border-white" />
+                  )}
                 </motion.button>
               );
             })}
         </AnimatePresence>
 
-        {/* Center button */}
+        {/* Center button — shows dot when search is active but panel is collapsed */}
         <motion.button
           onClick={handleCenterClick}
           className="relative w-[54px] h-[54px] bg-gray-100 rounded-full shadow-xl flex items-center justify-center text-gray-700 hover:bg-gray-200 transition-colors"
@@ -136,6 +146,14 @@ export function RadialActionButton({
           aria-label="Upload document"
         >
           <Plus className="w-6 h-6" />
+          {/* Active filter dot on center button */}
+          {isSearchActive && !isExpanded && (
+            <motion.span
+              initial={{ scale: 0 }}
+              animate={{ scale: 1 }}
+              className="absolute -top-0.5 -right-0.5 w-3 h-3 bg-blue-500 rounded-full border-2 border-gray-50"
+            />
+          )}
         </motion.button>
       </div>
     </div>
