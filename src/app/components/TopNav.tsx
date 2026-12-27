@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router';
-import { User, LogOut } from 'lucide-react';
+import { User, LogOut, Library } from 'lucide-react';
 
 interface TopNavProps {
   onProfileClick: () => void;
@@ -61,6 +61,13 @@ export function TopNav({ onProfileClick }: TopNavProps) {
               >
                 <User className="w-4 h-4 text-gray-400" />
                 View Profile
+              </button>
+              <button
+                onClick={() => { navigate('/library'); setIsDropdownOpen(false); }}
+                className="w-full px-4 py-2.5 text-left text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-3 transition-colors"
+              >
+                <Library className="w-4 h-4 text-gray-400" />
+                Personal Library
               </button>
               <div className="my-1 border-t border-gray-100" />
               <button

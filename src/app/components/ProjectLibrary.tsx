@@ -4,7 +4,6 @@ import { ArrowUpDown, Command, Plus, FolderOpen } from 'lucide-react';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
 import { TopNav } from './TopNav';
-import { RadialActionButton } from './RadialActionButton';
 import { ProfileModal } from './ProfileModal';
 import { CreateProjectModal } from './CreateProjectModal';
 import { SearchPanel } from './SearchPanel';
@@ -124,10 +123,6 @@ export function ProjectLibrary() {
     };
     setProjectList(prev => [newProject, ...prev]);
     toast.success('Project created', { description: `"${data.title}" is ready.` });
-  };
-
-  const handleHomeClick = () => {
-    navigate('/');
   };
 
   const fields = [...new Set(projectList.map(p => p.field))].sort();
@@ -280,13 +275,15 @@ export function ProjectLibrary() {
         </div>
       </main>
 
-      <RadialActionButton
-        onUploadClick={handleCreateProject}
-        onSearchClick={() => setIsSearchOpen(p => !p)}
-        onHomeClick={handleHomeClick}
-        onProfileClick={() => setIsProfileOpen(true)}
-        isSearchActive={isSearchOpen || hasActiveFilters}
-      />
+      {/* Simple + FAB */}
+      <button
+        onClick={handleCreateProject}
+        className="fixed bottom-8 right-8 w-14 h-14 rounded-full bg-blue-600 hover:bg-blue-700 active:scale-95 text-white shadow-lg hover:shadow-xl transition-all flex items-center justify-center z-30"
+        aria-label="New project"
+        title="New project"
+      >
+        <Plus className="w-6 h-6" />
+      </button>
 
       <ProfileModal isOpen={isProfileOpen} onClose={() => setIsProfileOpen(false)} />
       <CreateProjectModal

@@ -25,6 +25,8 @@ function QuickAddBar({ onAdd }: { onAdd: (item: InboxItem) => void }) {
   const [noteText, setNoteText] = useState('');
   const [linkUrl, setLinkUrl] = useState('');
   const [linkTitle, setLinkTitle] = useState('');
+  const [linkWhy, setLinkWhy] = useState('');
+  const [fileWhy, setFileWhy] = useState('');
   const [focused, setFocused] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -60,12 +62,14 @@ function QuickAddBar({ onAdd }: { onAdd: (item: InboxItem) => void }) {
       title: linkTitle.trim() || domain,
       url: linkUrl.trim(),
       domain,
+      content: linkWhy.trim() || undefined,
       tags: [],
       bookmarked: false,
       createdAt: 'Just now',
     });
     setLinkUrl('');
     setLinkTitle('');
+    setLinkWhy('');
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -78,11 +82,13 @@ function QuickAddBar({ onAdd }: { onAdd: (item: InboxItem) => void }) {
       fileName: file.name,
       fileType: ext,
       title: file.name.replace(/\.[^/.]+$/, ''),
+      content: fileWhy.trim() || undefined,
       tags: [],
       bookmarked: false,
       createdAt: 'Just now',
     });
     e.target.value = '';
+    setFileWhy('');
     toast.success('File added to Inbox');
   };
 
@@ -147,14 +153,24 @@ function QuickAddBar({ onAdd }: { onAdd: (item: InboxItem) => void }) {
               autoFocus
             />
             {linkUrl && (
-              <input
-                type="text"
-                value={linkTitle}
-                onChange={e => setLinkTitle(e.target.value)}
-                onKeyDown={e => e.key === 'Enter' && handleSaveLink()}
-                placeholder="Title (optional)"
-                className="w-full text-xs text-gray-600 placeholder:text-gray-400 focus:outline-none border-t border-gray-100 pt-2"
-              />
+              <>
+                <input
+                  type="text"
+                  value={linkTitle}
+                  onChange={e => setLinkTitle(e.target.value)}
+                  onKeyDown={e => e.key === 'Enter' && handleSaveLink()}
+                  placeholder="Title (optional)"
+                  className="w-full text-xs text-gray-600 placeholder:text-gray-400 focus:outline-none border-t border-gray-100 pt-2"
+                />
+                <input
+                  type="text"
+                  value={linkWhy}
+                  onChange={e => setLinkWhy(e.target.value)}
+                  onKeyDown={e => e.key === 'Enter' && handleSaveLink()}
+                  placeholder="Why is this relevant? (optional)"
+                  className="w-full text-xs text-gray-500 placeholder:text-gray-400 focus:outline-none border-t border-gray-100 pt-2 italic"
+                />
+              </>
             )}
             <div className="flex items-center justify-between pt-1">
               <p className="text-[10px] text-gray-400">Title and category can be added later</p>
@@ -170,12 +186,21 @@ function QuickAddBar({ onAdd }: { onAdd: (item: InboxItem) => void }) {
         )}
 
         {mode === 'file' && (
-          <label className="flex flex-col items-center justify-center py-6 border-2 border-dashed border-gray-200 rounded-xl cursor-pointer hover:border-blue-300 hover:bg-blue-50 transition-colors group">
-            <Paperclip className="w-5 h-5 text-gray-300 group-hover:text-blue-400 mb-2 transition-colors" />
-            <p className="text-sm font-medium text-gray-500 group-hover:text-blue-600">Click to upload a file</p>
-            <p className="text-[10px] text-gray-400 mt-0.5">PDF, DOCX, XLSX, images, anything</p>
-            <input type="file" className="hidden" onChange={handleFileChange} />
-          </label>
+          <div className="space-y-2">
+            <label className="flex flex-col items-center justify-center py-5 border-2 border-dashed border-gray-200 rounded-xl cursor-pointer hover:border-blue-300 hover:bg-blue-50 transition-colors group">
+              <Paperclip className="w-5 h-5 text-gray-300 group-hover:text-blue-400 mb-2 transition-colors" />
+              <p className="text-sm font-medium text-gray-500 group-hover:text-blue-600">Click to upload a file</p>
+              <p className="text-[10px] text-gray-400 mt-0.5">PDF, DOCX, XLSX, images, anything</p>
+              <input type="file" className="hidden" onChange={handleFileChange} />
+            </label>
+            <input
+              type="text"
+              value={fileWhy}
+              onChange={e => setFileWhy(e.target.value)}
+              placeholder="Why is this relevant? (optional)"
+              className="w-full text-xs text-gray-500 placeholder:text-gray-400 focus:outline-none border-t border-gray-100 pt-2 italic"
+            />
+          </div>
         )}
       </div>
     </div>
