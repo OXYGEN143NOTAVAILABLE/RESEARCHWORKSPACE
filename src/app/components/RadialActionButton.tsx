@@ -27,10 +27,10 @@ export function RadialActionButton({ onUploadClick }: RadialActionButtonProps) {
     if (hoverTimeoutRef.current) {
       clearTimeout(hoverTimeoutRef.current);
     }
-    // Add 800ms delay before collapsing
+    // Add 500ms delay before collapsing
     leaveTimeoutRef.current = setTimeout(() => {
       setIsExpanded(false);
-    }, 800);
+    }, 500);
   };
 
   const handleTouchStart = (e: React.TouchEvent) => {
