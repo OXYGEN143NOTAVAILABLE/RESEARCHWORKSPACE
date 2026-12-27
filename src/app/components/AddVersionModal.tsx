@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, Upload, Link2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { PaperVersion } from '../data/paper';
+import { uploadFile } from '../utils/api';
 
 type Tab = 'file' | 'link';
 
@@ -22,12 +23,16 @@ export function AddVersionModal({ isOpen, sectionTitle, nextVersion, onClose, on
   const [tab, setTab] = useState<Tab>('file');
   const [file, setFile] = useState(emptyFile);
   const [link, setLink] = useState(emptyLink);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [uploading, setUploading] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
       setTab('file');
       setFile(emptyFile);
       setLink(emptyLink);
+      setSelectedFile(null);
+      setUploading(false);
     }
   }, [isOpen]);
 
@@ -35,7 +40,7 @@ export function AddVersionModal({ isOpen, sectionTitle, nextVersion, onClose, on
     tab === 'file' ? file.fileType !== '' :
     link.url.trim().startsWith('http');
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     const base: PaperVersion = {
       versionNumber: nextVersion,
       type: tab,
@@ -44,7 +49,20 @@ export function AddVersionModal({ isOpen, sectionTitle, nextVersion, onClose, on
       changeNote: (tab === 'file' ? file.changeNote : link.changeNote).trim() || undefined,
       url: tab === 'link' ? link.url.trim() : '#',
     };
-    if (tab === 'file') base.fileType = file.fileType;
+    if (tab === 'file') {
+      base.fileType = file.fileType;
+      if (selectedFile) {
+        setUploading(true);
+        try {
+          const url = await uploadFile(selectedFile);
+          base.url = url;
+        } catch {
+          base.url = '#';
+        } finally {
+          setUploading(false);
+        }
+      }
+    }
     onAdd(base);
     onClose();
   };
@@ -127,13 +145,23 @@ export function AddVersionModal({ isOpen, sectionTitle, nextVersion, onClose, on
                     </Field>
 
                     {/* File drop zone */}
-                    <div className="border-2 border-dashed border-gray-200 rounded-xl p-8 flex flex-col items-center gap-2 text-center hover:border-blue-300 hover:bg-blue-50 transition-all cursor-pointer">
-                      <Upload className="w-6 h-6 text-gray-300" />
-                      <p className="text-sm text-gray-500">
-                        <span className="font-medium text-blue-600">Click to upload</span> or drag & drop
-                      </p>
+                    <label className="border-2 border-dashed border-gray-200 rounded-xl p-8 flex flex-col items-center gap-2 text-center hover:border-blue-300 hover:bg-blue-50 transition-all cursor-pointer">
+                      <input
+                        type="file"
+                        className="hidden"
+                        accept=".pdf,.docx,.pptx"
+                        onChange={e => setSelectedFile(e.target.files?.[0] ?? null)}
+                      />
+                      <Upload className={`w-6 h-6 ${selectedFile ? 'text-blue-500' : 'text-gray-300'}`} />
+                      {selectedFile ? (
+                        <p className="text-sm font-medium text-blue-600 break-all">{selectedFile.name}</p>
+                      ) : (
+                        <p className="text-sm text-gray-500">
+                          <span className="font-medium text-blue-600">Click to upload</span> or drag & drop
+                        </p>
+                      )}
                       <p className="text-xs text-gray-400">{file.fileType} files only</p>
-                    </div>
+                    </label>
 
                     <Field label="Change Note">
                       <textarea
@@ -167,8 +195,9 @@ export function AddVersionModal({ isOpen, sectionTitle, nextVersion, onClose, on
                               'Google Docs': 'https://docs.google.com/document/d/',
                               'Overleaf': 'https://www.overleaf.com/project/',
                               'Notion': 'https://www.notion.so/',
+                              'Other': '',
                             };
-                            if (urls[preset]) setLink(l => ({ ...l, url: urls[preset] }));
+                            setLink(l => ({ ...l, url: urls[preset] ?? '' }));
                           }}
                           className="px-2.5 py-1 text-xs text-gray-500 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
                         >
@@ -204,10 +233,10 @@ export function AddVersionModal({ isOpen, sectionTitle, nextVersion, onClose, on
                   </button>
                   <button
                     onClick={handleSubmit}
-                    disabled={!canSubmit}
+                    disabled={!canSubmit || uploading}
                     className="px-5 py-2.5 text-sm font-medium bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed shadow-sm"
                   >
-                    {tab === 'file' ? 'Upload' : 'Add Link'}
+                    {uploading ? 'Uploading…' : tab === 'file' ? 'Upload' : 'Add Link'}
                   </button>
                 </div>
               </div>

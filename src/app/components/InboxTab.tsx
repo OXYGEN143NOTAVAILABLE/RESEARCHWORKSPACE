@@ -7,7 +7,7 @@ import {
   Lightbulb, Search, StickyNote, BookmarkCheck,
 } from 'lucide-react';
 import { InboxItem, InboxItemType } from '../data/inbox';
-import { useInboxItems } from '../context/AppStore';
+import { useInboxItems, useResources, useTasks } from '../context/AppStore';
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
 
@@ -386,6 +386,8 @@ function InboxCard({
 
 export function InboxTab({ projectId }: { projectId: number }) {
   const [items, setItems] = useInboxItems(projectId);
+  const [, setResources] = useResources(projectId);
+  const [, setTasks] = useTasks(projectId);
   const [query, setQuery] = useState('');
   const [tagFilter, setTagFilter] = useState('');
 
@@ -427,10 +429,51 @@ export function InboxTab({ projectId }: { projectId: number }) {
   const handlePromote = (id: string, destination: string) => {
     const item = items.find(i => i.id === id);
     if (!item) return;
-    const label = destination === 'resources' ? 'Resources' : destination === 'paper' ? 'Your Paper' : 'a Task';
-    toast.success(`"${item.title ?? 'Item'}" linked to ${label}`, {
-      description: 'It stays in your Inbox — no duplicate created.',
-    });
+
+    if (destination === 'resources') {
+      const resource: any = {
+        id: `r-${Date.now()}`,
+        title: item.title ?? item.fileName ?? 'Inbox item',
+        type: item.type === 'link' ? 'link' : 'file',
+        fileType: item.fileType,
+        url: item.url ?? '#',
+        category: 'General Resources',
+        addedBy: 'Maria Santos',
+        addedAt: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+        description: item.content,
+      };
+      setResources(prev => [resource, ...prev]);
+      toast.success(`Added "${resource.title}" to Resources`);
+    } else if (destination === 'task') {
+      const task: any = {
+        id: Date.now(),
+        title: item.title ?? item.content?.slice(0, 60) ?? 'New task',
+        description: item.content,
+        assignee: 'Maria Santos',
+        initials: 'MS',
+        status: 'Pending',
+        due: 'TBD',
+        priority: 'Medium',
+      };
+      setTasks(prev => [task, ...prev]);
+      toast.success(`Task created: "${task.title}"`);
+    } else if (destination === 'paper') {
+      // Tag for paper reference — no strict section slot to insert into
+      toast.success(`Flagged for paper`, { description: 'Find it in Resources under "Paper Material".' });
+      const resource: any = {
+        id: `r-${Date.now()}`,
+        title: item.title ?? item.fileName ?? 'Paper reference',
+        type: item.type === 'link' ? 'link' : 'file',
+        fileType: item.fileType,
+        url: item.url ?? '#',
+        category: 'Related Literature',
+        addedBy: 'Maria Santos',
+        addedAt: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+        description: `From Inbox: ${item.content ?? ''}`,
+      };
+      setResources(prev => [resource, ...prev]);
+    }
+
     setItems(prev => prev.map(i => i.id === id ? { ...i, suggestion: undefined } : i));
   };
 

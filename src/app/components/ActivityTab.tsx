@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Upload, CheckCircle2, Link2, UserPlus, Tag, MessageSquare } from 'lucide-react';
 import { activityByProject, ActivityEntry, ActivityType } from '../data/activity';
+import { getActivity, ActivityEntry as LiveEntry } from '../utils/api';
 
 const TYPE_FILTERS: Array<{ key: ActivityType | ''; label: string }> = [
   { key: '',         label: 'All' },
@@ -68,8 +69,14 @@ function ActivityRow({ entry }: { entry: ActivityEntry }) {
 }
 
 export function ActivityTab({ projectId }: { projectId: number }) {
-  const all = activityByProject[projectId] ?? [];
+  const [liveEntries, setLiveEntries] = useState<any[]>([]);
   const [filterType, setFilterType] = useState<ActivityType | ''>('');
+
+  useEffect(() => {
+    getActivity(projectId).then(setLiveEntries);
+  }, [projectId]);
+
+  const all = [...liveEntries, ...(activityByProject[projectId] ?? [])];
 
   const filtered = filterType ? all.filter(e => e.type === filterType) : all;
   const groups = groupByDate(filtered);

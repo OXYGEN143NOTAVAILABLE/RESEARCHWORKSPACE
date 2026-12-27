@@ -17,7 +17,16 @@ export function ImageViewer() {
   const rotate = () => setRotation((r) => (r + 90) % 360);
 
   const handleDownload = () => {
-    toast.success('Download started');
+    const src = doc?.thumbnail;
+    const title = doc?.title;
+    if (!src || src === '#') { toast.error('File not available for download'); return; }
+    const a = document.createElement('a');
+    a.href = src;
+    a.download = title ?? 'download';
+    a.target = '_blank';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
   };
 
   return (

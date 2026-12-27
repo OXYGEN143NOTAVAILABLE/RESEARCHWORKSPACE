@@ -3,6 +3,7 @@ import { X, Mail, Building2, Upload, CheckCircle2, Clock, LogOut } from 'lucide-
 import { motion, AnimatePresence } from 'motion/react';
 import { Avatar, AvatarFallback } from './ui/avatar';
 import { Badge } from './ui/badge';
+import { signOut } from '../utils/api';
 
 interface ProfileModalProps {
   isOpen: boolean;
@@ -109,7 +110,7 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
                   Edit Profile (Coming Soon)
                 </button>
                 <button
-                  onClick={onClose}
+                  onClick={() => { onClose(); signOut(); }}
                   className="w-full py-2.5 text-sm font-medium text-red-500 hover:bg-red-50 border border-red-100 rounded-xl flex items-center justify-center gap-2 transition-colors"
                 >
                   <LogOut className="w-4 h-4" />

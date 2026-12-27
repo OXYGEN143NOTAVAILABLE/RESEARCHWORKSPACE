@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router';
 import { User, LogOut } from 'lucide-react';
+import { signOut } from '../utils/api';
 
 interface TopNavProps {
   onProfileClick: () => void;
@@ -87,7 +88,7 @@ export function TopNav({ onProfileClick }: TopNavProps) {
               </button>
               <div className="my-1 border-t border-gray-100" />
               <button
-                onClick={() => setIsDropdownOpen(false)}
+                onClick={() => { setIsDropdownOpen(false); signOut(); }}
                 className="w-full px-4 py-2.5 text-left text-sm text-red-500 hover:bg-red-50 flex items-center gap-3 transition-colors"
               >
                 <LogOut className="w-4 h-4" />

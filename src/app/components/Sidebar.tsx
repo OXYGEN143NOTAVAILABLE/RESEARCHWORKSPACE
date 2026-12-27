@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router';
 import { Home, FolderOpen, Library, LogOut, X } from 'lucide-react';
 import { ProfileModal } from './ProfileModal';
+import { signOut } from '../utils/api';
 
 const NAV = [
   { label: 'Home',     path: '/',         icon: Home },
@@ -90,7 +91,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
             </div>
           </button>
           <button
-            onClick={() => {}}
+            onClick={signOut}
             className="w-full flex items-center gap-3 px-3 py-1.5 rounded-lg text-sm text-red-400 hover:bg-red-50 hover:text-red-600 transition-colors text-left"
           >
             <LogOut className="w-4 h-4 flex-none" />

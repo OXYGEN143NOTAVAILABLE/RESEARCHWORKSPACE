@@ -27,7 +27,7 @@ function ResourceRow({ resource, query = '' }: { resource: Resource; query?: str
   const iconBg = isLink ? 'bg-indigo-50' : (ft?.bg ?? 'bg-gray-100');
 
   return (
-    <div className="flex items-start gap-3 px-4 py-3.5 hover:bg-gray-50 transition-colors group cursor-pointer">
+    <div className="flex items-start gap-3 px-4 py-3.5 hover:bg-gray-50 transition-colors group cursor-pointer" onClick={() => { if (resource.url && resource.url !== '#') window.open(resource.url, '_blank', 'noopener,noreferrer'); }}>
       {/* Type icon */}
       <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-none mt-0.5 ${iconBg}`}>
         {icon}
