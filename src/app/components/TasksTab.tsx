@@ -30,11 +30,13 @@ const priorityConfig: Record<string, string> = {
   Low:    'bg-gray-100 text-gray-500',
 };
 
-function TaskRow({ task, onStatusChange }: { task: Task; onStatusChange: (id: number, next: TaskStatus) => void }) {
+const TaskRow = React.forwardRef<HTMLDivElement, { task: Task; onStatusChange: (id: number, next: TaskStatus) => void }>(
+  ({ task, onStatusChange }, ref) => {
   const cfg = statusConfig[task.status];
 
   return (
     <motion.div
+      ref={ref}
       layout
       initial={{ opacity: 0, y: 4 }}
       animate={{ opacity: 1, y: 0 }}
@@ -81,7 +83,8 @@ function TaskRow({ task, onStatusChange }: { task: Task; onStatusChange: (id: nu
       </div>
     </motion.div>
   );
-}
+});
+TaskRow.displayName = 'TaskRow';
 
 export function TasksTab({ projectId }: { projectId: number }) {
   const [tasks, setTasks] = useState<Task[]>(tasksByProject[projectId] ?? []);
