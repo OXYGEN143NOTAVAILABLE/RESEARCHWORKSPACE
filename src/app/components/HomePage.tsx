@@ -568,7 +568,7 @@ export function HomePage() {
   const paperPct = activeProject?.progress ?? 0;
 
   const handleConfirmCreate = (data: { title: string; description: string; field: string; members: string[] }) => {
-    const newProject = addProject(data);
+    const newProject = addProject(data, { name: currentUser.name, initials: currentUser.initials });
     toast.success('Project created', { description: newProject.title });
   };
 

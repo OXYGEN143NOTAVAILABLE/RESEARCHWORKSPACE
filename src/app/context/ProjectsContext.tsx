@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { projects as initialProjects, ResearchProject, MY_STUDENT } from '../data/projects';
+import { projects as initialProjects, ResearchProject, ProjectMember } from '../data/projects';
 import { CreateProjectData } from '../components/CreateProjectModal';
 import { userId } from '../lib/userState';
 
@@ -41,7 +41,7 @@ function persistProjects() {
   kvSet(_KV_KEY, userCreated);
 }
 
-export function addProject(data: CreateProjectData): ResearchProject {
+export function addProject(data: CreateProjectData, creator: ProjectMember): ResearchProject {
   const newProject: ResearchProject = {
     id: Date.now(),
     title: data.title,
@@ -49,8 +49,8 @@ export function addProject(data: CreateProjectData): ResearchProject {
     field: data.field,
     status: 'Planning',
     progress: 0,
-    members: [MY_STUDENT],
-    leader: MY_STUDENT,
+    members: [creator],
+    leader: creator,
     lastUpdated: 'Just now',
     createdDate: new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }),
     currentMilestone: 'Research Proposal',
