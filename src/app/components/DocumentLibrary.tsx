@@ -267,7 +267,7 @@ export function DocumentLibrary() {
               {/* Keyboard shortcut hint */}
               <button
                 onClick={() => setIsSearchOpen(true)}
-                className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 text-xs text-gray-400 border border-gray-200 rounded-lg hover:bg-gray-100 transition-colors"
+                className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 text-xs text-gray-400 border border-gray-200 rounded-lg hover:bg-gray-100 transition-colors"
                 title="Open search (⌘K)"
               >
                 <Command className="w-3 h-3" />
