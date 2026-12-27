@@ -137,6 +137,7 @@ export function ResourcesTab({ projectId }: ResourcesTabProps) {
         .filter(g => g.items.length > 0);
 
   return (
+    <>
     <div className="space-y-4">
       {/* Search bar */}
       <div className="relative">
@@ -252,7 +253,6 @@ export function ResourcesTab({ projectId }: ResourcesTabProps) {
         </div>
       )}
     </div>
-
     {/* Add-link modal */}
     <AnimatePresence>
       {linkModalOpen && (
@@ -460,5 +460,7 @@ export function ResourcesTab({ projectId }: ResourcesTabProps) {
         </>
       )}
     </AnimatePresence>
+    </>
   );
 }
+
