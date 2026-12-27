@@ -40,11 +40,11 @@ const fieldGradient: Record<string, string> = {
   'Education':             'from-rose-400 to-pink-500',
 };
 
-const taskStatusConfig: Record<string, { label: string; icon: React.ReactNode; chip: string }> = {
-  'Pending':     { label: 'Pending',     icon: <Circle className="w-3.5 h-3.5 text-gray-400" />,      chip: 'bg-gray-100 text-gray-500' },
-  'In Progress': { label: 'In Progress', icon: <AlertCircle className="w-3.5 h-3.5 text-blue-500" />, chip: 'bg-blue-100 text-blue-700' },
-  'For Review':  { label: 'For Review',  icon: <Eye className="w-3.5 h-3.5 text-amber-500" />,        chip: 'bg-amber-100 text-amber-700' },
-  'Completed':   { label: 'Completed',   icon: <CheckCircle2 className="w-3.5 h-3.5 text-green-500" />, chip: 'bg-green-100 text-green-700' },
+const taskStatusConfig: Record<string, { icon: React.ReactNode; chip: string }> = {
+  'Pending':     { icon: <Circle className="w-3.5 h-3.5 text-gray-400" />,        chip: 'bg-gray-100 text-gray-500' },
+  'In Progress': { icon: <AlertCircle className="w-3.5 h-3.5 text-blue-500" />,   chip: 'bg-blue-100 text-blue-700' },
+  'For Review':  { icon: <Eye className="w-3.5 h-3.5 text-amber-500" />,          chip: 'bg-amber-100 text-amber-700' },
+  'Completed':   { icon: <CheckCircle2 className="w-3.5 h-3.5 text-green-500" />, chip: 'bg-green-100 text-green-700' },
 };
 
 const activityTypeDot: Record<string, string> = {
@@ -76,10 +76,10 @@ function OverviewTab({ projectId, onTabChange }: { projectId: number; onTabChang
       {/* Stats row */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {[
-          { label: 'Sections filled', value: `${filledSections.length}/${sections.length}`, sub: 'of paper', color: 'text-blue-600' },
-          { label: 'Tasks done', value: `${doneTasks}/${totalTasks}`, sub: 'completed', color: 'text-green-600' },
-          { label: 'Open comments', value: '4', sub: 'unresolved', color: 'text-amber-600' },
-          { label: 'Team members', value: String(projects.find(p => p.id === projectId)?.members.length ?? 0), sub: 'collaborators', color: 'text-indigo-600' },
+          { label: 'Sections filled', value: `${filledSections.length}/${sections.length}`, color: 'text-blue-600' },
+          { label: 'Tasks done',      value: `${doneTasks}/${totalTasks}`,                  color: 'text-green-600' },
+          { label: 'Open comments',   value: '4',                                            color: 'text-amber-600' },
+          { label: 'Team members',    value: String(projects.find(p => p.id === projectId)?.members.length ?? 0), color: 'text-indigo-600' },
         ].map(stat => (
           <div key={stat.label} className="bg-white border border-gray-200 rounded-xl p-4">
             <p className={`text-2xl font-bold leading-none ${stat.color}`}>{stat.value}</p>
@@ -236,7 +236,6 @@ function OverviewTab({ projectId, onTabChange }: { projectId: number; onTabChang
   );
 }
 
-
 export function ProjectWorkspace() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -277,7 +276,7 @@ export function ProjectWorkspace() {
     <div className="min-h-screen bg-gray-50">
       <TopNav onProfileClick={() => setIsProfileOpen(true)} />
 
-      {/* Field color accent band */}
+      {/* Field color accent band below nav */}
       <div className={`fixed top-[57px] left-0 right-0 h-0.5 bg-gradient-to-r ${grad} z-30`} />
 
       <main className="pt-16 max-w-7xl mx-auto px-4 sm:px-6 pb-16">
@@ -300,10 +299,9 @@ export function ProjectWorkspace() {
               className="flex items-center gap-1.5 text-gray-800 font-medium hover:text-blue-600 transition-colors max-w-full group"
             >
               <span className="truncate">{project.title}</span>
-              <ChevronDown className={`w-3.5 h-3.5 flex-none text-gray-400 group-hover:text-blue-500 transition-transform ${switcherOpen ? 'rotate-180' : ''}`} />
+              <ChevronDown className={`w-3.5 h-3.5 flex-none text-gray-400 group-hover:text-blue-500 transition-transform duration-150 ${switcherOpen ? 'rotate-180' : ''}`} />
             </button>
 
-            {/* Switcher dropdown */}
             {switcherOpen && (
               <div className="absolute left-0 top-full mt-2 w-72 bg-white rounded-xl shadow-lg border border-gray-200 py-1.5 z-50 overflow-hidden">
                 <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest px-3 pt-1 pb-2">Switch project</p>
@@ -317,7 +315,7 @@ export function ProjectWorkspace() {
                     >
                       <div className={`w-6 h-6 rounded-lg bg-gradient-to-br ${g} flex items-center justify-center flex-none`}>
                         <span className="text-[8px] font-bold text-white">
-                          {p.title.split(' ').slice(0, 2).map(w => w[0]).join('')}
+                          {p.title.split(' ').slice(0, 2).map((w: string) => w[0]).join('')}
                         </span>
                       </div>
                       <div className="min-w-0 flex-1">
@@ -332,11 +330,9 @@ export function ProjectWorkspace() {
           </div>
         </div>
 
-        {/* Project header */}
+        {/* Project header card */}
         <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden mb-5">
-          {/* Color band */}
           <div className={`h-1 bg-gradient-to-r ${grad}`} />
-
           <div className="px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div className="min-w-0">
               <div className="flex items-center gap-2 mb-1">
@@ -357,7 +353,6 @@ export function ProjectWorkspace() {
               </div>
             </div>
 
-            {/* Members */}
             <div className="flex items-center gap-2 flex-none">
               <div className="flex -space-x-2">
                 {project.members.slice(0, 5).map(m => (
@@ -397,11 +392,11 @@ export function ProjectWorkspace() {
         </div>
 
         {/* Tab content */}
-        {activeTab === 'overview'   && <OverviewTab projectId={project.id} onTabChange={setActiveTab} />}
-        {activeTab === 'paper'      && <YourPaperTab projectId={project.id} />}
-        {activeTab === 'resources'  && <ResourcesTab projectId={project.id} />}
-        {activeTab === 'tasks'      && <TasksTab projectId={project.id} />}
-        {activeTab === 'activity'   && <ActivityTab projectId={project.id} />}
+        {activeTab === 'overview'  && <OverviewTab projectId={project.id} onTabChange={setActiveTab} />}
+        {activeTab === 'paper'     && <YourPaperTab projectId={project.id} />}
+        {activeTab === 'resources' && <ResourcesTab projectId={project.id} />}
+        {activeTab === 'tasks'     && <TasksTab projectId={project.id} />}
+        {activeTab === 'activity'  && <ActivityTab projectId={project.id} />}
       </main>
 
       <ProfileModal isOpen={isProfileOpen} onClose={() => setIsProfileOpen(false)} />
