@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>School Repository System</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>School Repository System</h1>
+      <p class="subtitle">Faculty Document Management</p>
+    </div>
+
+    <div class="radial-button-container">
+      <!-- Background Ring -->
+      <div class="background-ring"></div>
+
+      <!-- Secondary Action Buttons -->
+      <button class="action-button action-home" data-action="home" aria-label="Dashboard">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+          <polyline points="9 22 9 12 15 12 15 22"></polyline>
+        </svg>
+      </button>
+
+      <button class="action-button action-upload" data-action="upload" aria-label="Upload Document">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M5 12h14"></path>
+          <path d="M12 5v14"></path>
+        </svg>
+      </button>
+
+      <button class="action-button action-search" data-action="search" aria-label="Repository">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"></circle>
+          <path d="m21 21-4.3-4.3"></path>
+        </svg>
+      </button>
+
+      <button class="action-button action-profile" data-action="profile" aria-label="Profile">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path>
+          <circle cx="12" cy="7" r="4"></circle>
+        </svg>
+      </button>
+
+      <!-- Center Button -->
+      <button class="center-button" id="centerButton" aria-label="Upload Document">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M5 12h14"></path>
+          <path d="M12 5v14"></path>
+        </svg>
+      </button>
+    </div>
+
+    <div class="hint-text">
+      <p>Hover or tap and hold to reveal actions</p>
+    </div>
+  </div>
+
+  <!-- Upload Modal -->
+  <div class="modal-overlay" id="modalOverlay">
+    <div class="modal" id="uploadModal">
+      <div class="modal-header">
+        <h2>Upload Document</h2>
+        <button class="close-button" id="closeModal" aria-label="Close modal">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 6 6 18"></path>
+            <path d="m6 6 12 12"></path>
+          </svg>
+        </button>
+      </div>
+
+      <form id="uploadForm">
+        <!-- File Upload Area -->
+        <div class="upload-area" id="uploadArea">
+          <input type="file" id="fileInput" accept=".pdf,.doc,.docx,.txt" hidden>
+          
+          <div class="upload-content" id="uploadContent">
+            <svg class="upload-icon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="17 8 12 3 7 8"></polyline>
+              <line x1="12" x2="12" y1="3" y2="15"></line>
+            </svg>
+            <p class="upload-text">Drag and drop your file here</p>
+            <p class="upload-subtext">or</p>
+            <label for="fileInput" class="browse-button">Browse Files</label>
+          </div>
+
+          <div class="selected-file" id="selectedFile" style="display: none;">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
+            </svg>
+            <span id="fileName"></span>
+          </div>
+        </div>
+
+        <!-- Document Details -->
+        <div class="form-group">
+          <label for="docTitle">Document Title</label>
+          <input type="text" id="docTitle" placeholder="Enter document title">
+        </div>
+
+        <div class="form-group">
+          <label for="docCategory">Category</label>
+          <select id="docCategory">
+            <option value="">Select category</option>
+            <option value="syllabus">Syllabus</option>
+            <option value="lecture">Lecture Notes</option>
+            <option value="assignment">Assignment</option>
+            <option value="research">Research Paper</option>
+            <option value="other">Other</option>
+          </select>
+        </div>
+
+        <!-- Actions -->
+        <div class="modal-actions">
+          <button type="button" class="btn-cancel" id="cancelButton">Cancel</button>
+          <button type="submit" class="btn-submit" id="submitButton" disabled>Upload</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="./script.js"></script>
+</body>
+</html>
