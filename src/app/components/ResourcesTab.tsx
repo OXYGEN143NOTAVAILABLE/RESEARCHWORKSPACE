@@ -21,14 +21,7 @@ function ResourceCard({ resource }: { resource: Resource }) {
   const isLink = resource.type === 'link';
 
   return (
-    <motion.div
-      layout
-      initial={{ opacity: 0, scale: 0.97 }}
-      animate={{ opacity: 1, scale: 1 }}
-      exit={{ opacity: 0, scale: 0.97 }}
-      transition={{ duration: 0.15 }}
-      className="bg-white border border-gray-200 rounded-xl p-4 flex gap-3 hover:shadow-sm hover:border-gray-300 transition-all cursor-pointer group"
-    >
+    <div className="bg-white border border-gray-200 rounded-xl p-4 flex gap-3 hover:shadow-sm hover:border-gray-300 transition-all cursor-pointer group">
       {/* Icon */}
       <div className={`w-9 h-9 rounded-lg flex items-center justify-center flex-none ${isLink ? 'bg-indigo-50' : 'bg-gray-100'}`}>
         {isLink
@@ -74,7 +67,7 @@ function ResourceCard({ resource }: { resource: Resource }) {
           <span className="text-[10px] text-gray-400">{resource.addedBy.split(' ')[0]} · {resource.addedAt}</span>
         </div>
       </div>
-    </motion.div>
+    </div>
   );
 }
 
@@ -136,7 +129,18 @@ export function ResourcesTab({ projectId }: ResourcesTabProps) {
       {filtered.length > 0 ? (
         <div className="space-y-2">
           <AnimatePresence mode="popLayout">
-            {filtered.map(r => <ResourceCard key={r.id} resource={r} />)}
+            {filtered.map(r => (
+              <motion.div
+                key={r.id}
+                layout
+                initial={{ opacity: 0, scale: 0.97 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.97 }}
+                transition={{ duration: 0.15 }}
+              >
+                <ResourceCard resource={r} />
+              </motion.div>
+            ))}
           </AnimatePresence>
         </div>
       ) : (
