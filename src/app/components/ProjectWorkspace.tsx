@@ -33,15 +33,6 @@ const statusColors: Record<string, string> = {
   Completed: 'bg-gray-100 text-gray-600',
 };
 
-const fieldGradient: Record<string, string> = {
-  'Computer Science':      'from-blue-500 to-indigo-600',
-  'Biology':               'from-emerald-500 to-green-600',
-  'Psychology':            'from-purple-500 to-violet-600',
-  'Engineering':           'from-orange-500 to-amber-600',
-  'Environmental Science': 'from-teal-500 to-cyan-600',
-  'Education':             'from-rose-400 to-pink-500',
-};
-
 const taskStatusConfig: Record<string, { icon: React.ReactNode; chip: string }> = {
   'Pending':     { icon: <Circle className="w-3.5 h-3.5 text-gray-400" />,        chip: 'bg-gray-100 text-gray-500' },
   'In Progress': { icon: <AlertCircle className="w-3.5 h-3.5 text-blue-500" />,   chip: 'bg-blue-100 text-blue-700' },
@@ -244,7 +235,6 @@ export function ProjectWorkspace() {
   const switcherRef = useRef<HTMLDivElement>(null);
 
   const project = projects.find(p => p.id === Number(id));
-  const grad = project ? (fieldGradient[project.field] ?? 'from-gray-400 to-gray-600') : '';
   const otherProjects = projects.filter(p => p.id !== project?.id);
 
   useEffect(() => {
@@ -287,7 +277,7 @@ export function ProjectWorkspace() {
             <div className="relative min-w-0" ref={switcherRef}>
               <button
                 onClick={() => setSwitcherOpen(p => !p)}
-                  className="flex min-h-11 items-center gap-1 rounded-md text-gray-800 font-semibold hover:text-blue-600 focus-visible:outline-2 focus-visible:outline-[#56846f]"
+                  className="flex min-h-11 items-center gap-1 rounded-md text-gray-800 font-semibold hover:text-blue-600 focus-visible:outline-2 focus-visible:outline-ring"
                   aria-expanded={switcherOpen}
               >
                 <span className="truncate max-w-[160px] sm:max-w-xs">{project.title}</span>
@@ -297,15 +287,14 @@ export function ProjectWorkspace() {
                 <div className="absolute left-0 top-full mt-2 w-72 bg-white rounded-xl shadow-lg border border-gray-200 py-1.5 z-50 overflow-hidden">
                   <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest px-3 pt-1 pb-2">Switch project</p>
                   {otherProjects.map(p => {
-                    const g = fieldGradient[p.field] ?? 'from-gray-400 to-gray-600';
                     return (
                       <button
                         key={p.id}
                         onClick={() => { navigate(`/project/${p.id}`); setSwitcherOpen(false); }}
                         className="w-full flex items-center gap-3 px-3 py-2.5 hover:bg-gray-50 transition-colors text-left"
                       >
-                        <div className={`w-6 h-6 rounded-lg bg-gradient-to-br ${g} flex items-center justify-center flex-none`}>
-                          <span className="text-[8px] font-bold text-white">
+                        <div className="flex size-8 flex-none items-center justify-center rounded-lg bg-accent">
+                          <span className="text-xs font-semibold text-accent-foreground">
                             {p.title.split(' ').slice(0, 2).map((w: string) => w[0]).join('')}
                           </span>
                         </div>
@@ -366,7 +355,7 @@ export function ProjectWorkspace() {
                   title="Click to edit progress"
                 >
                   <div className="w-20 h-1.5 bg-gray-100 rounded-full overflow-hidden">
-                    <div className={`h-full bg-gradient-to-r ${grad} rounded-full`} style={{ width: `${project.progress}%` }} />
+                    <div className="h-full rounded-full bg-primary" style={{ width: `${project.progress}%` }} />
                   </div>
                   <span className="text-xs text-gray-500 font-medium group-hover:text-gray-700">{project.progress}%</span>
                 </button>
@@ -411,19 +400,19 @@ export function ProjectWorkspace() {
         </div>
 
         <div className="min-w-0 pb-6 pt-2">
-          <p className="text-sm font-semibold text-[#496658] dark:text-[#b7d1bf]">{project.field}</p>
+          <p className="text-sm font-semibold text-muted-foreground">{project.field}</p>
           <h1 className="mt-1 break-words font-serif text-4xl leading-tight tracking-tight text-gray-900 sm:text-5xl">{project.title}</h1>
         </div>
 
         {/* Tabs bar */}
-        <nav aria-label="Project sections" className="mb-6 grid grid-cols-2 gap-1 rounded-xl border border-gray-200 bg-white p-1.5 min-[440px]:grid-cols-3 xl:grid-cols-6">
+        <nav aria-label="Project sections" className="mb-6 grid grid-cols-2 gap-1 rounded-xl border border-border bg-card p-1.5 min-[440px]:grid-cols-3 xl:grid-cols-6">
             {navTabs.map(({ key, label, icon: Icon }) => (
               <Link
                 key={key}
                 to={key === 'overview' ? `/project/${project.id}` : `/project/${project.id}?tab=${key}`}
                 aria-current={activeTab === key ? 'page' : undefined}
-                className={`flex min-h-11 items-center justify-center gap-2 rounded-md px-2.5 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-[#56846f] ${
-                  activeTab === key ? 'bg-[#e3ecdf] text-[#24483b]' : 'text-gray-700 hover:bg-gray-100'
+                className={`flex min-h-11 items-center justify-center gap-2 rounded-md px-2.5 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-ring ${
+                  activeTab === key ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />

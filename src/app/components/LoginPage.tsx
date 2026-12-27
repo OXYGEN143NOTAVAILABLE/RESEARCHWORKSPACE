@@ -6,9 +6,9 @@ import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 
 type Mode = 'signin' | 'signup' | 'forgot';
-const fieldClass = 'min-h-12 w-full rounded-lg border border-[#a8b6ab] bg-[#fcfdf9] px-3.5 text-sm text-[#213a30] placeholder:text-[#536a5f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3c735e]';
-const submitClass = 'flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-[#224e40] px-4 text-sm font-semibold text-white hover:bg-[#183832] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3c735e] disabled:cursor-wait';
-const linkClass = 'inline-flex min-h-11 items-center justify-center rounded-md px-2 text-sm font-semibold text-[#285d4b] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-[#3c735e]';
+const fieldClass = 'min-h-12 w-full rounded-lg border border-input bg-input-background px-3.5 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+const submitClass = 'flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:brightness-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-wait';
+const linkClass = 'inline-flex min-h-11 items-center justify-center rounded-md px-2 text-sm font-semibold text-accent-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring';
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -80,37 +80,37 @@ export function LoginPage() {
   }
 
   return (
-    <main className="grid min-h-dvh bg-[#f7f7ef] text-[#20392f] lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      <aside className="hidden min-w-0 flex-col justify-between overflow-hidden bg-[#183832] p-10 text-[#f5f5e9] lg:flex xl:p-14">
+    <main className="grid min-h-dvh bg-background text-foreground lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <aside className="hidden min-w-0 flex-col justify-between overflow-hidden border-r border-sidebar-border bg-sidebar p-10 text-sidebar-foreground lg:flex xl:p-14">
         <div className="flex items-center gap-3 text-sm font-semibold"><WorkspaceMark light /> Research Workspace</div>
         <div className="mx-auto w-full max-w-xl py-9">
-          <p className="mb-4 text-sm font-semibold tracking-widest text-[#dce6bd] uppercase">For student researchers</p>
+          <p className="mb-4 text-sm font-semibold uppercase tracking-widest text-accent-foreground">For student researchers</p>
           <h2 className="max-w-[12ch] font-serif text-5xl leading-[1.03] tracking-tight xl:text-7xl">From first notes to final paper.</h2>
-          <p className="mt-5 max-w-sm text-base leading-relaxed text-[#d6e3d7]">Keep your projects, sources, and paper drafts together as your research takes shape.</p>
+          <p className="mt-5 max-w-sm text-base leading-relaxed text-muted-foreground">Keep your projects, sources, and paper drafts together as your research takes shape.</p>
           <PaperIllustration className="ml-auto mt-5 h-auto max-h-72 w-full max-w-md" />
         </div>
-        <div className="border-t border-[#55776b] pt-5 text-sm text-[#d6e3d7]">Projects <span aria-hidden="true" className="px-1.5">/</span> Paper versions <span aria-hidden="true" className="px-1.5">/</span> Personal library</div>
+        <div className="border-t border-sidebar-border pt-5 text-sm text-muted-foreground">Projects <span aria-hidden="true" className="px-1.5">/</span> Paper versions <span aria-hidden="true" className="px-1.5">/</span> Personal library</div>
       </aside>
       <div className="flex min-w-0 items-center justify-center px-5 py-8 sm:p-10">
         <div className="w-full max-w-[420px]">
           <div className="mb-8 flex items-center gap-3 text-sm font-semibold lg:hidden"><WorkspaceMark /> Research Workspace</div>
           <div className="mb-6">
-            <p className="mb-2 text-sm font-semibold text-[#4c685b]">Your research workspace</p>
+            <p className="mb-2 text-sm font-semibold text-accent-foreground">Your research workspace</p>
             <h1 className="font-serif text-4xl leading-tight tracking-tight">{signupSuccess || resetSent ? 'Check your inbox' : mode === 'signup' ? 'Create your account' : mode === 'forgot' ? 'Reset your password' : 'Welcome back'}</h1>
-            {mode === 'signin' && <p className="mt-2 text-sm text-[#4c6258]">Sign in to pick up where you left off.</p>}
+            {mode === 'signin' && <p className="mt-2 text-sm text-muted-foreground">Sign in to pick up where you left off.</p>}
           </div>
-        <div className="rounded-2xl border border-[#d8e0d4] bg-[#fffefa] p-5 sm:p-7">
+        <div className="rounded-2xl border border-border bg-card p-5 sm:p-7">
           {/* Tab switcher — hidden on forgot */}
           {mode !== 'forgot' && !signupSuccess && (
-            <div className="mb-6 flex rounded-lg bg-[#ecf0e7] p-1">
+            <div className="mb-6 flex rounded-lg bg-muted p-1">
               <button
                 type="button"
                 onClick={() => switchMode('signin')}
                 aria-pressed={mode === 'signin'}
-                className={`min-h-11 flex-1 rounded-md text-sm font-semibold focus-visible:outline-2 focus-visible:outline-[#3c735e] ${
+                className={`min-h-11 flex-1 rounded-md text-sm font-semibold focus-visible:outline-2 focus-visible:outline-ring ${
                   mode === 'signin'
-                    ? 'bg-[#fffefa] text-[#1a3b31] shadow-sm'
-                    : 'text-[#4c6258] hover:text-[#1a3b31]'
+                    ? 'bg-card text-foreground shadow-sm'
+                    : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
                 Sign in
@@ -119,10 +119,10 @@ export function LoginPage() {
                 type="button"
                 onClick={() => switchMode('signup')}
                 aria-pressed={mode === 'signup'}
-                className={`min-h-11 flex-1 rounded-md text-sm font-semibold focus-visible:outline-2 focus-visible:outline-[#3c735e] ${
+                className={`min-h-11 flex-1 rounded-md text-sm font-semibold focus-visible:outline-2 focus-visible:outline-ring ${
                   mode === 'signup'
-                    ? 'bg-[#fffefa] text-[#1a3b31] shadow-sm'
-                    : 'text-[#4c6258] hover:text-[#1a3b31]'
+                    ? 'bg-card text-foreground shadow-sm'
+                    : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
                 Create account
@@ -149,7 +149,7 @@ export function LoginPage() {
             ) : (
               <form onSubmit={handleForgot} className="space-y-4">
                 <div className="mb-1">
-                  <p className="text-sm text-[#4c6258]">Enter your email and we’ll send you a reset link.</p>
+                  <p className="text-sm text-muted-foreground">Enter your email and we’ll send you a reset link.</p>
                 </div>
                 <div>
                   <label htmlFor="reset-email" className="mb-1.5 block text-sm font-medium">Email address</label>
@@ -260,7 +260,7 @@ export function LoginPage() {
                   <button
                     type="button"
                     onClick={() => setShowPassword(v => !v)}
-                    className="absolute right-0.5 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-md text-[#4c6258] hover:bg-[#ecf0e7] focus-visible:outline-2 focus-visible:outline-[#3c735e]"
+                    className="absolute right-0.5 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-md text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
                     aria-label="Show password" aria-pressed={showPassword}
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -290,7 +290,7 @@ export function LoginPage() {
               </button>
 
               {mode === 'signup' && (
-                <p className="text-center text-sm leading-relaxed text-[#4c6258]">
+                <p className="text-center text-sm leading-relaxed text-muted-foreground">
                   If email confirmation is required, we’ll send you an activation link.
                 </p>
               )}

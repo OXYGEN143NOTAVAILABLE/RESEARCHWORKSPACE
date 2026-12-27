@@ -52,14 +52,14 @@ export function RootLayout() {
   return (
     <MotionConfig reducedMotion="user">
     <div className="min-h-screen bg-background">
-      <a href="#workspace-content" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-60 focus:rounded-md focus:bg-white focus:p-3 focus:text-[#17372f]">Skip to workspace content</a>
+      <a href="#workspace-content" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-60 focus:rounded-md focus:bg-card focus:p-3 focus:text-foreground">Skip to workspace content</a>
       {!isReading && desktopSidebar && <aside id="desktop-workspace-sidebar" className="fixed inset-y-0 left-0 z-40 hidden w-60 lg:block" aria-label="Workspace sidebar">
         <Sidebar onProfile={() => setProfileOpen(true)} />
       </aside>}
       {!isReading && <Dialog.Root open={sidebarOpen} onOpenChange={setSidebarOpen}>
         <header className={`fixed inset-x-0 top-0 z-40 flex h-14 items-center gap-3 border-b border-border bg-card px-3 sm:px-6 ${desktopSidebar ? 'lg:left-60' : ''}`}>
           <Dialog.Trigger asChild>
-            <button className="grid size-11 shrink-0 place-items-center rounded-lg text-[#31534a] hover:bg-[#e8ede4] focus-visible:outline-2 focus-visible:outline-[#4e7b66] dark:text-[#d5e3d9] dark:hover:bg-[#33433a] lg:hidden" aria-label="Open workspace navigation"><Menu className="size-5" /></button>
+            <button className="grid size-11 shrink-0 place-items-center rounded-lg text-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring lg:hidden" aria-label="Open workspace navigation"><Menu className="size-5" /></button>
           </Dialog.Trigger>
           <button type="button" onClick={() => setDesktopSidebar(shown => !shown)} aria-expanded={desktopSidebar} aria-controls={desktopSidebar ? 'desktop-workspace-sidebar' : undefined} aria-label={desktopSidebar ? 'Hide workspace sidebar' : 'Show workspace sidebar'} title={desktopSidebar ? 'Hide sidebar' : 'Show sidebar'} className="hidden size-11 shrink-0 place-items-center rounded-lg text-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring lg:grid">
             <PanelLeft className="size-5" />
@@ -67,7 +67,7 @@ export function RootLayout() {
           <span className="mr-auto truncate text-sm font-semibold text-foreground">{activeArea}</span>
         </header>
         <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-50 bg-[#101f19]/60" />
+          <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
           <Dialog.Content className="fixed inset-y-0 left-0 z-50 w-72 max-w-[calc(100%-2rem)]">
             <Dialog.Title className="sr-only">Workspace navigation</Dialog.Title>
             <Dialog.Description className="sr-only">Go to the overview, projects, or library.</Dialog.Description>

@@ -6,7 +6,9 @@ React/Vite frontend (`src/app`), with Supabase Auth and a Supabase Edge Function
 
 Install dependencies with `pnpm install`, then use `pnpm dev` for local development or open the Make preview. Run `pnpm exec tsc --noEmit && pnpm build` before publishing.
 
-Deploy the updated Supabase Edge Function from Make settings before testing the live workspace. There is no seeded account: use **Create account** with a test email and confirm it if required by the Supabase project.
+Deploy `supabase/functions/server/index.tsx` from Make settings as the `make-server-a01f8da9` Edge Function. The public invocation path is `/functions/v1/make-server-a01f8da9`, matching the app’s internal route prefix; `server` is the source directory, not an extra URL segment. Browser requests send the signed-in user’s bearer token and, for JSON writes, `Content-Type: application/json`. The function must allow preflight for those headers and for `GET` and `PUT`.
+
+There is no seeded account: use **Create account** with a test email and confirm it if required. A successful `/health` response checks routing only; use the signed-in browser smoke test to verify project reads and writes.
 
 ## Smoke test
 

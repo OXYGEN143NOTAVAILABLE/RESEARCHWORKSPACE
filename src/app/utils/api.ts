@@ -1,17 +1,17 @@
 // All backend communication goes through this file.
 // Backend: supabase/functions/server/index.tsx
 
-import { supabase, SUPABASE_ANON_KEY, SUPABASE_URL } from '../lib/supabase';
+import { supabase, SUPABASE_URL } from '../lib/supabase';
 
-const BASE = `${SUPABASE_URL}/functions/v1/server/make-server-a01f8da9`;
+const BASE = `${SUPABASE_URL}/functions/v1/make-server-a01f8da9`;
 
 async function requestResponse(route: string, options: RequestInit = {}, expectedOwner?: string): Promise<Response> {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) throw new Error('Sign in to continue.');
   if (expectedOwner && session.user.id !== expectedOwner) throw new Error('The active account changed. Try again.');
   const headers = new Headers(options.headers);
+  // Send the user JWT; the Edge Function does not require a separate apikey header.
   headers.set('Authorization', `Bearer ${session.access_token}`);
-  headers.set('apikey', SUPABASE_ANON_KEY);
   if (typeof options.body === 'string') headers.set('Content-Type', 'application/json');
   const res = await fetch(`${BASE}${route}`, { ...options, headers });
   if (!res.ok) {

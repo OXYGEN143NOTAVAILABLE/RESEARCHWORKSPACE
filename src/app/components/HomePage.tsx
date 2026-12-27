@@ -27,17 +27,8 @@ function greeting() {
   return 'Good evening';
 }
 
-const actionClass = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#285648] px-4 text-sm font-semibold text-white hover:bg-[#183832] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#56846f] dark:bg-[#cfe2c7] dark:text-[#183832] dark:hover:bg-[#e1ecd9]';
-const secondaryClass = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-[#a8b7ad] bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#56846f] dark:border-[#667b6f]';
-
-const FIELD_GRAD: Record<string, string> = {
-  'Computer Science':      'from-blue-400 to-indigo-500',
-  'Biology':               'from-green-400 to-teal-500',
-  'Psychology':            'from-purple-400 to-pink-500',
-  'Engineering':           'from-orange-400 to-amber-500',
-  'Environmental Science': 'from-emerald-400 to-green-600',
-  'Education':             'from-rose-400 to-pink-500',
-};
+const actionClass = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:brightness-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+const secondaryClass = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-input bg-card px-4 text-sm font-semibold text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 const STATUS_COLORS: Record<string, string> = {
   Active:    'bg-green-100 text-green-700',
@@ -94,7 +85,7 @@ function PanelHeader({
   return (
     <div className="flex min-h-14 items-center justify-between gap-3 border-b border-gray-200 px-4 sm:px-5">
       <div className="flex min-w-0 items-center gap-2.5">
-        <Icon className="size-4 shrink-0 text-[#466958] dark:text-[#b7d1bf]" />
+        <Icon className="size-4 shrink-0 text-accent-foreground" />
         <h2 className="text-base font-semibold tracking-tight text-gray-900">{title}</h2>
       </div>
       {right}
@@ -147,7 +138,7 @@ function StatsRow({
         { label: 'Paper sections filled', value: paperPct, icon: FileText },
       ].map(({ label, value, icon: Icon }) => (
         <div key={label} className="flex min-w-0 items-center gap-3 rounded-xl border border-gray-200 bg-white p-4 min-[440px]:flex-col min-[440px]:items-start xl:flex-row xl:items-center">
-          <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[#ecf1e7] text-[#365c4b]" aria-hidden="true"><Icon className="size-[18px]" /></span>
+          <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-accent text-accent-foreground" aria-hidden="true"><Icon className="size-[18px]" /></span>
           <div className="min-w-0">
             <dt className="text-sm leading-tight text-gray-700">{label}</dt>
             <dd className="mt-1 text-2xl font-semibold leading-none tracking-tight text-gray-900 tabular-nums">{value}</dd>
@@ -163,7 +154,6 @@ function ContinueWorking({ project }: { project: ResearchProject }) {
   const [sections] = usePaperSections(project.id);
   const lastFilled = [...sections].reverse().find(s => s.versions.length > 0);
   const current = lastFilled?.versions[0];
-  const grad = FIELD_GRAD[project.field] ?? 'from-gray-400 to-gray-600';
 
   const handleContinue = () => {
     if (lastFilled) {
@@ -176,12 +166,12 @@ function ContinueWorking({ project }: { project: ResearchProject }) {
   return (
     <button
       onClick={handleContinue}
-      className="group w-full overflow-hidden rounded-xl border border-gray-200 bg-white text-left hover:border-[#729483] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#56846f]"
+      className="group w-full overflow-hidden rounded-xl border border-border bg-card text-left hover:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
-      <div className={`h-1 bg-gradient-to-r ${grad}`} />
+      <div className="h-1 bg-accent" />
       <div className="p-4 flex items-start gap-4">
-        <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${grad} flex items-center justify-center flex-none shadow-sm`}>
-          <Clock className="w-4.5 h-4.5 text-white" />
+        <div className="flex size-10 flex-none items-center justify-center rounded-xl bg-accent text-accent-foreground">
+          <Clock className="size-4.5" />
         </div>
         <div className="flex-1 min-w-0">
           <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest mb-1">Continue Working</p>
@@ -230,7 +220,7 @@ function OpenTasks({
         icon={CheckCircle2}
         title="Open Tasks"
         right={
-          <span className="rounded-full bg-[#eaf0e5] px-2.5 py-1 text-xs font-semibold text-[#355345]">
+          <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-muted-foreground">
             {allOpen.length} remaining
           </span>
         }
@@ -247,7 +237,6 @@ function OpenTasks({
             const key = `${task.projectId}-${task.id}`;
             const isExpanded = expandedId === key;
             const proj = projectMap[task.projectId];
-            const grad = proj ? FIELD_GRAD[proj.field] : 'from-gray-300 to-gray-400';
             return (
               <div key={key}>
                 <button
@@ -266,7 +255,7 @@ function OpenTasks({
                   </span>
                   {proj && (
                     <span className="hidden sm:flex items-center gap-1 flex-none">
-                      <span className={`w-1.5 h-1.5 rounded-full bg-gradient-to-br ${grad}`} />
+                      <span className="size-1.5 rounded-full bg-ring" />
                       <span className="text-[10px] text-gray-400 truncate max-w-[80px]">
                         {proj.title.split(' ').slice(0, 2).join(' ')}
                       </span>
@@ -346,7 +335,6 @@ function OpenTasks({
 function SectionMap({ project }: { project: ResearchProject }) {
   const navigate = useNavigate();
   const [sections] = usePaperSections(project.id);
-  const grad = FIELD_GRAD[project.field] ?? 'from-gray-400 to-gray-600';
   const filledCount = sections.filter(s => s.versions.length > 0).length;
   const pct = sections.length > 0 ? Math.round((filledCount / sections.length) * 100) : 0;
 
@@ -358,7 +346,7 @@ function SectionMap({ project }: { project: ResearchProject }) {
         right={
           <button
             onClick={() => navigate(`/project/${project.id}?tab=paper`)}
-            className="flex min-h-11 items-center gap-1 rounded-md px-2 text-sm font-semibold text-gray-800 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-[#56846f]"
+            className="flex min-h-11 items-center gap-1 rounded-md px-2 text-sm font-semibold text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
           >
             Open <ChevronRight className="w-3 h-3" />
           </button>
@@ -384,7 +372,7 @@ function SectionMap({ project }: { project: ResearchProject }) {
               >
                 {filled ? (
                   <div className="bg-gray-50 border border-gray-200 rounded-xl p-2.5">
-                    <div className={`h-0.5 w-6 rounded bg-gradient-to-r ${grad} mb-2`} />
+                    <div className="mb-2 h-0.5 w-6 rounded bg-ring" />
                     <p className="text-[10px] font-semibold text-gray-700 leading-tight">{label}</p>
                     {current && (
                       <p className="text-[9px] text-gray-400 mt-0.5">v{current.versionNumber}</p>
@@ -445,7 +433,6 @@ function MyProjects({
         {myProjects.map(proj => {
           const tasks = taskMap[proj.id] ?? [];
           const done = tasks.filter(t => t.status === 'Completed').length;
-          const grad = FIELD_GRAD[proj.field] ?? 'from-gray-400 to-gray-600';
 
           return (
             <button
@@ -453,7 +440,7 @@ function MyProjects({
               onClick={() => navigate(`/project/${proj.id}`)}
               className="w-full flex items-center gap-3 px-4 py-3 hover:bg-gray-50 transition-colors text-left group"
             >
-              <div className={`w-2.5 h-2.5 rounded-full bg-gradient-to-br ${grad} flex-none`} />
+              <div className="size-2.5 flex-none rounded-full bg-ring" />
 
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2">
@@ -580,7 +567,7 @@ export function HomePage() {
           {/* Greeting */}
           <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-[#496658] dark:text-[#b7d1bf]">{today}</p>
+              <p className="text-sm font-semibold text-muted-foreground">{today}</p>
               <h1 className="mt-2 break-words font-serif text-4xl leading-tight tracking-tight text-gray-900 sm:text-5xl">
                 {greeting()}, {currentUser.name.split(' ')[0]}
               </h1>
@@ -601,12 +588,12 @@ export function HomePage() {
           ) : status === 'loading' ? (
             <p role="status" className="rounded-xl border border-gray-200 bg-white p-6 text-sm text-gray-700">Loading workspace…</p>
           ) : !activeProject ? (
-            <section aria-labelledby="first-project-title" className="relative grid min-h-72 overflow-hidden rounded-2xl bg-[#183832] p-6 text-[#f5f5e9] sm:p-9 md:grid-cols-[1.1fr_1fr] md:items-center">
+            <section aria-labelledby="first-project-title" className="relative grid min-h-72 overflow-hidden rounded-2xl border border-border bg-secondary p-6 text-secondary-foreground sm:p-9 md:grid-cols-[1.1fr_1fr] md:items-center">
               <div className="relative z-10 max-w-lg">
-                <p className="mb-3 text-sm font-semibold uppercase tracking-wider text-[#dce6bd]">Getting started</p>
+                <p className="mb-3 text-sm font-semibold uppercase tracking-wider text-accent-foreground">Getting started</p>
                 <h2 id="first-project-title" className="font-serif text-4xl leading-[1.04] tracking-tight sm:text-5xl">Start your first research project</h2>
-                <p className="mb-6 mt-4 max-w-md text-sm leading-6 text-[#e0eade]">A project gives you one place to organize tasks, save sources, and keep a version history for your paper.</p>
-                <button onClick={() => setIsCreateOpen(true)} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[#dfe8cd] px-4 text-sm font-semibold text-[#183832] hover:bg-[#f0f4df] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e5ecd4]"><Plus className="size-4" /> Create project</button>
+                <p className="mb-6 mt-4 max-w-md text-sm leading-6 text-muted-foreground">A project gives you one place to organize tasks, save sources, and keep a version history for your paper.</p>
+                <button onClick={() => setIsCreateOpen(true)} className={actionClass}><Plus className="size-4" /> Create project</button>
               </div>
               <PaperIllustration className="mx-auto mt-5 h-auto max-h-60 w-full max-w-sm md:mt-0" />
             </section>

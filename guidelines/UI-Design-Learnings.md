@@ -12,20 +12,20 @@ This is the design record for the student research workspace. It captures what w
 
 ## 2. Establish a recognizable visual system
 
-The visual direction is **spruce and paper**: a deep green sidebar, warm light surfaces, restrained accents, and serif titles that evoke an academic paper without making form labels or navigation harder to scan.
+The visual direction is warm ivory paper with charcoal text and a restrained ink-blue accent. A slightly darker beige separates navigation from the canvas. Dark mode uses warm charcoal surfaces and a lighter ink-blue accent. Serif titles evoke an academic paper without making labels or navigation harder to scan.
 
 | Role | Light appearance | Use |
 | --- | --- | --- |
-| Workspace background | `#F6F6EF` | The canvas behind lists and panels |
-| Card or dialog | `#FFFEFA` | Paper surfaces, grouped controls, dialogs |
-| Main text | `#21382F` | Titles and content |
-| Primary action | `#285648` | The main action in a view |
-| Sidebar | `#183832` | Workspace-level navigation |
-| Selected surface | `#E3ECDF` | Current destination or active control |
+| Workspace background | `#F7F5F0` | The canvas behind lists and panels |
+| Card or dialog | `#FFFDF9` | Paper surfaces, grouped controls, dialogs |
+| Main text | `#282725` | Titles and content |
+| Primary action | `#35485F` | The main action in a view |
+| Sidebar | `#EEE9E0` | Workspace-level navigation |
+| Selected surface | `#E5EBF2` | Current destination or active control |
 
-- **Use semantic tokens first.** The source of truth is [`src/styles/globals.css`](../src/styles/globals.css). Prefer roles like `bg-card`, `text-foreground`, `bg-primary`, and `border-border` over new hex values. Some older blue and indigo utility names are compatibility aliases for the green palette, not a second brand palette.
+- **Use semantic tokens first.** The source of truth is [`src/styles/globals.css`](../src/styles/globals.css). Prefer roles like `bg-card`, `text-foreground`, `bg-primary`, and `border-border` over new hex values. Older blue and indigo utilities use the same ink-blue family.
 - **Give type a job.** Use a serif for page and document titles. Use Plus Jakarta Sans with a system fallback for the interface. Make supporting copy readable instead of uniformly tiny, faint, or uppercase.
-- **Use color sparingly and redundantly.** Green can communicate selection or action; reserve status colors for meanings such as an error or a warning. Pair them with text or an icon so no state depends on color alone.
+- **Use color sparingly and redundantly.** Ink blue signals selection or primary actions. Reserve green, amber, and red for statuses, and pair color with text or an icon.
 - **Follow system appearance.** The signed-in workspace follows Light, Dark, or Auto through system preferences. Check text, controls, focus rings, and selected states in both appearances. Do not recreate native window controls in the web app.
 - **Keep illustration in a supporting role.** The paper illustration gives the sign-in and first-project screens character. It’s decorative and doesn’t carry instructions that would be lost to a screen reader.
 

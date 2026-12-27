@@ -11,11 +11,11 @@ import { useProjects } from '../context/ProjectsContext';
 import { useCurrentUser } from '../context/CurrentUser';
 
 const statusFilters = [
-  { key: '',          label: 'All',       active: 'bg-gray-800 text-white',   inactive: 'bg-white text-gray-700 border border-gray-200 hover:bg-gray-50' },
-  { key: 'Active',    label: 'Active',    active: 'bg-green-600 text-white',  inactive: 'bg-white text-gray-700 border border-gray-200 hover:bg-green-50' },
-  { key: 'Planning',  label: 'Planning',  active: 'bg-blue-600 text-white',   inactive: 'bg-white text-gray-700 border border-gray-200 hover:bg-blue-50' },
-  { key: 'On Hold',   label: 'On Hold',   active: 'bg-amber-500 text-white',  inactive: 'bg-white text-gray-700 border border-gray-200 hover:bg-amber-50' },
-  { key: 'Completed', label: 'Completed', active: 'bg-gray-500 text-white',   inactive: 'bg-white text-gray-700 border border-gray-200 hover:bg-gray-100' },
+  { key: '', label: 'All' },
+  { key: 'Active', label: 'Active' },
+  { key: 'Planning', label: 'Planning' },
+  { key: 'On Hold', label: 'On Hold' },
+  { key: 'Completed', label: 'Completed' },
 ];
 
 const statusColors: Record<string, string> = {
@@ -25,25 +25,12 @@ const statusColors: Record<string, string> = {
   Completed: 'bg-gray-100 text-gray-600',
 };
 
-const fieldGradient: Record<string, string> = {
-  'Computer Science':      'from-blue-500 to-indigo-600',
-  'Biology':               'from-emerald-500 to-green-600',
-  'Psychology':            'from-purple-500 to-violet-600',
-  'Engineering':           'from-orange-500 to-amber-600',
-  'Environmental Science': 'from-teal-500 to-cyan-600',
-  'Education':             'from-rose-400 to-pink-500',
-};
-
 function ProjectRow({ project, onClick }: { project: ResearchProject; onClick: () => void }) {
-  const grad = fieldGradient[project.field] ?? 'from-gray-400 to-gray-600';
   return (
     <button
       onClick={onClick}
       className="w-full flex items-center gap-4 px-5 py-4 hover:bg-gray-50 transition-colors group text-left"
     >
-      {/* Field accent line */}
-      <div className={`w-0.5 h-10 rounded-full bg-gradient-to-b ${grad} flex-none`} />
-
       {/* Title + meta */}
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 mb-0.5 flex-wrap">
@@ -60,7 +47,7 @@ function ProjectRow({ project, onClick }: { project: ResearchProject; onClick: (
       {/* Progress */}
       <div className="hidden sm:flex flex-col items-end gap-1 flex-none w-20">
         <div className="w-full h-1.5 bg-gray-100 rounded-full overflow-hidden">
-          <div className={`h-full bg-gradient-to-r ${grad} rounded-full transition-all`} style={{ width: `${project.progress}%` }} />
+          <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${project.progress}%` }} />
         </div>
         <span className="text-[10px] text-gray-400">{project.progress}%</span>
       </div>
@@ -195,7 +182,7 @@ export function ProjectLibrary() {
         {/* Page header */}
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="min-w-0">
-            <p className="text-sm font-semibold text-[#496658] dark:text-[#b7d1bf]">Workspace</p>
+            <p className="text-sm font-semibold text-muted-foreground">Workspace</p>
             <h1 className="mt-2 font-serif text-4xl leading-tight tracking-tight text-gray-900 sm:text-5xl">Research projects</h1>
             <p className="mt-2 text-sm text-gray-700">Find a project or create one to start organizing your research.</p>
           </div>
@@ -207,7 +194,7 @@ export function ProjectLibrary() {
                   key={mode}
                   onClick={() => setViewMode(mode)}
                   aria-pressed={viewMode === mode}
-                  className={`min-h-11 whitespace-nowrap rounded-lg px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-[#56846f] ${
+                  className={`min-h-11 whitespace-nowrap rounded-lg px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${
                     viewMode === mode ? 'bg-white shadow-sm text-gray-900' : 'text-gray-700 hover:text-gray-900'
                   }`}
                 >
@@ -217,7 +204,7 @@ export function ProjectLibrary() {
             </div>
             <button
               onClick={() => setIsCreateOpen(true)}
-              className="flex min-h-11 items-center gap-2 rounded-lg bg-[#285648] px-4 text-sm font-semibold text-white hover:bg-[#183832] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#56846f]"
+              className="flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:brightness-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <Plus className="size-4" /> New project
             </button>
@@ -226,14 +213,16 @@ export function ProjectLibrary() {
 
         {/* Status filter chips */}
         <div className="flex gap-2 flex-wrap">
-          {statusFilters.map(({ key, label, active, inactive }) => {
+          {statusFilters.map(({ key, label }) => {
             const isActive = filterStatus === key;
             return (
               <button
                 key={label}
                 onClick={() => setFilterStatus(isActive && key !== '' ? '' : key)}
                 aria-pressed={isActive}
-                className={`flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#56846f] ${isActive ? active : inactive}`}
+                className={`flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                  isActive ? 'border-ring bg-accent font-semibold text-accent-foreground' : 'border-border bg-card font-medium text-foreground hover:bg-muted'
+                }`}
               >
                 {label}
                 <span className="text-xs font-semibold">
@@ -253,17 +242,17 @@ export function ProjectLibrary() {
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               placeholder="Search projects…"
-              className="min-h-11 w-full rounded-lg border border-[#a8b7ad] bg-white py-2 pl-9 pr-12 text-sm text-gray-900 placeholder:text-gray-700 focus-visible:outline-2 focus-visible:outline-[#56846f] [&::-webkit-search-cancel-button]:hidden"
+              className="min-h-11 w-full rounded-lg border border-input bg-input-background py-2 pl-9 pr-12 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-search-cancel-button]:hidden"
             />
             {searchQuery && (
-              <button onClick={() => setSearchQuery('')} aria-label="Clear search" className="absolute right-0 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-md text-gray-700 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-[#56846f]">
+              <button onClick={() => setSearchQuery('')} aria-label="Clear search" className="absolute right-0 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-md text-gray-700 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-ring">
                 <X className="w-3.5 h-3.5" />
               </button>
             )}
           </div>
           <button
             onClick={() => setIsSearchOpen(true)}
-            className="hidden min-h-11 flex-none items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 text-sm text-gray-700 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-[#56846f] sm:flex"
+            className="hidden min-h-11 flex-none items-center gap-1.5 rounded-lg border border-input bg-card px-3 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring sm:flex"
             title="Advanced search (⌘K)"
           >
             <Command className="w-3 h-3" /><span>K</span>
@@ -274,7 +263,7 @@ export function ProjectLibrary() {
               aria-label="Sort projects"
               value={sortBy}
               onChange={e => setSortBy(e.target.value)}
-              className="min-h-11 cursor-pointer rounded-lg border border-[#a8b7ad] bg-white px-2 text-sm text-gray-700 focus-visible:outline-2 focus-visible:outline-[#56846f] sm:px-3"
+              className="min-h-11 cursor-pointer rounded-lg border border-input bg-input-background px-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring sm:px-3"
             >
               <option value="newest">Newest</option>
               <option value="oldest">Oldest</option>
@@ -293,7 +282,7 @@ export function ProjectLibrary() {
               : `${baseList.length} project${baseList.length !== 1 ? 's' : ''}`}
           </p>
           {hasActiveFilters && (
-            <button onClick={handleClearFilters} className="min-h-11 rounded-md px-2 text-sm font-medium text-gray-800 hover:underline focus-visible:outline-2 focus-visible:outline-[#56846f]">
+            <button onClick={handleClearFilters} className="min-h-11 rounded-md px-2 text-sm font-medium text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring">
               Clear filters
             </button>
           )}
@@ -319,7 +308,7 @@ export function ProjectLibrary() {
         ) : status === 'error' ? (
           <section className="rounded-xl border border-gray-200 bg-white p-6">
             <h2 className="text-lg font-semibold text-gray-900">Couldn’t load projects</h2>
-            <button onClick={() => void reload().catch(() => toast.error('Projects could not be loaded.'))} className="mt-3 min-h-11 rounded-lg border border-[#a8b7ad] px-4 text-sm font-semibold text-gray-800 focus-visible:outline-2 focus-visible:outline-[#56846f]">Try again</button>
+            <button onClick={() => void reload().catch(() => toast.error('Projects could not be loaded.'))} className="mt-3 min-h-11 rounded-lg border border-input px-4 text-sm font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-ring">Try again</button>
           </section>
         ) : filteredProjects.length > 0 ? (
           <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden">
@@ -346,7 +335,7 @@ export function ProjectLibrary() {
         ) : (
           <div className="flex flex-col items-start rounded-xl border border-gray-200 bg-white p-6 sm:p-9">
             <div className="w-12 h-12 rounded-2xl bg-gray-100 flex items-center justify-center mb-4">
-              <FolderOpen className="size-5 text-[#44695a] dark:text-[#b7d1bf]" />
+              <FolderOpen className="size-5 text-accent-foreground" />
             </div>
             <h2 className="mb-1 text-lg font-semibold text-gray-900">{projectList.length ? 'No matching projects' : 'No projects yet'}</h2>
             <p className="mb-4 max-w-sm break-words text-sm text-gray-700">
@@ -357,7 +346,7 @@ export function ProjectLibrary() {
             {(hasActiveFilters || !projectList.length) && (
               <button
                 onClick={hasActiveFilters ? handleClearFilters : () => setIsCreateOpen(true)}
-                className="min-h-11 rounded-lg border border-[#a8b7ad] px-4 text-sm font-semibold text-gray-800 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-[#56846f]"
+                className="min-h-11 rounded-lg border border-input px-4 text-sm font-semibold text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
               >
                 {hasActiveFilters ? 'Clear all filters' : 'Create project'}
               </button>

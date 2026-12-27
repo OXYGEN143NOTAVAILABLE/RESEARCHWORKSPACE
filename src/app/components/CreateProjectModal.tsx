@@ -24,7 +24,7 @@ const FIELDS = [
 ];
 
 const defaultForm = { title: '', description: '', field: '' };
-const inputClass = 'min-h-11 w-full rounded-lg border border-[#a8b7ad] bg-gray-50 px-3 text-sm text-gray-900 placeholder:text-gray-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#56846f]';
+const inputClass = 'min-h-11 w-full rounded-lg border border-input bg-input-background px-3 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 export function CreateProjectModal({ isOpen, onClose, onCreate }: CreateProjectModalProps) {
   const [form, setForm] = useState(defaultForm);
@@ -63,7 +63,7 @@ export function CreateProjectModal({ isOpen, onClose, onCreate }: CreateProjectM
   return (
     <Dialog.Root open={isOpen} onOpenChange={open => { if (!open) handleClose(); }}>
       <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-50 bg-[#101f19]/60" />
+          <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
           <Dialog.Content
             className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xl"
             onOpenAutoFocus={() => { returnFocus.current = document.activeElement as HTMLElement | null; }}
@@ -81,7 +81,7 @@ export function CreateProjectModal({ isOpen, onClose, onCreate }: CreateProjectM
                 </div>
                 <button
                   type="button" onClick={handleClose} aria-label="Close project form" disabled={saving}
-                  className="grid size-11 shrink-0 place-items-center rounded-lg text-gray-700 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-[#56846f]"
+                  className="grid size-11 shrink-0 place-items-center rounded-lg text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -90,7 +90,7 @@ export function CreateProjectModal({ isOpen, onClose, onCreate }: CreateProjectM
               {/* Body */}
               <div
                 className="flex-1 overflow-y-auto px-6 py-5 space-y-4"
-                style={{ scrollbarWidth: 'thin', scrollbarColor: '#cbd5e0 transparent' }}
+                style={{ scrollbarWidth: 'thin' }}
               >
                 {/* Title */}
                 <div>
@@ -145,13 +145,13 @@ export function CreateProjectModal({ isOpen, onClose, onCreate }: CreateProjectM
               <div className="flex flex-none flex-wrap items-center justify-between gap-2 border-t border-gray-200 px-6 py-4">
                 <p className="text-sm text-gray-700">Private to your account</p>
                 <div className="flex items-center gap-3">
-                  <button type="button" disabled={saving} onClick={handleClose} className="min-h-11 rounded-lg px-3 text-sm text-gray-700 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-[#56846f]">
+                  <button type="button" disabled={saving} onClick={handleClose} className="min-h-11 rounded-lg px-3 text-sm text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={!canCreate || saving}
-                    className="min-h-11 rounded-lg bg-[#285648] px-4 text-sm font-semibold text-white hover:bg-[#183832] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#56846f] disabled:cursor-not-allowed disabled:bg-[#546d61]"
+                    className="min-h-11 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:brightness-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
                   >
                     {saving ? 'Creating…' : 'Create project'}
                   </button>
