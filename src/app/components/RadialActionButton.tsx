@@ -4,9 +4,17 @@ import { motion, AnimatePresence } from 'motion/react';
 
 interface RadialActionButtonProps {
   onUploadClick: () => void;
+  onSearchClick: () => void;
+  onHomeClick: () => void;
+  onProfileClick: () => void;
 }
 
-export function RadialActionButton({ onUploadClick }: RadialActionButtonProps) {
+export function RadialActionButton({
+  onUploadClick,
+  onSearchClick,
+  onHomeClick,
+  onProfileClick,
+}: RadialActionButtonProps) {
   const [isExpanded, setIsExpanded] = useState(false);
   const [isTouchHolding, setIsTouchHolding] = useState(false);
   const hoverTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -14,23 +22,13 @@ export function RadialActionButton({ onUploadClick }: RadialActionButtonProps) {
   const touchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   const handleMouseEnter = () => {
-    // Clear any pending leave timeout
-    if (leaveTimeoutRef.current) {
-      clearTimeout(leaveTimeoutRef.current);
-    }
-    hoverTimeoutRef.current = setTimeout(() => {
-      setIsExpanded(true);
-    }, 300);
+    if (leaveTimeoutRef.current) clearTimeout(leaveTimeoutRef.current);
+    hoverTimeoutRef.current = setTimeout(() => setIsExpanded(true), 300);
   };
 
   const handleMouseLeave = () => {
-    if (hoverTimeoutRef.current) {
-      clearTimeout(hoverTimeoutRef.current);
-    }
-    // Add 500ms delay before collapsing
-    leaveTimeoutRef.current = setTimeout(() => {
-      setIsExpanded(false);
-    }, 500);
+    if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
+    leaveTimeoutRef.current = setTimeout(() => setIsExpanded(false), 500);
   };
 
   const handleTouchStart = (e: React.TouchEvent) => {
@@ -42,20 +40,14 @@ export function RadialActionButton({ onUploadClick }: RadialActionButtonProps) {
   };
 
   const handleTouchEnd = () => {
-    if (touchTimeoutRef.current) {
-      clearTimeout(touchTimeoutRef.current);
-    }
-    if (!isTouchHolding) {
-      onUploadClick();
-    }
+    if (touchTimeoutRef.current) clearTimeout(touchTimeoutRef.current);
+    if (!isTouchHolding) onUploadClick();
     setIsTouchHolding(false);
     setIsExpanded(false);
   };
 
   const handleCenterClick = () => {
-    if (!isExpanded) {
-      onUploadClick();
-    }
+    if (!isExpanded) onUploadClick();
   };
 
   useEffect(() => {
@@ -67,10 +59,10 @@ export function RadialActionButton({ onUploadClick }: RadialActionButtonProps) {
   }, []);
 
   const radialButtons = [
-    { icon: Home, label: 'Dashboard', position: 'top', onClick: () => console.log('Dashboard') },
+    { icon: Home, label: 'Home', position: 'top', onClick: onHomeClick },
     { icon: Plus, label: 'Upload', position: 'left', onClick: onUploadClick },
-    { icon: Search, label: 'Search', position: 'right', onClick: () => console.log('Search') },
-    { icon: User, label: 'Profile', position: 'bottom', onClick: () => console.log('Profile') },
+    { icon: Search, label: 'Search', position: 'right', onClick: onSearchClick },
+    { icon: User, label: 'Profile', position: 'bottom', onClick: onProfileClick },
   ];
 
   const getPosition = (position: string) => {
@@ -93,66 +85,52 @@ export function RadialActionButton({ onUploadClick }: RadialActionButtonProps) {
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
       >
-        {/* Circular Backdrop Overlay */}
+        {/* Circular backdrop */}
         <AnimatePresence>
           {isExpanded && (
             <motion.div
               initial={{ scale: 0, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0, opacity: 0 }}
-              transition={{ duration: 0.3 }}
+              transition={{ duration: 0.25 }}
               className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full -z-10 backdrop-blur-sm"
-              style={{ 
-                width: '208px', 
-                height: '208px',
-                backgroundColor: 'rgba(0, 0, 0, 0.05)'
-              }}
+              style={{ width: '208px', height: '208px', backgroundColor: 'rgba(0,0,0,0.05)' }}
             />
           )}
         </AnimatePresence>
 
-        {/* Radial Action Buttons */}
+        {/* Radial buttons */}
         <AnimatePresence>
-          {isExpanded && radialButtons.map((button, index) => {
-            const pos = getPosition(button.position);
-            return (
-              <motion.button
-                key={button.label}
-                initial={{ scale: 0, opacity: 0, x: 0, y: 0 }}
-                animate={{ 
-                  scale: 1, 
-                  opacity: 1, 
-                  x: pos.x, 
-                  y: pos.y,
-                }}
-                exit={{ scale: 0, opacity: 0, x: 0, y: 0 }}
-                transition={{
-                  type: 'spring',
-                  stiffness: 260,
-                  damping: 20,
-                  delay: index * 0.05,
-                }}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  button.onClick();
-                  setIsExpanded(false);
-                }}
-                className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-12 h-12 bg-white rounded-full shadow-lg border border-gray-200 flex items-center justify-center text-gray-700 hover:bg-blue-50 hover:text-blue-600 hover:border-blue-300 transition-colors"
-                aria-label={button.label}
-              >
-                <button.icon className="w-5 h-5" />
-              </motion.button>
-            );
-          })}
+          {isExpanded &&
+            radialButtons.map((button, index) => {
+              const pos = getPosition(button.position);
+              return (
+                <motion.button
+                  key={button.label}
+                  initial={{ scale: 0, opacity: 0, x: 0, y: 0 }}
+                  animate={{ scale: 1, opacity: 1, x: pos.x, y: pos.y }}
+                  exit={{ scale: 0, opacity: 0, x: 0, y: 0 }}
+                  transition={{ type: 'spring', stiffness: 260, damping: 20, delay: index * 0.05 }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    button.onClick();
+                    setIsExpanded(false);
+                  }}
+                  className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-12 h-12 bg-white rounded-full shadow-lg border border-gray-200 flex flex-col items-center justify-center text-gray-700 hover:bg-blue-50 hover:text-blue-600 hover:border-blue-300 transition-colors gap-0.5"
+                  aria-label={button.label}
+                >
+                  <button.icon className="w-4 h-4" />
+                  <span className="text-[9px] font-medium leading-none">{button.label}</span>
+                </motion.button>
+              );
+            })}
         </AnimatePresence>
 
-        {/* Center Button */}
+        {/* Center button */}
         <motion.button
           onClick={handleCenterClick}
           className="relative w-[54px] h-[54px] bg-gray-100 rounded-full shadow-xl flex items-center justify-center text-gray-700 hover:bg-gray-200 transition-colors"
-          style={{
-            boxShadow: '0 4px 20px rgba(0, 0, 0, 0.12), inset 0 2px 4px rgba(255, 255, 255, 0.5)',
-          }}
+          style={{ boxShadow: '0 4px 20px rgba(0,0,0,0.12), inset 0 2px 4px rgba(255,255,255,0.5)' }}
           whileHover={{ scale: 1.05 }}
           whileTap={{ scale: 0.95 }}
           aria-label="Upload document"

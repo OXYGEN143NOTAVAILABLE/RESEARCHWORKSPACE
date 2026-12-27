@@ -1,7 +1,11 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { User, LogOut } from 'lucide-react';
+import { User, LogOut, Search } from 'lucide-react';
 
-export function TopNav() {
+interface TopNavProps {
+  onProfileClick: () => void;
+}
+
+export function TopNav({ onProfileClick }: TopNavProps) {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -11,54 +15,57 @@ export function TopNav() {
         setIsDropdownOpen(false);
       }
     }
-
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
   return (
     <nav className="fixed top-0 left-0 right-0 bg-white border-b border-gray-200 shadow-sm z-40">
-      <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
-        {/* Left side - Title */}
+      <div className="max-w-7xl mx-auto px-6 py-3.5 flex items-center justify-between">
+        {/* Left — title */}
         <div>
-          <h1 className="text-xl font-semibold text-gray-800">Faculty Repository System</h1>
+          <h1 className="text-lg font-semibold text-gray-800 tracking-tight">
+            Faculty Repository System
+          </h1>
+          <p className="text-[11px] text-gray-400 leading-none mt-0.5">Spring 2026</p>
         </div>
 
-        {/* Right side - Profile */}
+        {/* Right — profile */}
         <div className="relative" ref={dropdownRef}>
           <button
             onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-            className="flex items-center gap-3 hover:bg-gray-50 rounded-full pr-4 transition-colors"
+            className="flex items-center gap-2.5 hover:bg-gray-50 rounded-full pl-2 pr-3 py-1.5 transition-colors"
             aria-label="Profile menu"
           >
-            <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center">
-              <span className="text-blue-700 font-medium text-sm">SJ</span>
+            <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center flex-none">
+              <span className="text-blue-700 font-semibold text-xs">SJ</span>
             </div>
-            <span className="hidden sm:block text-sm text-gray-700">Dr. Sarah Johnson (Faculty)</span>
+            <div className="hidden sm:block text-left">
+              <p className="text-sm font-medium text-gray-700 leading-tight">Dr. Sarah Johnson</p>
+              <p className="text-[10px] text-gray-400 leading-tight">Faculty</p>
+            </div>
           </button>
 
-          {/* Dropdown Menu */}
+          {/* Dropdown */}
           {isDropdownOpen && (
-            <div className="absolute right-0 mt-2 w-56 bg-white rounded-lg shadow-lg border border-gray-200 py-2">
+            <div className="absolute right-0 mt-2 w-52 bg-white rounded-xl shadow-lg border border-gray-200 py-1.5 overflow-hidden">
               <button
                 onClick={() => {
-                  console.log('Profile clicked');
+                  onProfileClick();
                   setIsDropdownOpen(false);
                 }}
                 className="w-full px-4 py-2.5 text-left text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-3 transition-colors"
               >
-                <User className="w-4 h-4 text-gray-500" />
-                Profile
+                <User className="w-4 h-4 text-gray-400" />
+                View Profile
               </button>
+              <div className="my-1 border-t border-gray-100" />
               <button
-                onClick={() => {
-                  console.log('Logout clicked');
-                  setIsDropdownOpen(false);
-                }}
-                className="w-full px-4 py-2.5 text-left text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-3 transition-colors"
+                onClick={() => setIsDropdownOpen(false)}
+                className="w-full px-4 py-2.5 text-left text-sm text-red-500 hover:bg-red-50 flex items-center gap-3 transition-colors"
               >
-                <LogOut className="w-4 h-4 text-gray-500" />
-                Logout
+                <LogOut className="w-4 h-4" />
+                Sign Out
               </button>
             </div>
           )}
