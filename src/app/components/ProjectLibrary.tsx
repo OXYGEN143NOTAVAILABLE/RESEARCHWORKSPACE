@@ -6,6 +6,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { TopNav } from './TopNav';
 import { RadialActionButton } from './RadialActionButton';
 import { ProfileModal } from './ProfileModal';
+import { CreateProjectModal } from './CreateProjectModal';
 import { SearchPanel } from './SearchPanel';
 import { ProjectCard } from './ProjectCard';
 import { ProjectSkeletonCard } from './ProjectSkeletonCard';
@@ -31,6 +32,7 @@ export function ProjectLibrary() {
 
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [viewMode, setViewMode] = useState<'all' | 'mine'>('all');
   const [filterStatus, setFilterStatus] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
@@ -103,8 +105,25 @@ export function ProjectLibrary() {
     setFilterCategory('');
   };
 
-  const handleCreateProject = () => {
-    toast.info('Create Project coming in the next step.');
+  const handleCreateProject = () => setIsCreateOpen(true);
+
+  const handleProjectCreated = (data: { title: string; description: string; field: string; members: string[] }) => {
+    const newProject: ResearchProject = {
+      id: Date.now(),
+      title: data.title,
+      description: data.description || 'No description provided.',
+      field: data.field,
+      status: 'Planning',
+      progress: 0,
+      members: [MY_STUDENT],
+      leader: MY_STUDENT,
+      lastUpdated: 'Just now',
+      createdDate: new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }),
+      currentMilestone: 'Research Proposal',
+      taskStats: { total: 0, completed: 0 },
+    };
+    setProjectList(prev => [newProject, ...prev]);
+    toast.success('Project created', { description: `"${data.title}" is ready.` });
   };
 
   const handleHomeClick = () => {
@@ -273,6 +292,11 @@ export function ProjectLibrary() {
       />
 
       <ProfileModal isOpen={isProfileOpen} onClose={() => setIsProfileOpen(false)} />
+      <CreateProjectModal
+        isOpen={isCreateOpen}
+        onClose={() => setIsCreateOpen(false)}
+        onCreate={handleProjectCreated}
+      />
     </div>
   );
 }
