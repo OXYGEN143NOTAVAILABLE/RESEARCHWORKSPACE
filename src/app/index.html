@@ -200,8 +200,8 @@
         /* Radial Action Button */
         .radial-container {
             position: fixed;
-            bottom: 80px;
-            right: 80px;
+            bottom: 108px;
+            right: 108px;
             z-index: 50;
         }
 
@@ -209,6 +209,28 @@
             position: relative;
             width: 80px;
             height: 80px;
+        }
+
+        /* Circular Backdrop */
+        .radial-backdrop {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0);
+            width: 208px;
+            height: 208px;
+            background: rgba(0, 0, 0, 0.05);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            border-radius: 50%;
+            z-index: -1;
+            opacity: 0;
+            transition: all 0.3s ease;
+        }
+
+        .radial-backdrop.active {
+            transform: translate(-50%, -50%) scale(1);
+            opacity: 1;
         }
 
         .center-button {
@@ -491,6 +513,9 @@
     <!-- Radial Action Button -->
     <div class="radial-container">
         <div class="radial-wrapper" id="radialWrapper">
+            <!-- Circular Backdrop -->
+            <div class="radial-backdrop" id="radialBackdrop"></div>
+            
             <!-- Radial Buttons -->
             <button class="radial-button top" id="btnHome" aria-label="Dashboard">
                 <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -567,6 +592,7 @@
         const radialWrapper = document.getElementById('radialWrapper');
         const centerButton = document.getElementById('centerButton');
         const radialButtons = document.querySelectorAll('.radial-button');
+        const radialBackdrop = document.getElementById('radialBackdrop');
         const overlay = document.getElementById('overlay');
         const uploadModal = document.getElementById('uploadModal');
         const closeModal = document.getElementById('closeModal');
@@ -583,6 +609,7 @@
 
         function expandButtons() {
             isExpanded = true;
+            radialBackdrop.classList.add('active');
             overlay.classList.add('active');
             radialButtons.forEach((btn, index) => {
                 setTimeout(() => {
@@ -593,6 +620,7 @@
 
         function collapseButtons() {
             isExpanded = false;
+            radialBackdrop.classList.remove('active');
             overlay.classList.remove('active');
             radialButtons.forEach(btn => {
                 btn.classList.remove('active');
