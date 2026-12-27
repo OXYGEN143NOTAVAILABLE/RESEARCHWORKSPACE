@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { FileText, Link2, Plus, ExternalLink, Filter } from 'lucide-react';
+import { FileText, Link2, Plus, ExternalLink, Filter, FileSpreadsheet, Archive, FlaskConical } from 'lucide-react';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
 import { resourcesByProject, RESOURCE_CATEGORIES, Resource } from '../data/resources';
@@ -8,63 +8,71 @@ interface ResourcesTabProps {
   projectId: number;
 }
 
-const fileTypeColors: Record<string, string> = {
-  PDF:  'bg-red-50 text-red-600',
-  DOCX: 'bg-blue-50 text-blue-600',
-  XLSX: 'bg-green-50 text-green-600',
-  PPTX: 'bg-orange-50 text-orange-600',
-  ZIP:  'bg-gray-100 text-gray-600',
-  SAV:  'bg-purple-50 text-purple-600',
+const fileTypeConfig: Record<string, { color: string; bg: string; icon: React.ReactNode }> = {
+  PDF:  { color: 'text-red-600',    bg: 'bg-red-50',    icon: <FileText className="w-4 h-4 text-red-400" /> },
+  DOCX: { color: 'text-blue-600',   bg: 'bg-blue-50',   icon: <FileText className="w-4 h-4 text-blue-400" /> },
+  XLSX: { color: 'text-green-600',  bg: 'bg-green-50',  icon: <FileSpreadsheet className="w-4 h-4 text-green-400" /> },
+  PPTX: { color: 'text-orange-600', bg: 'bg-orange-50', icon: <FileText className="w-4 h-4 text-orange-400" /> },
+  ZIP:  { color: 'text-gray-600',   bg: 'bg-gray-100',  icon: <Archive className="w-4 h-4 text-gray-400" /> },
+  SAV:  { color: 'text-purple-600', bg: 'bg-purple-50', icon: <FlaskConical className="w-4 h-4 text-purple-400" /> },
 };
 
-function ResourceCard({ resource }: { resource: Resource }) {
+function ResourceRow({ resource }: { resource: Resource }) {
   const isLink = resource.type === 'link';
+  const ft = resource.fileType ? fileTypeConfig[resource.fileType] : null;
+  const icon = isLink
+    ? <Link2 className="w-4 h-4 text-indigo-400" />
+    : (ft?.icon ?? <FileText className="w-4 h-4 text-gray-400" />);
+  const iconBg = isLink ? 'bg-indigo-50' : (ft?.bg ?? 'bg-gray-100');
 
   return (
-    <div className="bg-white border border-gray-200 rounded-xl p-4 flex gap-3 hover:shadow-sm hover:border-gray-300 transition-all cursor-pointer group">
-      {/* Icon */}
-      <div className={`w-9 h-9 rounded-lg flex items-center justify-center flex-none ${isLink ? 'bg-indigo-50' : 'bg-gray-100'}`}>
-        {isLink
-          ? <Link2 className="w-4 h-4 text-indigo-400" />
-          : <FileText className="w-4 h-4 text-gray-400" />
-        }
+    <div className="flex items-start gap-3 px-4 py-3.5 hover:bg-gray-50 transition-colors group cursor-pointer">
+      {/* Type icon */}
+      <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-none mt-0.5 ${iconBg}`}>
+        {icon}
       </div>
 
-      {/* Content */}
+      {/* Main content */}
       <div className="flex-1 min-w-0">
-        <div className="flex items-start justify-between gap-2">
+        <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-sm font-medium text-gray-800 leading-snug truncate">{resource.title}</p>
+            <p className="text-sm font-semibold text-gray-800 leading-snug group-hover:text-blue-600 transition-colors">
+              {resource.title}
+            </p>
             {resource.description && (
-              <p className="text-xs text-gray-400 mt-0.5 line-clamp-2">{resource.description}</p>
+              <p className="text-xs text-gray-500 mt-0.5 leading-relaxed">
+                {resource.description}
+              </p>
             )}
           </div>
-          {/* Open link */}
+
+          {/* Link open button */}
           {isLink && (
             <a
               href={resource.url}
               target="_blank"
               rel="noopener noreferrer"
               onClick={e => e.stopPropagation()}
-              className="flex-none p-1.5 rounded-lg text-gray-300 hover:text-indigo-500 hover:bg-indigo-50 transition-colors opacity-0 group-hover:opacity-100"
+              className="flex-none p-1.5 rounded-lg text-gray-300 hover:text-indigo-500 hover:bg-indigo-50 transition-colors opacity-0 group-hover:opacity-100 mt-0.5"
+              title="Open link"
             >
               <ExternalLink className="w-3.5 h-3.5" />
             </a>
           )}
         </div>
 
-        {/* Footer meta */}
-        <div className="flex items-center gap-2 mt-2 flex-wrap">
-          {!isLink && resource.fileType && (
-            <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded ${fileTypeColors[resource.fileType] ?? 'bg-gray-100 text-gray-500'}`}>
+        {/* Meta row */}
+        <div className="flex items-center gap-2 mt-1.5 flex-wrap">
+          {isLink ? (
+            <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-600">Link</span>
+          ) : resource.fileType ? (
+            <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded ${ft?.bg ?? 'bg-gray-100'} ${ft?.color ?? 'text-gray-500'}`}>
               {resource.fileType}
             </span>
-          )}
-          {isLink && (
-            <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-600">Link</span>
-          )}
-          <span className="text-[10px] px-2 py-0.5 rounded-full bg-gray-100 text-gray-500">{resource.category}</span>
-          <span className="text-[10px] text-gray-400">{resource.addedBy.split(' ')[0]} · {resource.addedAt}</span>
+          ) : null}
+          <span className="text-[10px] text-gray-400">
+            Added by {resource.addedBy.split(' ')[0]} · {resource.addedAt}
+          </span>
         </div>
       </div>
     </div>
@@ -81,6 +89,13 @@ export function ResourcesTab({ projectId }: ResourcesTabProps) {
     acc[c] = all.filter(r => r.category === c).length;
     return acc;
   }, {});
+
+  // Group by category when showing all
+  const grouped: Array<{ category: string; items: Resource[] }> = activeCategory
+    ? [{ category: activeCategory, items: filtered }]
+    : RESOURCE_CATEGORIES
+        .map(c => ({ category: c, items: all.filter(r => r.category === c) }))
+        .filter(g => g.items.length > 0);
 
   return (
     <div className="space-y-4">
@@ -125,31 +140,45 @@ export function ResourcesTab({ projectId }: ResourcesTabProps) {
         </div>
       </div>
 
-      {/* Resource list */}
-      {filtered.length > 0 ? (
-        <div className="space-y-2">
-          <AnimatePresence mode="popLayout">
-            {filtered.map(r => (
-              <motion.div
-                key={r.id}
-                layout
-                initial={{ opacity: 0, scale: 0.97 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.97 }}
-                transition={{ duration: 0.15 }}
-              >
-                <ResourceCard resource={r} />
-              </motion.div>
-            ))}
-          </AnimatePresence>
-        </div>
-      ) : (
+      {/* Grouped resource list */}
+      {filtered.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-20 text-center">
           <div className="w-12 h-12 rounded-xl bg-gray-100 flex items-center justify-center mb-4">
             <Link2 className="w-5 h-5 text-gray-400" />
           </div>
           <h3 className="font-medium text-gray-700 mb-1">No resources yet</h3>
           <p className="text-sm text-gray-400 max-w-xs">Add uploaded files or external links your team is using for research.</p>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          <AnimatePresence mode="popLayout">
+            {grouped.map(group => (
+              <motion.div
+                key={group.category}
+                layout
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.18 }}
+                className="bg-white border border-gray-200 rounded-xl overflow-hidden"
+              >
+                {/* Category header */}
+                <div className="flex items-center justify-between px-4 py-2.5 border-b border-gray-100 bg-gray-50/60">
+                  <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">
+                    {group.category}
+                  </p>
+                  <span className="text-[10px] text-gray-400">{group.items.length} item{group.items.length !== 1 ? 's' : ''}</span>
+                </div>
+
+                {/* Rows */}
+                <div className="divide-y divide-gray-50">
+                  {group.items.map(r => (
+                    <ResourceRow key={r.id} resource={r} />
+                  ))}
+                </div>
+              </motion.div>
+            ))}
+          </AnimatePresence>
         </div>
       )}
     </div>
