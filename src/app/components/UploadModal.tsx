@@ -1,6 +1,6 @@
+import React, { useState, useRef } from 'react';
+import { X, Upload, File } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { X, Upload, FileText } from 'lucide-react';
-import { useState } from 'react';
 
 interface UploadModalProps {
   isOpen: boolean;
@@ -8,41 +8,57 @@ interface UploadModalProps {
 }
 
 export function UploadModal({ isOpen, onClose }: UploadModalProps) {
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [dragActive, setDragActive] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      setSelectedFile(e.target.files[0]);
-    }
-  };
-
-  const handleDrag = (e: React.DragEvent) => {
+  const handleDragEnter = (e: React.DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    if (e.type === "dragenter" || e.type === "dragover") {
-      setDragActive(true);
-    } else if (e.type === "dragleave") {
-      setDragActive(false);
-    }
+    setIsDragging(true);
+  };
+
+  const handleDragLeave = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+  };
+
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
   };
 
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    setDragActive(false);
-    
-    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      setSelectedFile(e.dataTransfer.files[0]);
+    setIsDragging(false);
+
+    const files = Array.from(e.dataTransfer.files);
+    setSelectedFiles(files);
+  };
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files) {
+      const files = Array.from(e.target.files);
+      setSelectedFiles(files);
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleBrowseClick = () => {
+    fileInputRef.current?.click();
+  };
+
+  const handleUpload = () => {
+    console.log('Uploading files:', selectedFiles);
     // Handle upload logic here
-    console.log('Uploading:', selectedFile);
+    setSelectedFiles([]);
     onClose();
-    setSelectedFile(null);
+  };
+
+  const handleClose = () => {
+    setSelectedFiles([]);
+    onClose();
   };
 
   return (
@@ -54,124 +70,152 @@ export function UploadModal({ isOpen, onClose }: UploadModalProps) {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            onClick={onClose}
-            className="fixed inset-0 bg-black/50 backdrop-blur-sm z-40"
+            onClick={handleClose}
+            className="fixed inset-0 bg-black/50 z-50"
           />
 
           {/* Modal */}
           <motion.div
-            initial={{ opacity: 0, scale: 0.9, y: 20 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.9, y: 20 }}
-            transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-            className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-md bg-white rounded-2xl shadow-2xl z-50 p-6"
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.95 }}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4"
           >
-            {/* Header */}
-            <div className="flex items-center justify-between mb-6">
-              <h2 className="text-2xl font-semibold text-slate-800">Upload Document</h2>
-              <button
-                onClick={onClose}
-                className="p-2 hover:bg-slate-100 rounded-full transition-colors"
-                aria-label="Close modal"
-              >
-                <X size={20} className="text-slate-600" />
-              </button>
-            </div>
-
-            {/* Form */}
-            <form onSubmit={handleSubmit}>
-              {/* File Upload Area */}
-              <div
-                onDragEnter={handleDrag}
-                onDragLeave={handleDrag}
-                onDragOver={handleDrag}
-                onDrop={handleDrop}
-                className={`border-2 border-dashed rounded-xl p-8 text-center transition-colors ${
-                  dragActive
-                    ? 'border-blue-500 bg-blue-50'
-                    : 'border-slate-300 bg-slate-50'
-                }`}
-              >
-                <input
-                  type="file"
-                  id="file-upload"
-                  onChange={handleFileChange}
-                  className="hidden"
-                  accept=".pdf,.doc,.docx,.txt"
-                />
-                
-                {selectedFile ? (
-                  <div className="flex items-center justify-center gap-3">
-                    <FileText size={24} className="text-blue-600" />
-                    <span className="text-slate-700 font-medium">{selectedFile.name}</span>
-                  </div>
-                ) : (
-                  <>
-                    <Upload size={32} className="mx-auto mb-3 text-slate-400" />
-                    <p className="text-slate-600 mb-2">
-                      Drag and drop your file here
-                    </p>
-                    <p className="text-sm text-slate-500 mb-4">or</p>
-                    <label
-                      htmlFor="file-upload"
-                      className="inline-block px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors cursor-pointer"
-                    >
-                      Browse Files
-                    </label>
-                  </>
-                )}
+            <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-auto">
+              {/* Header */}
+              <div className="flex items-center justify-between p-6 border-b border-gray-200">
+                <h2 className="text-2xl font-semibold text-gray-800">Upload Document</h2>
+                <button
+                  onClick={handleClose}
+                  className="text-gray-400 hover:text-gray-600 transition-colors"
+                  aria-label="Close modal"
+                >
+                  <X className="w-6 h-6" />
+                </button>
               </div>
 
-              {/* Document Details */}
-              <div className="mt-4 space-y-4">
-                <div>
-                  <label htmlFor="doc-title" className="block text-sm font-medium text-slate-700 mb-1">
-                    Document Title
-                  </label>
+              {/* Content */}
+              <div className="p-6 space-y-6">
+                {/* Drag & Drop Area */}
+                <div
+                  onDragEnter={handleDragEnter}
+                  onDragLeave={handleDragLeave}
+                  onDragOver={handleDragOver}
+                  onDrop={handleDrop}
+                  className={`border-2 border-dashed rounded-lg p-12 text-center transition-colors ${
+                    isDragging
+                      ? 'border-blue-500 bg-blue-50'
+                      : 'border-gray-300 bg-gray-50 hover:bg-gray-100'
+                  }`}
+                >
+                  <Upload className={`w-12 h-12 mx-auto mb-4 ${isDragging ? 'text-blue-500' : 'text-gray-400'}`} />
+                  <p className="text-gray-700 mb-2">
+                    {isDragging ? 'Drop files here' : 'Drag and drop files here'}
+                  </p>
+                  <p className="text-sm text-gray-500 mb-4">or</p>
+                  <button
+                    onClick={handleBrowseClick}
+                    className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                  >
+                    Browse Files
+                  </button>
                   <input
-                    type="text"
-                    id="doc-title"
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    placeholder="Enter document title"
+                    ref={fileInputRef}
+                    type="file"
+                    multiple
+                    onChange={handleFileSelect}
+                    className="hidden"
                   />
                 </div>
 
-                <div>
-                  <label htmlFor="doc-category" className="block text-sm font-medium text-slate-700 mb-1">
-                    Category
-                  </label>
-                  <select
-                    id="doc-category"
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  >
-                    <option value="">Select category</option>
-                    <option value="syllabus">Syllabus</option>
-                    <option value="lecture">Lecture Notes</option>
-                    <option value="assignment">Assignment</option>
-                    <option value="research">Research Paper</option>
-                    <option value="other">Other</option>
-                  </select>
+                {/* Selected Files */}
+                {selectedFiles.length > 0 && (
+                  <div className="space-y-2">
+                    <h3 className="font-medium text-gray-700">Selected Files:</h3>
+                    <div className="space-y-2 max-h-40 overflow-y-auto">
+                      {selectedFiles.map((file, index) => (
+                        <div
+                          key={index}
+                          className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg border border-gray-200"
+                        >
+                          <File className="w-5 h-5 text-gray-500" />
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-medium text-gray-700 truncate">{file.name}</p>
+                            <p className="text-xs text-gray-500">
+                              {(file.size / 1024).toFixed(2)} KB
+                            </p>
+                          </div>
+                          <button
+                            onClick={() => {
+                              setSelectedFiles(selectedFiles.filter((_, i) => i !== index));
+                            }}
+                            className="text-gray-400 hover:text-red-600 transition-colors"
+                            aria-label="Remove file"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Form Fields */}
+                <div className="space-y-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Document Title
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Enter document title"
+                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Description (Optional)
+                    </label>
+                    <textarea
+                      placeholder="Enter document description"
+                      rows={3}
+                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Category
+                    </label>
+                    <select className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                      <option>Select a category</option>
+                      <option>Course Materials</option>
+                      <option>Research Papers</option>
+                      <option>Administrative</option>
+                      <option>Student Resources</option>
+                    </select>
+                  </div>
                 </div>
               </div>
 
-              {/* Actions */}
-              <div className="flex gap-3 mt-6">
+              {/* Footer */}
+              <div className="flex items-center justify-end gap-3 p-6 border-t border-gray-200">
                 <button
-                  type="button"
-                  onClick={onClose}
-                  className="flex-1 px-4 py-2 border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-50 transition-colors"
+                  onClick={handleClose}
+                  className="px-6 py-2 text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
                 >
                   Cancel
                 </button>
                 <button
-                  type="submit"
-                  disabled={!selectedFile}
-                  className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  onClick={handleUpload}
+                  disabled={selectedFiles.length === 0}
+                  className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   Upload
                 </button>
               </div>
-            </form>
+            </div>
           </motion.div>
         </>
       )}

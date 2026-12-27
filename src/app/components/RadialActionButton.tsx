@@ -1,135 +1,119 @@
-import { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
+import { Plus, Home, Search, User } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Home, Plus, Search, User } from 'lucide-react';
 
 interface RadialActionButtonProps {
-  onCenterClick: () => void;
-  onAction: (action: string) => void;
+  onUploadClick: () => void;
 }
 
-interface ActionButton {
-  icon: React.ReactNode;
-  label: string;
-  action: string;
-  angle: number;
-}
-
-export function RadialActionButton({ onCenterClick, onAction }: RadialActionButtonProps) {
+export function RadialActionButton({ onUploadClick }: RadialActionButtonProps) {
   const [isExpanded, setIsExpanded] = useState(false);
   const [isTouchHolding, setIsTouchHolding] = useState(false);
-  const hoverTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const touchTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const longPressTimerRef = useRef<NodeJS.Timeout | null>(null);
-
-  const actionButtons: ActionButton[] = [
-    { icon: <Home size={20} />, label: 'Dashboard', action: 'home', angle: 0 },
-    { icon: <Plus size={20} />, label: 'Upload', action: 'upload', angle: 90 },
-    { icon: <Search size={20} />, label: 'Repository', action: 'search', angle: 180 },
-    { icon: <User size={20} />, label: 'Profile', action: 'profile', angle: 270 },
-  ];
-
-  const radius = 100;
+  const hoverTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const touchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   const handleMouseEnter = () => {
-    // Small delay before expanding (300ms)
-    hoverTimerRef.current = setTimeout(() => {
+    hoverTimeoutRef.current = setTimeout(() => {
       setIsExpanded(true);
     }, 300);
   };
 
   const handleMouseLeave = () => {
-    if (hoverTimerRef.current) {
-      clearTimeout(hoverTimerRef.current);
+    if (hoverTimeoutRef.current) {
+      clearTimeout(hoverTimeoutRef.current);
     }
     setIsExpanded(false);
   };
 
   const handleTouchStart = (e: React.TouchEvent) => {
     e.preventDefault();
-    
-    // Start long press timer
-    longPressTimerRef.current = setTimeout(() => {
+    touchTimeoutRef.current = setTimeout(() => {
       setIsTouchHolding(true);
       setIsExpanded(true);
     }, 300);
   };
 
-  const handleTouchEnd = (e: React.TouchEvent) => {
-    if (longPressTimerRef.current) {
-      clearTimeout(longPressTimerRef.current);
+  const handleTouchEnd = () => {
+    if (touchTimeoutRef.current) {
+      clearTimeout(touchTimeoutRef.current);
     }
-
-    // If not holding, treat as a click
     if (!isTouchHolding) {
-      onCenterClick();
+      onUploadClick();
     }
-
     setIsTouchHolding(false);
     setIsExpanded(false);
   };
 
-  const handleTouchMove = () => {
-    // Cancel long press if finger moves
-    if (longPressTimerRef.current) {
-      clearTimeout(longPressTimerRef.current);
+  const handleCenterClick = () => {
+    if (!isExpanded) {
+      onUploadClick();
     }
-  };
-
-  const handleActionClick = (action: string) => {
-    onAction(action);
-    setIsExpanded(false);
   };
 
   useEffect(() => {
     return () => {
-      if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current);
-      if (touchTimerRef.current) clearTimeout(touchTimerRef.current);
-      if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
+      if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
+      if (touchTimeoutRef.current) clearTimeout(touchTimeoutRef.current);
     };
   }, []);
 
-  const getPosition = (angle: number) => {
-    const radians = (angle * Math.PI) / 180;
-    return {
-      x: Math.sin(radians) * radius,
-      y: -Math.cos(radians) * radius,
-    };
+  const radialButtons = [
+    { icon: Home, label: 'Dashboard', position: 'top', onClick: () => console.log('Dashboard') },
+    { icon: Plus, label: 'Upload', position: 'left', onClick: onUploadClick },
+    { icon: Search, label: 'Search', position: 'right', onClick: () => console.log('Search') },
+    { icon: User, label: 'Profile', position: 'bottom', onClick: () => console.log('Profile') },
+  ];
+
+  const getPosition = (position: string) => {
+    const distance = 80;
+    switch (position) {
+      case 'top': return { x: 0, y: -distance };
+      case 'left': return { x: -distance, y: 0 };
+      case 'right': return { x: distance, y: 0 };
+      case 'bottom': return { x: 0, y: distance };
+      default: return { x: 0, y: 0 };
+    }
   };
 
   return (
-    <div className="relative inline-block">
+    <div className="fixed bottom-8 right-8 z-50">
       <div
         className="relative"
-        style={{ width: '280px', height: '280px' }}
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
       >
-        {/* Secondary Action Buttons */}
+        {/* Radial Action Buttons */}
         <AnimatePresence>
-          {isExpanded && actionButtons.map((button, index) => {
-            const pos = getPosition(button.angle);
+          {isExpanded && radialButtons.map((button, index) => {
+            const pos = getPosition(button.position);
             return (
               <motion.button
-                key={button.action}
-                initial={{ scale: 0, opacity: 0 }}
+                key={button.label}
+                initial={{ scale: 0, opacity: 0, x: 0, y: 0 }}
                 animate={{ 
                   scale: 1, 
-                  opacity: 1,
-                  x: pos.x,
+                  opacity: 1, 
+                  x: pos.x, 
                   y: pos.y,
                 }}
-                exit={{ scale: 0, opacity: 0 }}
+                exit={{ scale: 0, opacity: 0, x: 0, y: 0 }}
                 transition={{
                   type: 'spring',
                   stiffness: 260,
                   damping: 20,
                   delay: index * 0.05,
                 }}
-                onClick={() => handleActionClick(button.action)}
-                className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-14 h-14 bg-white rounded-full shadow-lg hover:shadow-xl transition-shadow flex items-center justify-center text-slate-700 hover:text-blue-600 hover:scale-110 border border-slate-200"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  button.onClick();
+                  setIsExpanded(false);
+                }}
+                className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-12 h-12 bg-white rounded-full shadow-lg border border-gray-200 flex items-center justify-center text-gray-700 hover:bg-blue-50 hover:text-blue-600 hover:border-blue-300 transition-colors"
                 aria-label={button.label}
               >
-                {button.icon}
+                <button.icon className="w-5 h-5" />
               </motion.button>
             );
           })}
@@ -137,30 +121,14 @@ export function RadialActionButton({ onCenterClick, onAction }: RadialActionButt
 
         {/* Center Button */}
         <motion.button
-          onClick={onCenterClick}
-          onTouchStart={handleTouchStart}
-          onTouchEnd={handleTouchEnd}
-          onTouchMove={handleTouchMove}
-          className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-24 h-24 bg-white rounded-full shadow-xl hover:shadow-2xl transition-all flex items-center justify-center text-slate-800 hover:text-blue-600 border-2 border-slate-200 hover:border-blue-300 z-10"
+          onClick={handleCenterClick}
+          className="relative w-16 h-16 bg-blue-600 rounded-full shadow-lg flex items-center justify-center text-white hover:bg-blue-700 transition-colors"
           whileHover={{ scale: 1.05 }}
           whileTap={{ scale: 0.95 }}
-          aria-label="Upload Document"
+          aria-label="Upload document"
         >
-          <Plus size={32} strokeWidth={2} />
+          <Plus className="w-6 h-6" />
         </motion.button>
-
-        {/* Background Ring (visible when expanded) */}
-        <AnimatePresence>
-          {isExpanded && (
-            <motion.div
-              initial={{ scale: 0.8, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.8, opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-64 h-64 bg-slate-200/30 rounded-full pointer-events-none"
-            />
-          )}
-        </AnimatePresence>
       </div>
     </div>
   );
