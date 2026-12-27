@@ -12,7 +12,7 @@ import { ResourcesTab } from './ResourcesTab';
 import { TasksTab } from './TasksTab';
 import { ActivityTab } from './ActivityTab';
 import { InboxTab } from './InboxTab';
-import { projects } from '../data/projects';
+import { useProjects } from '../context/ProjectsContext';
 import { paperByProject } from '../data/paper';
 import { tasksByProject } from '../data/tasks';
 import { activityByProject } from '../data/activity';
@@ -60,6 +60,7 @@ const activityTypeDot: Record<string, string> = {
 
 function OverviewTab({ projectId, onTabChange }: { projectId: number; onTabChange: (tab: string) => void }) {
   const navigate = useNavigate();
+  const { projects } = useProjects();
 
   const sections = paperByProject[projectId] ?? [];
   const filledSections = sections.filter(s => s.versions.length > 0);
@@ -217,6 +218,7 @@ function OverviewTab({ projectId, onTabChange }: { projectId: number; onTabChang
 export function ProjectWorkspace() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { projects } = useProjects();
   const initialTab = new URLSearchParams(window.location.search).get('tab') ?? 'overview';
   const [activeTab, setActiveTab] = useState(initialTab);
   const [switcherOpen, setSwitcherOpen] = useState(false);
