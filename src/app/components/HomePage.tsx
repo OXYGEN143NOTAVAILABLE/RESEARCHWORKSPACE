@@ -228,10 +228,10 @@ function OpenTasks({
                   {isExpanded && (
                     <motion.div
                       key="detail"
-                      initial={{ height: 0, opacity: 0 }}
-                      animate={{ height: 'auto', opacity: 1 }}
-                      exit={{ height: 0, opacity: 0 }}
-                      transition={{ duration: 0.18 }}
+                      initial={{ opacity: 0, y: -4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -4 }}
+                      transition={{ duration: 0.15 }}
                       className="overflow-hidden"
                     >
                       <div className="px-4 pb-3 pt-2 bg-gray-50/80 border-t border-gray-100 space-y-2.5">
