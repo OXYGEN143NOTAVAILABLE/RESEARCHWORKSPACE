@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { useNavigate } from 'react-router';
-import { User, LogOut, Search } from 'lucide-react';
+import { useNavigate, useLocation } from 'react-router';
+import { User, LogOut, Home, FolderOpen } from 'lucide-react';
 
 interface TopNavProps {
   onProfileClick: () => void;
@@ -8,8 +8,12 @@ interface TopNavProps {
 
 export function TopNav({ onProfileClick }: TopNavProps) {
   const navigate = useNavigate();
+  const location = useLocation();
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+
+  const isHome = location.pathname === '/';
+  const isProjects = location.pathname === '/projects' || location.pathname.startsWith('/project/');
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -23,15 +27,41 @@ export function TopNav({ onProfileClick }: TopNavProps) {
 
   return (
     <nav className="fixed top-0 left-0 right-0 bg-white border-b border-gray-200 shadow-sm z-40">
-      <div className="max-w-7xl mx-auto px-6 py-3.5 flex items-center justify-between">
-        {/* Left — title (clickable → home) */}
-        <button onClick={() => navigate('/')} className="min-w-0 text-left hover:opacity-75 transition-opacity">
+      <div className="max-w-7xl mx-auto px-6 py-3.5 flex items-center gap-6 justify-between">
+        {/* Left — wordmark */}
+        <button onClick={() => navigate('/')} className="min-w-0 text-left hover:opacity-75 transition-opacity flex-none">
           <h1 className="text-base sm:text-lg font-semibold text-gray-800 tracking-tight truncate">
             <span className="hidden sm:inline">Research Workspace</span>
             <span className="sm:hidden">Research</span>
           </h1>
           <p className="text-[11px] text-gray-400 leading-none mt-0.5">Student Portal · Spring 2026</p>
         </button>
+
+        {/* Center — primary nav */}
+        <nav className="flex items-center gap-1 flex-1">
+          <button
+            onClick={() => navigate('/')}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+              isHome
+                ? 'bg-gray-100 text-gray-800'
+                : 'text-gray-500 hover:text-gray-700 hover:bg-gray-50'
+            }`}
+          >
+            <Home className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Home</span>
+          </button>
+          <button
+            onClick={() => navigate('/projects')}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+              isProjects
+                ? 'bg-gray-100 text-gray-800'
+                : 'text-gray-500 hover:text-gray-700 hover:bg-gray-50'
+            }`}
+          >
+            <FolderOpen className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Projects</span>
+          </button>
+        </nav>
 
         {/* Right — profile */}
         <div className="relative" ref={dropdownRef}>
