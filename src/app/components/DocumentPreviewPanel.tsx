@@ -46,15 +46,17 @@ export function DocumentPreviewPanel({ document, isOpen, onClose, onViewDocument
           animate={{ x: 0, opacity: 1 }}
           exit={{ x: -360, opacity: 0 }}
           transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-          className="fixed left-0 top-16 h-[calc(100vh-4rem)] w-[360px] bg-white z-40 flex flex-col"
+          className="fixed left-0 top-16 h-[calc(100vh-4rem)] w-[360px] bg-white z-40 flex flex-col overflow-hidden"
           style={{
             borderTopRightRadius: '12px',
             borderBottomRightRadius: '12px',
-            boxShadow: '4px 0 12px rgba(0, 0, 0, 0.08), 8px 0 24px rgba(0, 0, 0, 0.06)',
+            boxShadow: '1px 0 3px rgba(0, 0, 0, 0.05), 2px 0 6px rgba(0, 0, 0, 0.03)',
           }}
         >
           {/* Header - Sticky at Top */}
-          <div className="flex-none sticky top-0 bg-white border-b border-gray-200 p-4 flex items-start justify-between z-10 shadow-sm">
+          <div className="flex-none sticky top-0 bg-white p-4 flex items-start justify-between z-10 rounded-tr-[12px]" style={{
+            borderBottom: '1px solid rgba(0, 0, 0, 0.06)'
+          }}>
             <div className="flex items-start gap-3 flex-1">
               <Avatar className="w-10 h-10 mt-1">
                 <AvatarImage src={document.uploader.avatar} />
@@ -192,7 +194,9 @@ export function DocumentPreviewPanel({ document, isOpen, onClose, onViewDocument
           </div>
 
           {/* View Document Button - Sticky at Bottom */}
-          <div className="flex-none sticky bottom-0 bg-white border-t border-gray-200 p-4 shadow-sm">
+          <div className="flex-none sticky bottom-0 bg-white p-4 rounded-br-[12px]" style={{
+            borderTop: '1px solid rgba(0, 0, 0, 0.06)'
+          }}>
             <Button
               onClick={onViewDocument}
               className="w-full bg-blue-600 hover:bg-blue-700 text-white"
