@@ -22,6 +22,12 @@ The workspace is not a public marketing site. Its built HTML includes `noindex, 
 
 Paper versions use opaque file IDs. The authenticated file endpoint returns the bytes only from the active account’s private folder, and the reader creates a temporary browser preview rather than sharing a storage URL. Previously saved **private** paper uploads are resolved on read without returning their storage paths. Legacy **public** uploads weren’t migrated or revoked: re-upload any needed paper versions and review the old `uploads` bucket before using real research data. Old records under the shared `anon` KV namespace are not imported into private accounts. Team invitations, shared editing, text-anchored PDF annotations, and desktop packaging are not implemented.
 
+## Bring in existing research
+
+**Available today:** Once project saves and paper uploads are working in the deployed workspace, create a project, then open **Your Paper → Add version** for the section where the file or web link belongs. Use the **Reference Checker** to review public citations separately; it does not import a manuscript or infer its progress.
+
+**Planned, not implemented:** Add **Bring in existing research** alongside starting from scratch. See the [existing-research import plan](guidelines/Existing-Research-Import.md) for the proposed onboarding flow, version history rules, and release checks.
+
 ## UI references
 
 ### Appearance and reference checks

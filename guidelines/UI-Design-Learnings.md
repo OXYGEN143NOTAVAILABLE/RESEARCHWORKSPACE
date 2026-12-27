@@ -9,6 +9,7 @@ This is the design record for the student research workspace. It captures what w
 - **Keep the paper, not the app, in focus.** A paper reader should show the actual document, not generated filler. Give it one toolbar with the current section title and reading controls. Preserve the section selection so users know where they are.
 - **Use disclosure for supporting details.** Version history, comments, and the section list should be easy to find without taking space from the current document. On wide windows, Sections and Comments can sit alongside the paper; on narrow windows, show one pane at a time. Always give users an obvious way to reopen a hidden pane.
 - **Separate short tasks from long ones.** Creating a project and adding a version are focused dialogs with a clear **Cancel** action. Reading or working through a paper belongs in its own view, not a modal.
+- **Meet researchers at their actual stage.** The [planned import flow](Existing-Research-Import.md) should accept proposals, drafts, and finished manuscripts without forcing users to recreate their work or map chapters first. Keep the original dates separate from the import date, and never infer research progress from uploaded files.
 
 ## 2. Establish a recognizable visual system
 
