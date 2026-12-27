@@ -1,5 +1,14 @@
 export type LibraryItemType = 'paper' | 'link' | 'file';
 
+export const CAT_COLOR_KEYS = ['blue', 'violet', 'green', 'teal', 'amber', 'rose', 'slate'] as const;
+export type CatColorKey = typeof CAT_COLOR_KEYS[number];
+
+export interface LibraryCategory {
+  id: string;
+  name: string;
+  colorKey: CatColorKey;
+}
+
 export interface LibraryItem {
   id: string;
   type: LibraryItemType;
@@ -10,15 +19,26 @@ export interface LibraryItem {
   fileType?: string;
   why?: string;
   tags: string[];
+  category?: string;
   bookmarked: boolean;
   linkedProjectIds: number[];
   savedAt: string;
 }
 
+export const defaultCategories: LibraryCategory[] = [
+  { id: 'deep-learning',  name: 'Deep Learning',    colorKey: 'blue' },
+  { id: 'methodology',    name: 'Methodology',       colorKey: 'green' },
+  { id: 'writing',        name: 'Writing & Format',  colorKey: 'violet' },
+  { id: 'tools',          name: 'Tools',             colorKey: 'slate' },
+  { id: 'psychology',     name: 'Psychology',        colorKey: 'amber' },
+  { id: 'environmental',  name: 'Environmental',     colorKey: 'teal' },
+];
+
 export const libraryItems: LibraryItem[] = [
   {
     id: 'lib-1',
     type: 'paper',
+    category: 'deep-learning',
     title: 'You Only Look Once: Unified, Real-Time Object Detection',
     url: 'https://arxiv.org/abs/1506.02640',
     domain: 'arxiv.org',
@@ -31,6 +51,7 @@ export const libraryItems: LibraryItem[] = [
   {
     id: 'lib-2',
     type: 'paper',
+    category: 'deep-learning',
     title: 'Deep Residual Learning for Image Recognition (ResNet)',
     url: 'https://arxiv.org/abs/1512.03385',
     domain: 'arxiv.org',
@@ -43,6 +64,7 @@ export const libraryItems: LibraryItem[] = [
   {
     id: 'lib-3',
     type: 'link',
+    category: 'writing',
     title: 'APA 7th Edition Quick Reference — Scribbr',
     url: 'https://www.scribbr.com/apa-style/apa-seventh-edition-changes/',
     domain: 'scribbr.com',
@@ -55,6 +77,7 @@ export const libraryItems: LibraryItem[] = [
   {
     id: 'lib-4',
     type: 'paper',
+    category: 'deep-learning',
     title: 'Microsoft COCO: Common Objects in Context',
     url: 'https://arxiv.org/abs/1405.0312',
     domain: 'arxiv.org',
@@ -66,6 +89,7 @@ export const libraryItems: LibraryItem[] = [
   {
     id: 'lib-5',
     type: 'file',
+    category: 'writing',
     fileName: 'thesis_manual_dlsu_2025.pdf',
     fileType: 'PDF',
     title: 'DLSU Thesis Writing Manual 2025 Edition',
@@ -78,7 +102,8 @@ export const libraryItems: LibraryItem[] = [
   {
     id: 'lib-6',
     type: 'link',
-    title: 'Cohen\'s Kappa Calculator — Statistics How To',
+    category: 'methodology',
+    title: "Cohen's Kappa Calculator — Statistics How To",
     url: 'https://www.statisticshowto.com/cohens-kappa-statistic/',
     domain: 'statisticshowto.com',
     why: 'Need to verify our IAA formula matches this before submitting methodology chapter',
@@ -90,6 +115,7 @@ export const libraryItems: LibraryItem[] = [
   {
     id: 'lib-7',
     type: 'paper',
+    category: 'environmental',
     title: 'Microplastics in Freshwater Systems: A Review',
     url: 'https://www.sciencedirect.com/science/article/pii/example',
     domain: 'sciencedirect.com',
@@ -101,6 +127,7 @@ export const libraryItems: LibraryItem[] = [
   {
     id: 'lib-8',
     type: 'link',
+    category: 'writing',
     title: 'Overleaf — LaTeX templates for thesis',
     url: 'https://www.overleaf.com/latex/templates',
     domain: 'overleaf.com',
@@ -112,6 +139,7 @@ export const libraryItems: LibraryItem[] = [
   {
     id: 'lib-9',
     type: 'file',
+    category: 'methodology',
     fileName: 'research_methods_notes_week7.docx',
     fileType: 'DOCX',
     title: 'Research Methods — Week 7 Lecture Notes',
@@ -124,6 +152,7 @@ export const libraryItems: LibraryItem[] = [
   {
     id: 'lib-10',
     type: 'paper',
+    category: 'deep-learning',
     title: 'Attention Is All You Need (Transformer Architecture)',
     url: 'https://arxiv.org/abs/1706.03762',
     domain: 'arxiv.org',
@@ -135,6 +164,7 @@ export const libraryItems: LibraryItem[] = [
   {
     id: 'lib-11',
     type: 'link',
+    category: 'psychology',
     title: 'Procrastination and Self-Regulation: A Meta-Analysis',
     url: 'https://journals.sagepub.com/example',
     domain: 'journals.sagepub.com',

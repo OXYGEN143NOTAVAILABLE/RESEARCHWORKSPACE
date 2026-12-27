@@ -2,13 +2,35 @@ import React, { useState, useRef } from 'react';
 import { useNavigate } from 'react-router';
 import {
   FileText, Link2, Paperclip, Bookmark, BookmarkCheck,
-  Search, X, ExternalLink, Trash2,
-  MoreHorizontal, Library,
+  Search, X, ExternalLink, Trash2, MoreHorizontal, Library,
+  Folder, Plus, Check, ChevronDown, FolderOpen,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
-import { libraryItems as seed, LibraryItem, LibraryItemType } from '../data/library';
+import {
+  libraryItems as seed, LibraryItem, LibraryItemType,
+  LibraryCategory, defaultCategories, CAT_COLOR_KEYS, CatColorKey,
+} from '../data/library';
 import { projects } from '../data/projects';
+
+// ─── color styles ─────────────────────────────────────────────────────────────
+
+const CAT_STYLES: Record<CatColorKey, {
+  cardActive: string;
+  cardInactive: string;
+  iconBg: string;
+  iconColor: string;
+  badge: string;
+  dot: string;
+}> = {
+  blue:   { cardActive: 'bg-blue-50 border-blue-300',     cardInactive: 'bg-white border-gray-200 hover:border-blue-200 hover:bg-blue-50/40',     iconBg: 'bg-blue-100',   iconColor: 'text-blue-500',   badge: 'bg-blue-50 text-blue-600',   dot: 'bg-blue-400' },
+  violet: { cardActive: 'bg-violet-50 border-violet-300', cardInactive: 'bg-white border-gray-200 hover:border-violet-200 hover:bg-violet-50/40', iconBg: 'bg-violet-100', iconColor: 'text-violet-500', badge: 'bg-violet-50 text-violet-600', dot: 'bg-violet-400' },
+  green:  { cardActive: 'bg-green-50 border-green-300',   cardInactive: 'bg-white border-gray-200 hover:border-green-200 hover:bg-green-50/40',   iconBg: 'bg-green-100',  iconColor: 'text-green-500',  badge: 'bg-green-50 text-green-600',  dot: 'bg-green-400' },
+  teal:   { cardActive: 'bg-teal-50 border-teal-300',     cardInactive: 'bg-white border-gray-200 hover:border-teal-200 hover:bg-teal-50/40',     iconBg: 'bg-teal-100',   iconColor: 'text-teal-500',   badge: 'bg-teal-50 text-teal-600',   dot: 'bg-teal-400' },
+  amber:  { cardActive: 'bg-amber-50 border-amber-300',   cardInactive: 'bg-white border-gray-200 hover:border-amber-200 hover:bg-amber-50/40',   iconBg: 'bg-amber-100',  iconColor: 'text-amber-500',  badge: 'bg-amber-50 text-amber-600',  dot: 'bg-amber-400' },
+  rose:   { cardActive: 'bg-rose-50 border-rose-300',     cardInactive: 'bg-white border-gray-200 hover:border-rose-200 hover:bg-rose-50/40',     iconBg: 'bg-rose-100',   iconColor: 'text-rose-500',   badge: 'bg-rose-50 text-rose-600',   dot: 'bg-rose-400' },
+  slate:  { cardActive: 'bg-slate-50 border-slate-300',   cardInactive: 'bg-white border-gray-200 hover:border-slate-200 hover:bg-slate-50/40',   iconBg: 'bg-slate-100',  iconColor: 'text-slate-500',  badge: 'bg-slate-50 text-slate-600', dot: 'bg-slate-400' },
+};
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
 
@@ -44,13 +66,24 @@ function highlight(text: string, query: string): React.ReactNode {
 
 // ─── quick save bar ───────────────────────────────────────────────────────────
 
-function QuickSaveBar({ onSave }: { onSave: (item: LibraryItem) => void }) {
+function QuickSaveBar({
+  onSave,
+  categories,
+}: {
+  onSave: (item: LibraryItem) => void;
+  categories: LibraryCategory[];
+}) {
   const [mode, setMode] = useState<'link' | 'file'>('link');
   const [url, setUrl] = useState('');
   const [title, setTitle] = useState('');
   const [why, setWhy] = useState('');
+  const [categoryId, setCategoryId] = useState('');
+  const [showCatPicker, setShowCatPicker] = useState(false);
   const [focused, setFocused] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const catRef = useRef<HTMLDivElement>(null);
+
+  const selectedCat = categories.find(c => c.id === categoryId);
 
   const handleSaveLink = () => {
     if (!url.trim()) return;
@@ -63,11 +96,12 @@ function QuickSaveBar({ onSave }: { onSave: (item: LibraryItem) => void }) {
       domain,
       why: why.trim() || undefined,
       tags: [],
+      category: categoryId || undefined,
       bookmarked: false,
       linkedProjectIds: [],
       savedAt: 'Just now',
     });
-    setUrl(''); setTitle(''); setWhy('');
+    setUrl(''); setTitle(''); setWhy(''); setCategoryId('');
     toast.success('Saved to library');
   };
 
@@ -83,11 +117,12 @@ function QuickSaveBar({ onSave }: { onSave: (item: LibraryItem) => void }) {
       fileType: ext,
       why: why.trim() || undefined,
       tags: [],
+      category: categoryId || undefined,
       bookmarked: false,
       linkedProjectIds: [],
       savedAt: 'Just now',
     });
-    setWhy('');
+    setWhy(''); setCategoryId('');
     e.target.value = '';
     toast.success('File saved to library');
   };
@@ -145,6 +180,7 @@ function QuickSaveBar({ onSave }: { onSave: (item: LibraryItem) => void }) {
             <input ref={fileInputRef} type="file" className="hidden" onChange={handleFile} />
           </label>
         )}
+
         <input
           type="text"
           value={why}
@@ -155,8 +191,62 @@ function QuickSaveBar({ onSave }: { onSave: (item: LibraryItem) => void }) {
           placeholder="Why is this relevant? (optional)"
           className="w-full text-xs text-gray-500 placeholder:text-gray-400 focus:outline-none border-t border-gray-100 pt-2 italic"
         />
-        <div className="flex items-center justify-between pt-1">
-          <p className="text-[10px] text-gray-400">No project or category required · organize when it feels right</p>
+
+        {/* Footer: category picker + save button */}
+        <div className="flex items-center justify-between pt-1 border-t border-gray-100">
+          {/* Category picker */}
+          <div
+            ref={catRef}
+            className="relative"
+            onBlur={e => { if (!catRef.current?.contains(e.relatedTarget as Node)) setShowCatPicker(false); }}
+          >
+            <button
+              onClick={() => setShowCatPicker(p => !p)}
+              className="flex items-center gap-1.5 text-xs text-gray-400 hover:text-gray-600 transition-colors py-0.5 px-1 rounded-lg hover:bg-gray-100"
+            >
+              {selectedCat ? (
+                <>
+                  <div className={`w-2 h-2 rounded-full ${CAT_STYLES[selectedCat.colorKey].dot}`} />
+                  <span className="text-gray-600 font-medium">{selectedCat.name}</span>
+                </>
+              ) : (
+                <>
+                  <FolderOpen className="w-3 h-3" />
+                  <span>Category</span>
+                </>
+              )}
+              <ChevronDown className="w-3 h-3 opacity-60" />
+            </button>
+
+            {showCatPicker && (
+              <div className="absolute left-0 bottom-full mb-1.5 w-44 bg-white rounded-xl shadow-lg border border-gray-200 py-1 z-30">
+                <button
+                  onClick={() => { setCategoryId(''); setShowCatPicker(false); }}
+                  className={`w-full flex items-center gap-2.5 px-3 py-1.5 text-xs hover:bg-gray-50 transition-colors text-left ${!categoryId ? 'font-semibold text-gray-700' : 'text-gray-500'}`}
+                >
+                  <FolderOpen className="w-3.5 h-3.5 text-gray-300" />
+                  No category
+                  {!categoryId && <Check className="w-3 h-3 text-blue-500 ml-auto" />}
+                </button>
+                <div className="h-px bg-gray-100 my-0.5" />
+                {categories.map(cat => {
+                  const s = CAT_STYLES[cat.colorKey];
+                  return (
+                    <button
+                      key={cat.id}
+                      onClick={() => { setCategoryId(cat.id); setShowCatPicker(false); }}
+                      className={`w-full flex items-center gap-2.5 px-3 py-1.5 text-xs hover:bg-gray-50 transition-colors text-left ${categoryId === cat.id ? 'font-semibold text-gray-700' : 'text-gray-600'}`}
+                    >
+                      <div className={`w-2 h-2 rounded-full flex-none ${s.dot}`} />
+                      {cat.name}
+                      {categoryId === cat.id && <Check className="w-3 h-3 text-blue-500 ml-auto" />}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
           {mode === 'link' && (
             <button
               onClick={handleSaveLink}
@@ -177,19 +267,24 @@ function QuickSaveBar({ onSave }: { onSave: (item: LibraryItem) => void }) {
 function LibraryRow({
   item,
   query,
+  categories,
   onBookmark,
   onDelete,
+  onCategoryChange,
 }: {
   item: LibraryItem;
   query: string;
+  categories: LibraryCategory[];
   onBookmark: (id: string) => void;
   onDelete: (id: string) => void;
+  onCategoryChange: (id: string, categoryId: string | undefined) => void;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
 
   const linkedProjects = projects.filter(p => item.linkedProjectIds.includes(p.id));
+  const assignedCat = categories.find(c => c.id === item.category);
 
   return (
     <div className="flex items-start gap-3 px-4 py-3.5 hover:bg-gray-50 transition-colors group">
@@ -227,6 +322,12 @@ function LibraryRow({
 
         {/* Meta row */}
         <div className="flex items-center gap-2 mt-1.5 flex-wrap">
+          {/* Category badge */}
+          {assignedCat && (
+            <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${CAT_STYLES[assignedCat.colorKey].badge}`}>
+              {assignedCat.name}
+            </span>
+          )}
           {item.domain && (
             <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-500">{item.domain}</span>
           )}
@@ -258,20 +359,60 @@ function LibraryRow({
         >
           {item.bookmarked ? <BookmarkCheck className="w-3.5 h-3.5" /> : <Bookmark className="w-3.5 h-3.5" />}
         </button>
-        <div className="relative" ref={menuRef}>
+
+        <div
+          className="relative"
+          ref={menuRef}
+          onBlur={e => { if (!menuRef.current?.contains(e.relatedTarget as Node)) setMenuOpen(false); }}
+        >
           <button
             onClick={() => setMenuOpen(p => !p)}
             className="p-1.5 text-gray-300 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
           >
             <MoreHorizontal className="w-3.5 h-3.5" />
           </button>
+
           {menuOpen && (
-            <div className="absolute right-0 top-full mt-1 w-40 bg-white rounded-xl shadow-lg border border-gray-200 py-1 z-20">
+            <div className="absolute right-0 top-full mt-1 w-48 bg-white rounded-xl shadow-lg border border-gray-200 py-1.5 z-20">
+              {/* Category assignment */}
+              <div className="px-3 pb-1">
+                <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1">Move to category</p>
+                <div className="space-y-0.5">
+                  {categories.map(cat => {
+                    const s = CAT_STYLES[cat.colorKey];
+                    const isSelected = item.category === cat.id;
+                    return (
+                      <button
+                        key={cat.id}
+                        onClick={() => { onCategoryChange(item.id, isSelected ? undefined : cat.id); setMenuOpen(false); }}
+                        className={`w-full flex items-center gap-2 px-2 py-1.5 text-xs rounded-lg transition-colors text-left ${
+                          isSelected ? 'bg-gray-100 font-semibold text-gray-800' : 'text-gray-600 hover:bg-gray-50'
+                        }`}
+                      >
+                        <div className={`w-2 h-2 rounded-full flex-none ${s.dot}`} />
+                        <span className="flex-1 truncate">{cat.name}</span>
+                        {isSelected && <Check className="w-3 h-3 text-blue-500 flex-none" />}
+                      </button>
+                    );
+                  })}
+                  {item.category && (
+                    <button
+                      onClick={() => { onCategoryChange(item.id, undefined); setMenuOpen(false); }}
+                      className="w-full flex items-center gap-2 px-2 py-1.5 text-xs text-gray-400 hover:bg-gray-50 rounded-lg transition-colors text-left"
+                    >
+                      <X className="w-3 h-3 flex-none" />
+                      Remove category
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="h-px bg-gray-100 my-1" />
               <button
                 onClick={() => { onDelete(item.id); setMenuOpen(false); }}
-                className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-red-500 hover:bg-red-50 transition-colors text-left"
+                className="w-full flex items-center gap-2.5 px-3 py-1.5 text-xs text-red-500 hover:bg-red-50 transition-colors text-left"
               >
-                <Trash2 className="w-3.5 h-3.5" /> Remove
+                <Trash2 className="w-3.5 h-3.5" /> Remove from library
               </button>
             </div>
           )}
@@ -284,10 +425,10 @@ function LibraryRow({
 // ─── main page ────────────────────────────────────────────────────────────────
 
 const FILTERS = [
-  { key: 'all',       label: 'All' },
-  { key: 'paper',     label: 'Papers' },
-  { key: 'link',      label: 'Links' },
-  { key: 'file',      label: 'Files' },
+  { key: 'all',        label: 'All' },
+  { key: 'paper',      label: 'Papers' },
+  { key: 'link',       label: 'Links' },
+  { key: 'file',       label: 'Files' },
   { key: 'bookmarked', label: 'Bookmarked' },
 ] as const;
 
@@ -297,6 +438,11 @@ export function PersonalLibrary() {
   const [items, setItems] = useState<LibraryItem[]>(seed);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<FilterKey>('all');
+  const [categories, setCategories] = useState<LibraryCategory[]>(defaultCategories);
+  const [activeCategoryId, setActiveCategoryId] = useState<string | null>(null);
+  const [showNewCat, setShowNewCat] = useState(false);
+  const [newCatName, setNewCatName] = useState('');
+  const [newCatColor, setNewCatColor] = useState<CatColorKey>('blue');
   const searchRef = useRef<HTMLInputElement>(null);
 
   const q = query.trim().toLowerCase();
@@ -311,19 +457,30 @@ export function PersonalLibrary() {
       )
     : items;
 
-  const filtered = afterSearch.filter(item => {
+  const afterCategory =
+    activeCategoryId === 'uncategorized'
+      ? afterSearch.filter(i => !i.category)
+      : activeCategoryId
+        ? afterSearch.filter(i => i.category === activeCategoryId)
+        : afterSearch;
+
+  const filtered = afterCategory.filter(item => {
     if (filter === 'all') return true;
     if (filter === 'bookmarked') return item.bookmarked;
     return item.type === filter;
   });
 
   const counts: Record<FilterKey, number> = {
-    all: afterSearch.length,
-    paper: afterSearch.filter(i => i.type === 'paper').length,
-    link: afterSearch.filter(i => i.type === 'link').length,
-    file: afterSearch.filter(i => i.type === 'file').length,
-    bookmarked: afterSearch.filter(i => i.bookmarked).length,
+    all:        afterCategory.length,
+    paper:      afterCategory.filter(i => i.type === 'paper').length,
+    link:       afterCategory.filter(i => i.type === 'link').length,
+    file:       afterCategory.filter(i => i.type === 'file').length,
+    bookmarked: afterCategory.filter(i => i.bookmarked).length,
   };
+
+  // per-category item counts (global, not filtered by search)
+  const catCounts = (id: string) => items.filter(i => i.category === id).length;
+  const uncatCount = items.filter(i => !i.category).length;
 
   const handleSave = (item: LibraryItem) => setItems(prev => [item, ...prev]);
 
@@ -334,6 +491,29 @@ export function PersonalLibrary() {
     setItems(prev => prev.filter(i => i.id !== id));
     toast.success('Removed from library');
   };
+
+  const handleCategoryChange = (id: string, categoryId: string | undefined) => {
+    setItems(prev => prev.map(i => i.id === id ? { ...i, category: categoryId } : i));
+  };
+
+  const handleCreateCategory = () => {
+    const name = newCatName.trim();
+    if (!name) return;
+    const id = name.toLowerCase().replace(/\s+/g, '-') + '-' + Date.now();
+    setCategories(prev => [...prev, { id, name, colorKey: newCatColor }]);
+    setShowNewCat(false);
+    setNewCatName('');
+    setNewCatColor('blue');
+    toast.success(`Category "${name}" created`);
+  };
+
+  const activeCat = categories.find(c => c.id === activeCategoryId);
+
+  const listLabel =
+    activeCategoryId === 'uncategorized' ? 'Uncategorized'
+    : activeCat ? activeCat.name
+    : filter === 'all' ? 'All items'
+    : FILTERS.find(f => f.key === filter)?.label ?? 'Items';
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -346,13 +526,128 @@ export function PersonalLibrary() {
             <div>
               <h1 className="text-2xl font-semibold text-gray-800">Personal Library</h1>
               <p className="text-sm text-gray-400">
-                Your flat shelf of papers, links, and files. Save anything — organize when it feels right.
+                Your shelf of papers, links, and files — organized by category.
               </p>
             </div>
           </div>
 
           {/* Quick save bar */}
-          <QuickSaveBar onSave={handleSave} />
+          <QuickSaveBar onSave={handleSave} categories={categories} />
+
+          {/* Categories section */}
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xs font-semibold text-gray-500 uppercase tracking-wider flex items-center gap-1.5">
+                <Folder className="w-3.5 h-3.5" /> Categories
+              </h2>
+              {!showNewCat && (
+                <button
+                  onClick={() => setShowNewCat(true)}
+                  className="flex items-center gap-1 text-xs text-blue-600 hover:text-blue-700 font-medium transition-colors"
+                >
+                  <Plus className="w-3 h-3" /> New
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {/* Category cards */}
+              {categories.map(cat => {
+                const s = CAT_STYLES[cat.colorKey];
+                const count = catCounts(cat.id);
+                const isActive = activeCategoryId === cat.id;
+                return (
+                  <button
+                    key={cat.id}
+                    onClick={() => setActiveCategoryId(isActive ? null : cat.id)}
+                    className={`relative flex items-center gap-2.5 px-3 py-2.5 rounded-xl border text-left transition-all ${
+                      isActive ? s.cardActive : s.cardInactive
+                    }`}
+                  >
+                    <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-none ${s.iconBg}`}>
+                      <Folder className={`w-4 h-4 ${s.iconColor}`} />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-semibold text-gray-700 truncate leading-snug">{cat.name}</p>
+                      <p className="text-[10px] text-gray-400">{count} item{count !== 1 ? 's' : ''}</p>
+                    </div>
+                    {isActive && (
+                      <X className="w-3 h-3 text-gray-400 flex-none absolute top-2 right-2" />
+                    )}
+                  </button>
+                );
+              })}
+
+              {/* Uncategorized card — only if items exist without a category */}
+              {uncatCount > 0 && (
+                <button
+                  onClick={() => setActiveCategoryId(activeCategoryId === 'uncategorized' ? null : 'uncategorized')}
+                  className={`relative flex items-center gap-2.5 px-3 py-2.5 rounded-xl border text-left transition-all ${
+                    activeCategoryId === 'uncategorized'
+                      ? 'bg-gray-100 border-gray-300'
+                      : 'bg-white border-dashed border-gray-200 hover:border-gray-300 hover:bg-gray-50'
+                  }`}
+                >
+                  <div className="w-7 h-7 rounded-lg flex items-center justify-center flex-none bg-gray-100">
+                    <Folder className="w-4 h-4 text-gray-400" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-semibold text-gray-500 truncate leading-snug">Uncategorized</p>
+                    <p className="text-[10px] text-gray-400">{uncatCount} item{uncatCount !== 1 ? 's' : ''}</p>
+                  </div>
+                  {activeCategoryId === 'uncategorized' && (
+                    <X className="w-3 h-3 text-gray-400 flex-none absolute top-2 right-2" />
+                  )}
+                </button>
+              )}
+
+              {/* New category inline form */}
+              {showNewCat && (
+                <div className="flex flex-col gap-2 px-3 py-2.5 rounded-xl border border-blue-200 bg-blue-50/40">
+                  <input
+                    autoFocus
+                    type="text"
+                    value={newCatName}
+                    onChange={e => setNewCatName(e.target.value)}
+                    onKeyDown={e => {
+                      if (e.key === 'Enter') handleCreateCategory();
+                      if (e.key === 'Escape') { setShowNewCat(false); setNewCatName(''); }
+                    }}
+                    placeholder="Category name…"
+                    className="text-xs font-semibold bg-transparent focus:outline-none text-gray-700 placeholder:text-gray-400 w-full"
+                  />
+                  <div className="flex items-center gap-1.5">
+                    {CAT_COLOR_KEYS.map(key => (
+                      <button
+                        key={key}
+                        onClick={() => setNewCatColor(key)}
+                        className={`w-3.5 h-3.5 rounded-full flex-none transition-all ${CAT_STYLES[key].dot} ${
+                          newCatColor === key
+                            ? 'ring-2 ring-offset-1 ring-gray-400 scale-110'
+                            : 'opacity-60 hover:opacity-90 hover:scale-105'
+                        }`}
+                      />
+                    ))}
+                    <div className="flex items-center gap-1.5 ml-auto">
+                      <button
+                        onClick={() => { setShowNewCat(false); setNewCatName(''); }}
+                        className="text-[10px] text-gray-400 hover:text-gray-600 transition-colors"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        onClick={handleCreateCategory}
+                        disabled={!newCatName.trim()}
+                        className="text-[10px] font-semibold text-blue-600 hover:text-blue-700 disabled:opacity-40 transition-colors"
+                      >
+                        Create
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
 
           {/* Search + filters */}
           <div className="space-y-3">
@@ -377,22 +672,43 @@ export function PersonalLibrary() {
             </div>
 
             <div className="flex items-center gap-2 flex-wrap">
-              {FILTERS.map(f => (
-                <button
-                  key={f.key}
-                  onClick={() => setFilter(f.key)}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border transition-all ${
-                    filter === f.key
-                      ? 'bg-gray-800 text-white border-gray-800'
-                      : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
-                  }`}
-                >
-                  {f.label}
-                  <span className={`text-[10px] font-semibold ${filter === f.key ? 'opacity-70' : 'text-gray-400'}`}>
-                    {counts[f.key]}
-                  </span>
-                </button>
-              ))}
+              {FILTERS.map(f => {
+                const count = counts[f.key];
+                if (f.key !== 'all' && count === 0) return null;
+                return (
+                  <button
+                    key={f.key}
+                    onClick={() => setFilter(f.key)}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border transition-all ${
+                      filter === f.key
+                        ? 'bg-gray-800 text-white border-gray-800'
+                        : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
+                    }`}
+                  >
+                    {f.label}
+                    <span className={`text-[10px] font-semibold ${filter === f.key ? 'opacity-70' : 'text-gray-400'}`}>
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
+
+              {/* Active category breadcrumb */}
+              {activeCategoryId && (
+                <div className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border ${
+                  activeCategoryId === 'uncategorized'
+                    ? 'bg-gray-100 border-gray-300 text-gray-600'
+                    : activeCat
+                      ? `${CAT_STYLES[activeCat.colorKey].cardActive} ${CAT_STYLES[activeCat.colorKey].badge}`
+                      : 'bg-gray-100 border-gray-300'
+                }`}>
+                  <Folder className="w-3 h-3" />
+                  {activeCategoryId === 'uncategorized' ? 'Uncategorized' : activeCat?.name}
+                  <button onClick={() => setActiveCategoryId(null)} className="ml-0.5 opacity-60 hover:opacity-100">
+                    <X className="w-3 h-3" />
+                  </button>
+                </div>
+              )}
             </div>
           </div>
 
@@ -403,16 +719,21 @@ export function PersonalLibrary() {
                 <Library className="w-5 h-5 text-indigo-400" />
               </div>
               <h3 className="font-medium text-gray-700 mb-1">
-                {q ? 'Nothing matched' : 'Your library is empty'}
+                {q ? 'Nothing matched' : activeCategoryId ? 'No items in this category' : 'Your library is empty'}
               </h3>
               <p className="text-sm text-gray-400 max-w-xs">
                 {q
                   ? `No results for "${query}". Try different keywords.`
-                  : 'Save a paper link or upload a file to start your library.'}
+                  : activeCategoryId
+                    ? 'Save items and assign them to this category.'
+                    : 'Save a paper link or upload a file to start your library.'}
               </p>
-              {q && (
-                <button onClick={() => setQuery('')} className="mt-3 text-xs text-blue-600 hover:underline">
-                  Clear search
+              {(q || activeCategoryId) && (
+                <button
+                  onClick={() => { setQuery(''); setActiveCategoryId(null); }}
+                  className="mt-3 text-xs text-blue-600 hover:underline"
+                >
+                  Clear filters
                 </button>
               )}
             </div>
@@ -420,11 +741,11 @@ export function PersonalLibrary() {
             <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden">
               <div className="flex items-center justify-between px-4 py-2.5 border-b border-gray-100 bg-gray-50/60">
                 <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">
-                  {filter === 'all' ? 'All items' : FILTERS.find(f => f.key === filter)?.label}
+                  {listLabel}
                 </p>
                 <span className="text-[10px] text-gray-400">
                   {filtered.length} item{filtered.length !== 1 ? 's' : ''}
-                  {q || filter !== 'all' ? ' · filtered' : ''}
+                  {(q || filter !== 'all' || activeCategoryId) ? ' · filtered' : ''}
                 </span>
               </div>
               <div className="divide-y divide-gray-50">
@@ -441,8 +762,10 @@ export function PersonalLibrary() {
                       <LibraryRow
                         item={item}
                         query={query}
+                        categories={categories}
                         onBookmark={handleBookmark}
                         onDelete={handleDelete}
+                        onCategoryChange={handleCategoryChange}
                       />
                     </motion.div>
                   ))}
@@ -452,7 +775,6 @@ export function PersonalLibrary() {
           )}
         </div>
       </main>
-
     </div>
   );
 }
