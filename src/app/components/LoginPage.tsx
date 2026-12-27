@@ -37,11 +37,15 @@ export function LoginPage() {
         setLoading(false);
         return;
       }
-      const { error } = await signUp(email, password, name.trim());
+      const { error, confirmed } = await signUp(email, password, name.trim());
       if (error) {
         setError(error);
         setLoading(false);
+      } else if (confirmed) {
+        // Email confirmation disabled — user is logged in immediately
+        navigate('/');
       } else {
+        // Confirmation email sent
         setSignupSuccess(true);
         setLoading(false);
       }

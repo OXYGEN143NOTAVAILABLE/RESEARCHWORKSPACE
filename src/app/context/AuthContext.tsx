@@ -7,7 +7,7 @@ interface AuthContextValue {
   session: Session | null;
   loading: boolean;
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
-  signUp: (email: string, password: string, name: string) => Promise<{ error: string | null }>;
+  signUp: (email: string, password: string, name: string) => Promise<{ error: string | null; confirmed: boolean }>;
   signOut: () => Promise<void>;
 }
 
@@ -38,13 +38,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return { error: error?.message ?? null };
   }
 
-  async function signUp(email: string, password: string, name: string): Promise<{ error: string | null }> {
-    const { error } = await supabase.auth.signUp({
+  async function signUp(email: string, password: string, name: string): Promise<{ error: string | null; confirmed: boolean }> {
+    const { data, error } = await supabase.auth.signUp({
       email,
       password,
       options: { data: { full_name: name } },
     });
-    return { error: error?.message ?? null };
+    // confirmed = true when Supabase auto-confirms (no email verification required)
+    const confirmed = !error && !!data.session;
+    return { error: error?.message ?? null, confirmed };
   }
 
   async function signOut(): Promise<void> {
