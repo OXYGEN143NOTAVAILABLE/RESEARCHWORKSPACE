@@ -1,11 +1,12 @@
-import React, { useState, useRef } from 'react';
+import React, { useId, useState, useRef } from 'react';
+import * as Dialog from '@radix-ui/react-dialog';
 import { FileText, Link2, Plus, ExternalLink, Filter, FileSpreadsheet, Archive, FlaskConical, Search, X, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
 import { RESOURCE_CATEGORIES, Resource } from '../data/resources';
 import { useResources } from '../context/AppStore';
 import { useCurrentUser } from '../context/CurrentUser';
-import { logActivity } from '../utils/api';
+import { logActivity, safeWebUrl } from '../utils/api';
 import { ReferenceChecker, type ReviewedLink } from './ReferenceChecker';
 
 interface ResourcesTabProps {
@@ -23,6 +24,7 @@ const fileTypeConfig: Record<string, { color: string; bg: string; icon: React.Re
 
 function ResourceRow({ resource, query = '' }: { resource: Resource; query?: string }) {
   const isLink = resource.type === 'link';
+  const href = safeWebUrl(resource.url);
   const ft = resource.fileType ? fileTypeConfig[resource.fileType] : null;
   const icon = isLink
     ? <Link2 className="w-4 h-4 text-indigo-400" />
@@ -30,7 +32,7 @@ function ResourceRow({ resource, query = '' }: { resource: Resource; query?: str
   const iconBg = isLink ? 'bg-indigo-50' : (ft?.bg ?? 'bg-gray-100');
 
   return (
-    <div className="flex items-start gap-3 px-4 py-3.5 hover:bg-gray-50 transition-colors group cursor-pointer" onClick={() => { if (resource.url && resource.url !== '#') window.open(resource.url, '_blank', 'noopener,noreferrer'); }}>
+    <div className="flex items-start gap-3 px-4 py-3.5 hover:bg-muted transition-colors">
       {/* Type icon */}
       <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-none mt-0.5 ${iconBg}`}>
         {icon}
@@ -40,41 +42,41 @@ function ResourceRow({ resource, query = '' }: { resource: Resource; query?: str
       <div className="flex-1 min-w-0">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-sm font-semibold text-gray-800 leading-snug group-hover:text-blue-600 transition-colors">
+            <p className="wrap-anywhere text-sm font-semibold leading-snug text-foreground">
               {highlight(resource.title, query)}
             </p>
             {resource.description && (
-              <p className="text-xs text-gray-500 mt-0.5 leading-relaxed">
+              <p className="mt-0.5 wrap-anywhere text-sm leading-relaxed text-muted-foreground">
                 {highlight(resource.description, query)}
               </p>
             )}
           </div>
 
           {/* Link open button */}
-          {isLink && (
+          {href && (
             <a
-              href={resource.url}
+              href={href}
               target="_blank"
               rel="noopener noreferrer"
-              onClick={e => e.stopPropagation()}
-              className="flex-none p-1.5 rounded-lg text-gray-300 hover:text-indigo-500 hover:bg-indigo-50 transition-colors opacity-0 group-hover:opacity-100 mt-0.5"
-              title="Open link"
+              className="grid size-11 shrink-0 place-items-center rounded-lg text-accent-foreground hover:bg-accent"
+              aria-label={`Open ${resource.title} in a new tab`}
             >
               <ExternalLink className="w-3.5 h-3.5" />
             </a>
           )}
+          {isLink && !href && <span className="text-sm text-muted-foreground">Link unavailable</span>}
         </div>
 
         {/* Meta row */}
         <div className="flex items-center gap-2 mt-1.5 flex-wrap">
           {isLink ? (
-            <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-600">Link</span>
+            <span className="rounded bg-accent px-1.5 py-0.5 text-xs font-medium text-accent-foreground">Link</span>
           ) : resource.fileType ? (
-            <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded ${ft?.bg ?? 'bg-gray-100'} ${ft?.color ?? 'text-gray-500'}`}>
+            <span className="rounded bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
               {resource.fileType}
             </span>
           ) : null}
-          <span className="text-[10px] text-gray-400">
+          <span className="text-sm text-muted-foreground">
             Added by {resource.addedBy.split(' ')[0]} · {resource.addedAt}
           </span>
         </div>
@@ -109,13 +111,43 @@ export function ResourcesTab({ projectId }: ResourcesTabProps) {
 
   // Add-link modal state
   const [linkModalOpen, setLinkModalOpen] = useState(false);
+  const [savingLink, setSavingLink] = useState(false);
+  const [linkError, setLinkError] = useState('');
   const [linkForm, setLinkForm] = useState(defaultLink);
+  const linkTrigger = useRef<HTMLButtonElement>(null);
+  const linkFieldId = useId();
 
   // Upload-file modal state
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
   const [uploadForm, setUploadForm] = useState({ title: '', category: RESOURCE_CATEGORIES[0], description: '', file: null as File | null });
 
   const all = resources;
+
+  async function addLink(event: React.FormEvent) {
+    event.preventDefault();
+    if (savingLink) return;
+    const url = safeWebUrl(linkForm.url);
+    if (!url) {
+      setLinkError('Enter a valid link starting with https:// or http://.');
+      return;
+    }
+    const newResource: Resource = {
+      id: crypto.randomUUID(), title: linkForm.title.trim() || new URL(url).hostname,
+      type: 'link', url, category: linkForm.category, addedBy: currentUser.name,
+      addedAt: new Date().toLocaleDateString(),
+      description: linkForm.description.trim() || undefined,
+    };
+    setLinkError('');
+    setSavingLink(true);
+    try {
+      await setResources(previous => [...previous, newResource]);
+      setLinkModalOpen(false);
+      toast.success('Link added');
+      void logActivity(projectId, { type: 'resource', author: currentUser.name, initials: currentUser.initials, action: 'added a resource', detail: newResource.title });
+    } catch {
+      setLinkError('Could not save the link. Your changes are still here; try again.');
+    } finally { setSavingLink(false); }
+  }
 
   async function saveCheckedLinks(links: ReviewedLink[]) {
     const addedAt = new Date().toLocaleDateString();
@@ -165,16 +197,18 @@ export function ResourcesTab({ projectId }: ResourcesTabProps) {
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
         <input
           ref={searchRef}
-          type="text"
+          type="search"
+          aria-label="Search project resources"
           value={query}
           onChange={e => setQuery(e.target.value)}
           placeholder="Search resources by title, description, or category…"
-          className="w-full pl-9 pr-8 py-2.5 text-sm bg-white border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent placeholder:text-gray-400 transition-all"
+          className="min-h-11 w-full rounded-xl border border-input bg-input-background py-2.5 pl-9 pr-12 text-sm text-foreground placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
         />
         {query && (
           <button
             onClick={() => { setQuery(''); searchRef.current?.focus(); }}
-            className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 text-gray-400 hover:text-gray-600 transition-colors"
+            aria-label="Clear resource search"
+            className="absolute right-0 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-lg text-muted-foreground hover:text-foreground"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -211,8 +245,9 @@ export function ResourcesTab({ projectId }: ResourcesTabProps) {
             {checkerOpen ? 'Hide reference checker' : 'Check references'}
           </button>
           <button
-            onClick={() => { setLinkForm(defaultLink); setLinkModalOpen(true); }}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-gray-600 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
+            ref={linkTrigger}
+            onClick={() => { setLinkForm(defaultLink); setLinkError(''); setLinkModalOpen(true); }}
+            className="flex min-h-11 items-center gap-1.5 rounded-lg border border-input bg-card px-3 text-sm hover:bg-muted"
           >
             <Link2 className="w-3 h-3" /> Add link
           </button>
@@ -280,105 +315,45 @@ export function ResourcesTab({ projectId }: ResourcesTabProps) {
       )}
     </div>
     {/* Add-link modal */}
-    <AnimatePresence>
-      {linkModalOpen && (
-        <>
-          <motion.div
-            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            onClick={() => setLinkModalOpen(false)}
-            className="fixed inset-0 bg-black/40 z-50"
-          />
-          <motion.div
-            initial={{ opacity: 0, scale: 0.96 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.96 }}
-            transition={{ type: 'spring', damping: 26, stiffness: 320 }}
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none"
-          >
-            <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full pointer-events-auto overflow-hidden">
-              <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
-                <h2 className="font-semibold text-gray-800 text-sm">Add Link</h2>
-                <button onClick={() => setLinkModalOpen(false)} className="text-gray-400 hover:text-gray-600 p-1 rounded-full hover:bg-gray-100 transition-colors">
-                  <X className="w-4 h-4" />
-                </button>
+    <Dialog.Root open={linkModalOpen} onOpenChange={open => { if (!savingLink) setLinkModalOpen(open); }}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
+        <Dialog.Content
+          className="fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-border bg-card p-5 text-foreground shadow-xl"
+          onCloseAutoFocus={event => { event.preventDefault(); linkTrigger.current?.focus(); }}
+        >
+          <Dialog.Title className="text-lg font-semibold">Add link</Dialog.Title>
+          <Dialog.Description className="mt-1 text-sm text-muted-foreground">Save a web page to this project’s resources.</Dialog.Description>
+          <form onSubmit={addLink} className="mt-4 space-y-3">
+            <fieldset disabled={savingLink} className="space-y-3">
+              <div className="space-y-1">
+                <label htmlFor={linkFieldId} className="block text-sm font-semibold">URL</label>
+                <input id={linkFieldId} type="url" required value={linkForm.url} onChange={event => { setLinkError(''); setLinkForm(form => ({ ...form, url: event.target.value })); }} placeholder="https://…" className="min-h-11 w-full rounded-lg border border-input bg-input-background px-3 text-sm placeholder:text-muted-foreground" />
               </div>
-              <div className="px-6 py-4 space-y-3">
-                <div>
-                  <label className="block text-[11px] font-semibold text-gray-400 uppercase tracking-wide mb-1">URL <span className="text-blue-500">*</span></label>
-                  <input
-                    autoFocus
-                    type="url"
-                    value={linkForm.url}
-                    onChange={e => setLinkForm(f => ({ ...f, url: e.target.value }))}
-                    placeholder="https://…"
-                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-xl bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder:text-gray-400"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-gray-400 uppercase tracking-wide mb-1">Title</label>
-                  <input
-                    type="text"
-                    value={linkForm.title}
-                    onChange={e => setLinkForm(f => ({ ...f, title: e.target.value }))}
-                    placeholder="Auto-detected from URL if blank"
-                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-xl bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder:text-gray-400"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-gray-400 uppercase tracking-wide mb-1">Category</label>
-                  <select
-                    value={linkForm.category}
-                    onChange={e => setLinkForm(f => ({ ...f, category: e.target.value }))}
-                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-xl bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-700 cursor-pointer"
-                  >
-                    {RESOURCE_CATEGORIES.map(c => <option key={c}>{c}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-gray-400 uppercase tracking-wide mb-1">Notes</label>
-                  <textarea
-                    value={linkForm.description}
-                    onChange={e => setLinkForm(f => ({ ...f, description: e.target.value }))}
-                    placeholder="Why is this resource useful?"
-                    rows={2}
-                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-xl bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none placeholder:text-gray-400"
-                  />
-                </div>
-              </div>
-              <div className="flex justify-end gap-3 px-6 py-4 border-t border-gray-100">
-                <button onClick={() => setLinkModalOpen(false)} className="text-sm text-gray-500 hover:text-gray-700 px-4 py-2">Cancel</button>
-                <button
-                  disabled={!linkForm.url.trim()}
-                  onClick={() => {
-                    const url = linkForm.url.trim();
-                    let domain = '';
-                    try { domain = new URL(url).hostname.replace('www.', ''); } catch {}
-                    const newResource: Resource = {
-                      id: `res-${Date.now()}`,
-                      title: linkForm.title.trim() || domain || url,
-                      type: 'link',
-                      url,
-                      category: linkForm.category,
-                      addedBy: currentUser.name,
-                      addedAt: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
-                      description: linkForm.description.trim() || undefined,
-                      favicon: `https://www.google.com/s2/favicons?domain=${domain}&sz=32`,
-                    };
-                    setResources(prev => [...prev, newResource]);
-                    setLinkModalOpen(false);
-                    toast.success('Link added');
-                    logActivity(projectId, { type: 'resource', author: currentUser.name, initials: currentUser.initials, action: 'added a resource', detail: newResource.title });
-                  }}
-                  className="px-5 py-2 text-sm font-medium bg-blue-600 text-white rounded-xl hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors shadow-sm"
-                >
-                  Add Link
-                </button>
-              </div>
+              <label className="block space-y-1 text-sm">
+                <span className="block font-semibold">Title</span>
+                <input value={linkForm.title} onChange={event => setLinkForm(form => ({ ...form, title: event.target.value }))} placeholder="Uses the domain if left blank" className="min-h-11 w-full rounded-lg border border-input bg-input-background px-3 text-sm placeholder:text-muted-foreground" />
+              </label>
+              <label className="block space-y-1 text-sm">
+                <span className="block font-semibold">Category</span>
+                <select value={linkForm.category} onChange={event => setLinkForm(form => ({ ...form, category: event.target.value }))} className="min-h-11 w-full rounded-lg border border-input bg-input-background px-3 text-sm">
+                  {RESOURCE_CATEGORIES.map(category => <option key={category}>{category}</option>)}
+                </select>
+              </label>
+              <label className="block space-y-1 text-sm">
+                <span className="block font-semibold">Notes</span>
+                <textarea value={linkForm.description} onChange={event => setLinkForm(form => ({ ...form, description: event.target.value }))} rows={2} className="min-h-11 w-full rounded-lg border border-input bg-input-background p-3 text-sm" />
+              </label>
+            </fieldset>
+            {linkError && <p role="alert" className="text-sm font-semibold">{linkError}</p>}
+            <div className="flex flex-wrap justify-end gap-2">
+              <Dialog.Close asChild><button type="button" disabled={savingLink} className="min-h-11 rounded-lg px-4 text-sm hover:bg-muted">Cancel</button></Dialog.Close>
+              <button type="submit" disabled={savingLink} className="min-h-11 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:bg-muted disabled:text-muted-foreground">{savingLink ? 'Saving…' : 'Add link'}</button>
             </div>
-          </motion.div>
-        </>
-      )}
-    </AnimatePresence>
+          </form>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
 
     {/* Upload-file modal */}
     <AnimatePresence>

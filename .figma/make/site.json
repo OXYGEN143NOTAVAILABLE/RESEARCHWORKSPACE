@@ -1,5 +1,6 @@
 {
-  "description": "This web-based repository system features a modern radial action button for faculty, enabling efficient document uploads and easy navigation with a clean interface.",
+  "title": "Research Workspace",
+  "description": "A private workspace for student researchers to organize projects, check references, and keep track of paper drafts.",
   "robots": {
     "index": false
   },

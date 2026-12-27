@@ -10,6 +10,8 @@ Deploy `supabase/functions/server/index.tsx` from Make settings as the `make-ser
 
 There is no seeded account: use **Create account** with a test email and confirm it if required. A successful `/health` response checks routing only; use the signed-in browser smoke test to verify project reads and writes.
 
+The workspace is not a public marketing site. Its built HTML includes `noindex, nofollow`, and the generated `robots.txt` disallows crawling. Neither replaces authentication. If a public landing page is added later, scope indexing, its canonical URL, sitemap, and Search Console to the public site only.
+
 ## Smoke test
 
 1. Create an account, confirm the workspace is empty, and create a project. Refresh the project URL and verify the project is still there.

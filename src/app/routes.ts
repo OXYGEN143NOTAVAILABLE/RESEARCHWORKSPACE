@@ -1,18 +1,21 @@
+import { createElement } from 'react';
 import { createBrowserRouter } from 'react-router';
 import { RootLayout } from './components/RootLayout';
 import { AuthLayout } from './components/AuthLayout';
 import { LoginPage } from './components/LoginPage';
 import { HomePage } from './components/HomePage';
 import { ProjectLibrary } from './components/ProjectLibrary';
-import { ProjectWorkspace } from './components/ProjectWorkspace';
-import { PaperWorkspace } from './components/PaperWorkspace';
-import { PersonalLibrary } from './components/PersonalLibrary';
 import { ReferenceCheckerPage } from './components/ReferenceChecker';
+
+function WorkspaceLoading() {
+  return createElement('p', { role: 'status', className: 'mx-auto max-w-lg p-6 text-sm text-muted-foreground' }, 'Loading workspace…');
+}
 
 export const router = createBrowserRouter([
   // Auth wrapper — provides AuthProvider to every route
   {
     Component: AuthLayout,
+    HydrateFallback: WorkspaceLoading,
     children: [
       // Public
       { path: '/login', Component: LoginPage },
@@ -22,9 +25,9 @@ export const router = createBrowserRouter([
         children: [
           { path: '/', Component: HomePage },
           { path: '/projects', Component: ProjectLibrary },
-          { path: '/project/:id', Component: ProjectWorkspace },
-          { path: '/project/:id/paper/:sectionId', Component: PaperWorkspace },
-          { path: '/library', Component: PersonalLibrary },
+          { path: '/project/:id', lazy: async () => ({ Component: (await import('./components/ProjectWorkspace')).ProjectWorkspace }) },
+          { path: '/project/:id/paper/:sectionId', lazy: async () => ({ Component: (await import('./components/PaperWorkspace')).PaperWorkspace }) },
+          { path: '/library', lazy: async () => ({ Component: (await import('./components/PersonalLibrary')).PersonalLibrary }) },
           { path: '/reference-checker', Component: ReferenceCheckerPage },
         ],
       },

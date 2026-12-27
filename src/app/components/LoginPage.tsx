@@ -85,7 +85,7 @@ export function LoginPage() {
         <div className="flex items-center gap-3 text-sm font-semibold"><WorkspaceMark light /> Research Workspace</div>
         <div className="mx-auto w-full max-w-xl py-9">
           <p className="mb-4 text-sm font-semibold uppercase tracking-widest text-accent-foreground">For student researchers</p>
-          <h2 className="max-w-[12ch] font-serif text-5xl leading-[1.03] tracking-tight xl:text-7xl">From first notes to final paper.</h2>
+          <p className="max-w-[12ch] font-serif text-5xl leading-[1.03] tracking-tight xl:text-7xl">From first notes to final paper.</p>
           <p className="mt-5 max-w-sm text-base leading-relaxed text-muted-foreground">Keep your projects, sources, and paper drafts together as your research takes shape.</p>
           <PaperIllustration className="ml-auto mt-5 h-auto max-h-72 w-full max-w-md" />
         </div>
@@ -138,7 +138,7 @@ export function LoginPage() {
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                   </svg>
                 </div>
-                <h3 className="text-base font-semibold text-gray-900 mb-1">Reset email sent</h3>
+                <h2 className="text-base font-semibold text-gray-900 mb-1">Reset email sent</h2>
                 <p className="text-sm text-gray-500 mb-6">
                   Check <span className="font-medium text-gray-700">{email}</span> for a link to reset your password.
                 </p>

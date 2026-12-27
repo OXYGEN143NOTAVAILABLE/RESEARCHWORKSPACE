@@ -647,7 +647,7 @@ export function PaperWorkspace() {
                 <p className="text-sm text-gray-400 mb-6">Upload a file or add a link to start working on this section.</p>
                 <button
                   onClick={() => navigate(`/project/${project.id}?tab=paper`)}
-                  className="px-4 py-2 text-sm font-medium text-blue-600 border border-blue-200 rounded-xl hover:bg-blue-50 transition-colors"
+                  className="min-h-11 rounded-xl border border-input px-4 py-2 text-sm font-medium text-accent-foreground hover:bg-accent"
                 >
                   Go to Paper tab to upload
                 </button>
@@ -665,26 +665,26 @@ export function PaperWorkspace() {
 
             {/* Prev / Next nav */}
             {(prevSection || nextSection) && (
-              <div className="flex items-center justify-between mt-8 pt-6 border-t border-gray-100">
+              <nav aria-label="Adjacent paper sections" className="mt-8 grid grid-cols-1 gap-2 border-t border-border pt-6 sm:grid-cols-2">
                 {prevSection ? (
                   <button
                     onClick={() => navigate(`/project/${project.id}/paper/${prevSection.id}`)}
                     className="flex min-h-11 items-center gap-2 rounded-md p-2 text-sm text-foreground hover:bg-muted"
                   >
-                    <ChevronLeft className="w-4 h-4 group-hover:-translate-x-0.5 transition-transform" />
-                    <span>{prevSection.title.length > 30 ? prevSection.title.slice(0, 28) + '…' : prevSection.title}</span>
+                    <ChevronLeft className="size-4 shrink-0" aria-hidden="true" />
+                    <span className="min-w-0 wrap-anywhere text-left">{prevSection.title}</span>
                   </button>
-                ) : <div />}
+                ) : <div className="hidden sm:block" />}
                 {nextSection ? (
                   <button
                     onClick={() => navigate(`/project/${project.id}/paper/${nextSection.id}`)}
-                    className="flex min-h-11 items-center gap-2 rounded-md p-2 text-sm text-foreground hover:bg-muted"
+                    className="flex min-h-11 items-center justify-end gap-2 rounded-md p-2 text-sm text-foreground hover:bg-muted"
                   >
-                    <span>{nextSection.title.length > 30 ? nextSection.title.slice(0, 28) + '…' : nextSection.title}</span>
-                    <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
+                    <span className="min-w-0 wrap-anywhere text-right">{nextSection.title}</span>
+                    <ChevronRight className="size-4 shrink-0" aria-hidden="true" />
                   </button>
                 ) : <div />}
-              </div>
+              </nav>
             )}
           </div>
         </main>
