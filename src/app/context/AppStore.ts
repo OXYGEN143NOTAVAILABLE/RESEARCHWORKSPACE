@@ -1,4 +1,14 @@
 import { useState, useEffect } from 'react';
+
+// Load Plus Jakarta Sans before first render — avoids CSS @import ordering issues
+(function loadFont() {
+  if (document.querySelector('link[data-font="plus-jakarta-sans"]')) return;
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.setAttribute('data-font', 'plus-jakarta-sans');
+  link.href = 'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400;1,500&display=swap';
+  document.head.appendChild(link);
+}());
 import { tasksByProject, Task } from '../data/tasks';
 import { resourcesByProject, Resource } from '../data/resources';
 import { inboxByProject, InboxItem } from '../data/inbox';
