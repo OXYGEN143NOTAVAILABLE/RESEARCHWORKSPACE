@@ -139,19 +139,25 @@ export function RadialActionButton({
         {/* Center button — shows dot when search is active but panel is collapsed */}
         <motion.button
           onClick={handleCenterClick}
-          className="relative w-[54px] h-[54px] bg-gray-100 rounded-full shadow-xl flex items-center justify-center text-gray-700 hover:bg-gray-200 transition-colors"
-          style={{ boxShadow: '0 4px 20px rgba(0,0,0,0.12), inset 0 2px 4px rgba(255,255,255,0.5)' }}
+          className="relative w-[54px] h-[54px] rounded-full flex items-center justify-center text-white transition-colors"
+          style={{
+            background: 'rgba(255, 255, 255, 0.18)',
+            backdropFilter: 'blur(16px)',
+            WebkitBackdropFilter: 'blur(16px)',
+            border: '1px solid rgba(255, 255, 255, 0.35)',
+            boxShadow: '0 8px 32px rgba(0,0,0,0.18), inset 0 1px 0 rgba(255,255,255,0.4)',
+          }}
           whileHover={{ scale: 1.05 }}
           whileTap={{ scale: 0.95 }}
           aria-label="Upload document"
         >
-          <Plus className="w-6 h-6" />
+          <Plus className="w-6 h-6 drop-shadow-sm" />
           {/* Active filter dot on center button */}
           {isSearchActive && !isExpanded && (
             <motion.span
               initial={{ scale: 0 }}
               animate={{ scale: 1 }}
-              className="absolute -top-0.5 -right-0.5 w-3 h-3 bg-blue-500 rounded-full border-2 border-gray-50"
+              className="absolute -top-0.5 -right-0.5 w-3 h-3 bg-blue-500 rounded-full border-2 border-white"
             />
           )}
         </motion.button>
