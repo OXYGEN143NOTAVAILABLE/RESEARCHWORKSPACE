@@ -166,7 +166,9 @@ function OpenTasks({
 }) {
   const navigate = useNavigate();
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const open = tasks.filter(t => t.status !== 'Completed').slice(0, 7);
+  const [showAll, setShowAll] = useState(false);
+  const allOpen = tasks.filter(t => t.status !== 'Completed');
+  const open = showAll ? allOpen : allOpen.slice(0, 7);
   const toggle = (key: string) => setExpandedId(prev => prev === key ? null : key);
 
   return (
@@ -275,12 +277,12 @@ function OpenTasks({
         </div>
       )}
 
-      {tasks.filter(t => t.status !== 'Completed').length > 7 && (
+      {allOpen.length > 7 && (
         <button
-          onClick={() => navigate('/projects')}
+          onClick={() => setShowAll(p => !p)}
           className="w-full py-2.5 text-xs text-blue-600 hover:text-blue-700 border-t border-gray-100 hover:bg-blue-50 transition-colors"
         >
-          View all {tasks.filter(t => t.status !== 'Completed').length} open tasks →
+          {showAll ? 'Show fewer tasks ↑' : `View all ${allOpen.length} open tasks ↓`}
         </button>
       )}
     </div>

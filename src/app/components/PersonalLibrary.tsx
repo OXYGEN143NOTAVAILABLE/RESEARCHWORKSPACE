@@ -16,20 +16,19 @@ import { projects } from '../data/projects';
 // ─── color styles ─────────────────────────────────────────────────────────────
 
 const CAT_STYLES: Record<CatColorKey, {
-  cardActive: string;
-  cardInactive: string;
+  rowActive: string;
   iconBg: string;
   iconColor: string;
   badge: string;
   dot: string;
 }> = {
-  blue:   { cardActive: 'bg-blue-50 border-blue-300',     cardInactive: 'bg-white border-gray-200 hover:border-blue-200 hover:bg-blue-50/40',     iconBg: 'bg-blue-100',   iconColor: 'text-blue-500',   badge: 'bg-blue-50 text-blue-600',   dot: 'bg-blue-400' },
-  violet: { cardActive: 'bg-violet-50 border-violet-300', cardInactive: 'bg-white border-gray-200 hover:border-violet-200 hover:bg-violet-50/40', iconBg: 'bg-violet-100', iconColor: 'text-violet-500', badge: 'bg-violet-50 text-violet-600', dot: 'bg-violet-400' },
-  green:  { cardActive: 'bg-green-50 border-green-300',   cardInactive: 'bg-white border-gray-200 hover:border-green-200 hover:bg-green-50/40',   iconBg: 'bg-green-100',  iconColor: 'text-green-500',  badge: 'bg-green-50 text-green-600',  dot: 'bg-green-400' },
-  teal:   { cardActive: 'bg-teal-50 border-teal-300',     cardInactive: 'bg-white border-gray-200 hover:border-teal-200 hover:bg-teal-50/40',     iconBg: 'bg-teal-100',   iconColor: 'text-teal-500',   badge: 'bg-teal-50 text-teal-600',   dot: 'bg-teal-400' },
-  amber:  { cardActive: 'bg-amber-50 border-amber-300',   cardInactive: 'bg-white border-gray-200 hover:border-amber-200 hover:bg-amber-50/40',   iconBg: 'bg-amber-100',  iconColor: 'text-amber-500',  badge: 'bg-amber-50 text-amber-600',  dot: 'bg-amber-400' },
-  rose:   { cardActive: 'bg-rose-50 border-rose-300',     cardInactive: 'bg-white border-gray-200 hover:border-rose-200 hover:bg-rose-50/40',     iconBg: 'bg-rose-100',   iconColor: 'text-rose-500',   badge: 'bg-rose-50 text-rose-600',   dot: 'bg-rose-400' },
-  slate:  { cardActive: 'bg-slate-50 border-slate-300',   cardInactive: 'bg-white border-gray-200 hover:border-slate-200 hover:bg-slate-50/40',   iconBg: 'bg-slate-100',  iconColor: 'text-slate-500',  badge: 'bg-slate-50 text-slate-600', dot: 'bg-slate-400' },
+  blue:   { rowActive: 'bg-blue-50 text-blue-800',     iconBg: 'bg-blue-100',   iconColor: 'text-blue-500',   badge: 'bg-blue-50 text-blue-600',   dot: 'bg-blue-400' },
+  violet: { rowActive: 'bg-violet-50 text-violet-800', iconBg: 'bg-violet-100', iconColor: 'text-violet-500', badge: 'bg-violet-50 text-violet-600', dot: 'bg-violet-400' },
+  green:  { rowActive: 'bg-green-50 text-green-800',   iconBg: 'bg-green-100',  iconColor: 'text-green-500',  badge: 'bg-green-50 text-green-600',  dot: 'bg-green-400' },
+  teal:   { rowActive: 'bg-teal-50 text-teal-800',     iconBg: 'bg-teal-100',   iconColor: 'text-teal-500',   badge: 'bg-teal-50 text-teal-600',   dot: 'bg-teal-400' },
+  amber:  { rowActive: 'bg-amber-50 text-amber-800',   iconBg: 'bg-amber-100',  iconColor: 'text-amber-500',  badge: 'bg-amber-50 text-amber-600',  dot: 'bg-amber-400' },
+  rose:   { rowActive: 'bg-rose-50 text-rose-800',     iconBg: 'bg-rose-100',   iconColor: 'text-rose-500',   badge: 'bg-rose-50 text-rose-600',   dot: 'bg-rose-400' },
+  slate:  { rowActive: 'bg-slate-100 text-slate-800',  iconBg: 'bg-slate-100',  iconColor: 'text-slate-500',  badge: 'bg-slate-50 text-slate-600', dot: 'bg-slate-400' },
 };
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
@@ -129,7 +128,6 @@ function QuickSaveBar({
 
   return (
     <div className={`bg-white border rounded-2xl overflow-hidden transition-all ${focused ? 'border-blue-300 shadow-sm' : 'border-gray-200'}`}>
-      {/* Mode tabs */}
       <div className="flex border-b border-gray-100 px-3 pt-2.5 pb-0">
         {(['link', 'file'] as const).map(m => (
           <button
@@ -192,9 +190,7 @@ function QuickSaveBar({
           className="w-full text-xs text-gray-500 placeholder:text-gray-400 focus:outline-none border-t border-gray-100 pt-2 italic"
         />
 
-        {/* Footer: category picker + save button */}
         <div className="flex items-center justify-between pt-1 border-t border-gray-100">
-          {/* Category picker */}
           <div
             ref={catRef}
             className="relative"
@@ -288,12 +284,10 @@ function LibraryRow({
 
   return (
     <div className="flex items-start gap-3 px-4 py-3.5 hover:bg-gray-50 transition-colors group">
-      {/* Icon */}
       <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-none mt-0.5 ${typeBg(item.type)}`}>
         {typeIcon(item.type, item.fileType)}
       </div>
 
-      {/* Content */}
       <div className="flex-1 min-w-0">
         <div className="flex items-start gap-2">
           <div className="flex-1 min-w-0">
@@ -320,9 +314,7 @@ function LibraryRow({
           )}
         </div>
 
-        {/* Meta row */}
         <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-          {/* Category badge */}
           {assignedCat && (
             <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${CAT_STYLES[assignedCat.colorKey].badge}`}>
               {assignedCat.name}
@@ -350,7 +342,6 @@ function LibraryRow({
         </div>
       </div>
 
-      {/* Actions */}
       <div className="flex items-center gap-1 flex-none opacity-0 group-hover:opacity-100 transition-opacity mt-0.5">
         <button
           onClick={() => onBookmark(item.id)}
@@ -374,7 +365,6 @@ function LibraryRow({
 
           {menuOpen && (
             <div className="absolute right-0 top-full mt-1 w-48 bg-white rounded-xl shadow-lg border border-gray-200 py-1.5 z-20">
-              {/* Category assignment */}
               <div className="px-3 pb-1">
                 <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1">Move to category</p>
                 <div className="space-y-0.5">
@@ -406,7 +396,6 @@ function LibraryRow({
                   )}
                 </div>
               </div>
-
               <div className="h-px bg-gray-100 my-1" />
               <button
                 onClick={() => { onDelete(item.id); setMenuOpen(false); }}
@@ -418,6 +407,169 @@ function LibraryRow({
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+// ─── categories sidebar ───────────────────────────────────────────────────────
+
+function CategoriesSidebar({
+  categories,
+  activeCategoryId,
+  itemCounts,
+  uncatCount,
+  totalCount,
+  showNewCat,
+  newCatName,
+  newCatColor,
+  onSelectCategory,
+  onShowNewCat,
+  onNewCatName,
+  onNewCatColor,
+  onCreateCategory,
+  onCancelNewCat,
+}: {
+  categories: LibraryCategory[];
+  activeCategoryId: string | null;
+  itemCounts: (id: string) => number;
+  uncatCount: number;
+  totalCount: number;
+  showNewCat: boolean;
+  newCatName: string;
+  newCatColor: CatColorKey;
+  onSelectCategory: (id: string | null) => void;
+  onShowNewCat: () => void;
+  onNewCatName: (v: string) => void;
+  onNewCatColor: (v: CatColorKey) => void;
+  onCreateCategory: () => void;
+  onCancelNewCat: () => void;
+}) {
+  return (
+    <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden">
+      {/* Header */}
+      <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
+        <div className="flex items-center gap-1.5">
+          <Folder className="w-3.5 h-3.5 text-gray-400" />
+          <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Categories</p>
+        </div>
+        {!showNewCat && (
+          <button
+            onClick={onShowNewCat}
+            className="p-1 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-gray-600 transition-colors"
+            title="New category"
+          >
+            <Plus className="w-3.5 h-3.5" />
+          </button>
+        )}
+      </div>
+
+      {/* List */}
+      <div className="p-2 space-y-0.5">
+        {/* All items */}
+        <button
+          onClick={() => onSelectCategory(null)}
+          className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left transition-colors ${
+            !activeCategoryId ? 'bg-gray-100' : 'hover:bg-gray-50'
+          }`}
+        >
+          <div className="w-5 h-5 rounded-md flex items-center justify-center flex-none bg-gray-100">
+            <Library className="w-3 h-3 text-gray-400" />
+          </div>
+          <span className={`flex-1 text-xs truncate ${!activeCategoryId ? 'font-semibold text-gray-800' : 'text-gray-600'}`}>
+            All items
+          </span>
+          <span className="text-[10px] text-gray-400 flex-none">{totalCount}</span>
+        </button>
+
+        {/* Category rows */}
+        {categories.map(cat => {
+          const s = CAT_STYLES[cat.colorKey];
+          const count = itemCounts(cat.id);
+          const isActive = activeCategoryId === cat.id;
+          return (
+            <button
+              key={cat.id}
+              onClick={() => onSelectCategory(isActive ? null : cat.id)}
+              className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left transition-colors ${
+                isActive ? s.rowActive : 'hover:bg-gray-50'
+              }`}
+            >
+              <div className={`w-5 h-5 rounded-md flex items-center justify-center flex-none ${s.iconBg}`}>
+                <Folder className={`w-3 h-3 ${s.iconColor}`} />
+              </div>
+              <span className={`flex-1 text-xs truncate ${isActive ? 'font-semibold' : 'text-gray-600'}`}>
+                {cat.name}
+              </span>
+              <span className="text-[10px] text-gray-400 flex-none">{count}</span>
+            </button>
+          );
+        })}
+
+        {/* Uncategorized — only if items exist without a category */}
+        {uncatCount > 0 && (
+          <button
+            onClick={() => onSelectCategory(activeCategoryId === 'uncategorized' ? null : 'uncategorized')}
+            className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left transition-colors ${
+              activeCategoryId === 'uncategorized' ? 'bg-gray-100' : 'hover:bg-gray-50'
+            }`}
+          >
+            <div className="w-5 h-5 rounded-md flex items-center justify-center flex-none bg-gray-100 border border-dashed border-gray-300">
+              <Folder className="w-3 h-3 text-gray-300" />
+            </div>
+            <span className={`flex-1 text-xs italic truncate ${
+              activeCategoryId === 'uncategorized' ? 'font-semibold text-gray-800' : 'text-gray-400'
+            }`}>
+              Uncategorized
+            </span>
+            <span className="text-[10px] text-gray-400 flex-none">{uncatCount}</span>
+          </button>
+        )}
+      </div>
+
+      {/* New category form */}
+      {showNewCat && (
+        <div className="px-3 pb-3">
+          <div className="border border-blue-200 rounded-xl p-2.5 bg-blue-50/40">
+            <input
+              autoFocus
+              type="text"
+              value={newCatName}
+              onChange={e => onNewCatName(e.target.value)}
+              onKeyDown={e => {
+                if (e.key === 'Enter') onCreateCategory();
+                if (e.key === 'Escape') onCancelNewCat();
+              }}
+              placeholder="Name…"
+              className="text-xs font-semibold bg-transparent focus:outline-none text-gray-700 placeholder:text-gray-400 w-full mb-2"
+            />
+            <div className="flex items-center gap-1">
+              {CAT_COLOR_KEYS.map(key => (
+                <button
+                  key={key}
+                  onClick={() => onNewCatColor(key)}
+                  className={`w-3 h-3 rounded-full flex-none transition-all ${CAT_STYLES[key].dot} ${
+                    newCatColor === key
+                      ? 'ring-2 ring-offset-1 ring-gray-400 scale-110'
+                      : 'opacity-60 hover:opacity-90 hover:scale-105'
+                  }`}
+                />
+              ))}
+              <div className="flex items-center gap-1.5 ml-auto">
+                <button onClick={onCancelNewCat} className="text-[10px] text-gray-400 hover:text-gray-600 transition-colors">
+                  Cancel
+                </button>
+                <button
+                  onClick={onCreateCategory}
+                  disabled={!newCatName.trim()}
+                  className="text-[10px] font-semibold text-blue-600 hover:text-blue-700 disabled:opacity-40 transition-colors"
+                >
+                  Add
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -478,23 +630,19 @@ export function PersonalLibrary() {
     bookmarked: afterCategory.filter(i => i.bookmarked).length,
   };
 
-  // per-category item counts (global, not filtered by search)
   const catCounts = (id: string) => items.filter(i => i.category === id).length;
   const uncatCount = items.filter(i => !i.category).length;
+  const activeCat = categories.find(c => c.id === activeCategoryId);
 
   const handleSave = (item: LibraryItem) => setItems(prev => [item, ...prev]);
-
   const handleBookmark = (id: string) =>
     setItems(prev => prev.map(i => i.id === id ? { ...i, bookmarked: !i.bookmarked } : i));
-
   const handleDelete = (id: string) => {
     setItems(prev => prev.filter(i => i.id !== id));
     toast.success('Removed from library');
   };
-
-  const handleCategoryChange = (id: string, categoryId: string | undefined) => {
+  const handleCategoryChange = (id: string, categoryId: string | undefined) =>
     setItems(prev => prev.map(i => i.id === id ? { ...i, category: categoryId } : i));
-  };
 
   const handleCreateCategory = () => {
     const name = newCatName.trim();
@@ -504,10 +652,8 @@ export function PersonalLibrary() {
     setShowNewCat(false);
     setNewCatName('');
     setNewCatColor('blue');
-    toast.success(`Category "${name}" created`);
+    toast.success(`"${name}" created`);
   };
-
-  const activeCat = categories.find(c => c.id === activeCategoryId);
 
   const listLabel =
     activeCategoryId === 'uncategorized' ? 'Uncategorized'
@@ -517,7 +663,7 @@ export function PersonalLibrary() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <main className="py-8 px-6 max-w-4xl mx-auto">
+      <main className="py-8 px-6 max-w-5xl mx-auto">
         <div className="space-y-5">
 
           {/* Header */}
@@ -531,248 +677,157 @@ export function PersonalLibrary() {
             </div>
           </div>
 
-          {/* Quick save bar */}
+          {/* Quick save bar — full width */}
           <QuickSaveBar onSave={handleSave} categories={categories} />
 
-          {/* Categories section */}
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between">
-              <h2 className="text-xs font-semibold text-gray-500 uppercase tracking-wider flex items-center gap-1.5">
-                <Folder className="w-3.5 h-3.5" /> Categories
-              </h2>
-              {!showNewCat && (
-                <button
-                  onClick={() => setShowNewCat(true)}
-                  className="flex items-center gap-1 text-xs text-blue-600 hover:text-blue-700 font-medium transition-colors"
-                >
-                  <Plus className="w-3 h-3" /> New
-                </button>
-              )}
-            </div>
+          {/* Two-column layout: items left, categories right */}
+          <div className="flex flex-col lg:flex-row gap-4 items-start">
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-              {/* Category cards */}
-              {categories.map(cat => {
-                const s = CAT_STYLES[cat.colorKey];
-                const count = catCounts(cat.id);
-                const isActive = activeCategoryId === cat.id;
-                return (
+            {/* ── Left: search + filters + item list ── */}
+            <div className="flex-1 min-w-0 space-y-3">
+              {/* Search */}
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+                <input
+                  ref={searchRef}
+                  type="text"
+                  value={query}
+                  onChange={e => setQuery(e.target.value)}
+                  placeholder="Search by title, notes, domain, tags…"
+                  className="w-full pl-9 pr-8 py-2.5 text-sm bg-white border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent placeholder:text-gray-400"
+                />
+                {query && (
                   <button
-                    key={cat.id}
-                    onClick={() => setActiveCategoryId(isActive ? null : cat.id)}
-                    className={`relative flex items-center gap-2.5 px-3 py-2.5 rounded-xl border text-left transition-all ${
-                      isActive ? s.cardActive : s.cardInactive
-                    }`}
+                    onClick={() => { setQuery(''); searchRef.current?.focus(); }}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 text-gray-400 hover:text-gray-600 transition-colors"
                   >
-                    <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-none ${s.iconBg}`}>
-                      <Folder className={`w-4 h-4 ${s.iconColor}`} />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-semibold text-gray-700 truncate leading-snug">{cat.name}</p>
-                      <p className="text-[10px] text-gray-400">{count} item{count !== 1 ? 's' : ''}</p>
-                    </div>
-                    {isActive && (
-                      <X className="w-3 h-3 text-gray-400 flex-none absolute top-2 right-2" />
-                    )}
+                    <X className="w-3.5 h-3.5" />
                   </button>
-                );
-              })}
-
-              {/* Uncategorized card — only if items exist without a category */}
-              {uncatCount > 0 && (
-                <button
-                  onClick={() => setActiveCategoryId(activeCategoryId === 'uncategorized' ? null : 'uncategorized')}
-                  className={`relative flex items-center gap-2.5 px-3 py-2.5 rounded-xl border text-left transition-all ${
-                    activeCategoryId === 'uncategorized'
-                      ? 'bg-gray-100 border-gray-300'
-                      : 'bg-white border-dashed border-gray-200 hover:border-gray-300 hover:bg-gray-50'
-                  }`}
-                >
-                  <div className="w-7 h-7 rounded-lg flex items-center justify-center flex-none bg-gray-100">
-                    <Folder className="w-4 h-4 text-gray-400" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-semibold text-gray-500 truncate leading-snug">Uncategorized</p>
-                    <p className="text-[10px] text-gray-400">{uncatCount} item{uncatCount !== 1 ? 's' : ''}</p>
-                  </div>
-                  {activeCategoryId === 'uncategorized' && (
-                    <X className="w-3 h-3 text-gray-400 flex-none absolute top-2 right-2" />
-                  )}
-                </button>
-              )}
-
-              {/* New category inline form */}
-              {showNewCat && (
-                <div className="flex flex-col gap-2 px-3 py-2.5 rounded-xl border border-blue-200 bg-blue-50/40">
-                  <input
-                    autoFocus
-                    type="text"
-                    value={newCatName}
-                    onChange={e => setNewCatName(e.target.value)}
-                    onKeyDown={e => {
-                      if (e.key === 'Enter') handleCreateCategory();
-                      if (e.key === 'Escape') { setShowNewCat(false); setNewCatName(''); }
-                    }}
-                    placeholder="Category name…"
-                    className="text-xs font-semibold bg-transparent focus:outline-none text-gray-700 placeholder:text-gray-400 w-full"
-                  />
-                  <div className="flex items-center gap-1.5">
-                    {CAT_COLOR_KEYS.map(key => (
-                      <button
-                        key={key}
-                        onClick={() => setNewCatColor(key)}
-                        className={`w-3.5 h-3.5 rounded-full flex-none transition-all ${CAT_STYLES[key].dot} ${
-                          newCatColor === key
-                            ? 'ring-2 ring-offset-1 ring-gray-400 scale-110'
-                            : 'opacity-60 hover:opacity-90 hover:scale-105'
-                        }`}
-                      />
-                    ))}
-                    <div className="flex items-center gap-1.5 ml-auto">
-                      <button
-                        onClick={() => { setShowNewCat(false); setNewCatName(''); }}
-                        className="text-[10px] text-gray-400 hover:text-gray-600 transition-colors"
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        onClick={handleCreateCategory}
-                        disabled={!newCatName.trim()}
-                        className="text-[10px] font-semibold text-blue-600 hover:text-blue-700 disabled:opacity-40 transition-colors"
-                      >
-                        Create
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Search + filters */}
-          <div className="space-y-3">
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
-              <input
-                ref={searchRef}
-                type="text"
-                value={query}
-                onChange={e => setQuery(e.target.value)}
-                placeholder="Search by title, notes, domain, tags…"
-                className="w-full pl-9 pr-8 py-2.5 text-sm bg-white border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent placeholder:text-gray-400"
-              />
-              {query && (
-                <button
-                  onClick={() => { setQuery(''); searchRef.current?.focus(); }}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 text-gray-400 hover:text-gray-600 transition-colors"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-
-            <div className="flex items-center gap-2 flex-wrap">
-              {FILTERS.map(f => {
-                const count = counts[f.key];
-                if (f.key !== 'all' && count === 0) return null;
-                return (
-                  <button
-                    key={f.key}
-                    onClick={() => setFilter(f.key)}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border transition-all ${
-                      filter === f.key
-                        ? 'bg-gray-800 text-white border-gray-800'
-                        : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
-                    }`}
-                  >
-                    {f.label}
-                    <span className={`text-[10px] font-semibold ${filter === f.key ? 'opacity-70' : 'text-gray-400'}`}>
-                      {count}
-                    </span>
-                  </button>
-                );
-              })}
-
-              {/* Active category breadcrumb */}
-              {activeCategoryId && (
-                <div className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border ${
-                  activeCategoryId === 'uncategorized'
-                    ? 'bg-gray-100 border-gray-300 text-gray-600'
-                    : activeCat
-                      ? `${CAT_STYLES[activeCat.colorKey].cardActive} ${CAT_STYLES[activeCat.colorKey].badge}`
-                      : 'bg-gray-100 border-gray-300'
-                }`}>
-                  <Folder className="w-3 h-3" />
-                  {activeCategoryId === 'uncategorized' ? 'Uncategorized' : activeCat?.name}
-                  <button onClick={() => setActiveCategoryId(null)} className="ml-0.5 opacity-60 hover:opacity-100">
-                    <X className="w-3 h-3" />
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Item list */}
-          {filtered.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-20 text-center">
-              <div className="w-12 h-12 rounded-xl bg-indigo-50 flex items-center justify-center mb-4">
-                <Library className="w-5 h-5 text-indigo-400" />
+                )}
               </div>
-              <h3 className="font-medium text-gray-700 mb-1">
-                {q ? 'Nothing matched' : activeCategoryId ? 'No items in this category' : 'Your library is empty'}
-              </h3>
-              <p className="text-sm text-gray-400 max-w-xs">
-                {q
-                  ? `No results for "${query}". Try different keywords.`
-                  : activeCategoryId
-                    ? 'Save items and assign them to this category.'
-                    : 'Save a paper link or upload a file to start your library.'}
-              </p>
-              {(q || activeCategoryId) && (
-                <button
-                  onClick={() => { setQuery(''); setActiveCategoryId(null); }}
-                  className="mt-3 text-xs text-blue-600 hover:underline"
-                >
-                  Clear filters
-                </button>
-              )}
-            </div>
-          ) : (
-            <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden">
-              <div className="flex items-center justify-between px-4 py-2.5 border-b border-gray-100 bg-gray-50/60">
-                <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">
-                  {listLabel}
-                </p>
-                <span className="text-[10px] text-gray-400">
-                  {filtered.length} item{filtered.length !== 1 ? 's' : ''}
-                  {(q || filter !== 'all' || activeCategoryId) ? ' · filtered' : ''}
-                </span>
-              </div>
-              <div className="divide-y divide-gray-50">
-                <AnimatePresence mode="popLayout">
-                  {filtered.map(item => (
-                    <motion.div
-                      key={item.id}
-                      layout
-                      initial={{ opacity: 0, y: 4 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0 }}
-                      transition={{ duration: 0.15 }}
+
+              {/* Type filter chips + active category breadcrumb */}
+              <div className="flex items-center gap-2 flex-wrap">
+                {FILTERS.map(f => {
+                  const count = counts[f.key];
+                  if (f.key !== 'all' && count === 0) return null;
+                  return (
+                    <button
+                      key={f.key}
+                      onClick={() => setFilter(f.key)}
+                      className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border transition-all ${
+                        filter === f.key
+                          ? 'bg-gray-800 text-white border-gray-800'
+                          : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
+                      }`}
                     >
-                      <LibraryRow
-                        item={item}
-                        query={query}
-                        categories={categories}
-                        onBookmark={handleBookmark}
-                        onDelete={handleDelete}
-                        onCategoryChange={handleCategoryChange}
-                      />
-                    </motion.div>
-                  ))}
-                </AnimatePresence>
+                      {f.label}
+                      <span className={`text-[10px] font-semibold ${filter === f.key ? 'opacity-70' : 'text-gray-400'}`}>
+                        {count}
+                      </span>
+                    </button>
+                  );
+                })}
+
+                {activeCategoryId && (
+                  <div className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border ${
+                    activeCategoryId === 'uncategorized' || !activeCat
+                      ? 'bg-gray-100 border-gray-300 text-gray-600'
+                      : `${CAT_STYLES[activeCat.colorKey].rowActive} border-transparent`
+                  }`}>
+                    <Folder className="w-3 h-3" />
+                    {activeCategoryId === 'uncategorized' ? 'Uncategorized' : activeCat?.name}
+                    <button onClick={() => setActiveCategoryId(null)} className="ml-0.5 opacity-60 hover:opacity-100">
+                      <X className="w-3 h-3" />
+                    </button>
+                  </div>
+                )}
               </div>
+
+              {/* Item list */}
+              {filtered.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-20 text-center bg-white border border-gray-200 rounded-2xl">
+                  <div className="w-12 h-12 rounded-xl bg-indigo-50 flex items-center justify-center mb-4">
+                    <Library className="w-5 h-5 text-indigo-400" />
+                  </div>
+                  <h3 className="font-medium text-gray-700 mb-1">
+                    {q ? 'Nothing matched' : activeCategoryId ? 'No items in this category' : 'Your library is empty'}
+                  </h3>
+                  <p className="text-sm text-gray-400 max-w-xs">
+                    {q
+                      ? `No results for "${query}".`
+                      : activeCategoryId
+                        ? 'Save items and assign them to this category.'
+                        : 'Save a paper link or upload a file to start your library.'}
+                  </p>
+                  {(q || activeCategoryId) && (
+                    <button
+                      onClick={() => { setQuery(''); setActiveCategoryId(null); }}
+                      className="mt-3 text-xs text-blue-600 hover:underline"
+                    >
+                      Clear filters
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden">
+                  <div className="flex items-center justify-between px-4 py-2.5 border-b border-gray-100 bg-gray-50/60">
+                    <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">
+                      {listLabel}
+                    </p>
+                    <span className="text-[10px] text-gray-400">
+                      {filtered.length} item{filtered.length !== 1 ? 's' : ''}
+                      {(q || filter !== 'all' || activeCategoryId) ? ' · filtered' : ''}
+                    </span>
+                  </div>
+                  <div className="divide-y divide-gray-50">
+                    <AnimatePresence mode="popLayout">
+                      {filtered.map(item => (
+                        <motion.div
+                          key={item.id}
+                          layout
+                          initial={{ opacity: 0, y: 4 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0 }}
+                          transition={{ duration: 0.15 }}
+                        >
+                          <LibraryRow
+                            item={item}
+                            query={query}
+                            categories={categories}
+                            onBookmark={handleBookmark}
+                            onDelete={handleDelete}
+                            onCategoryChange={handleCategoryChange}
+                          />
+                        </motion.div>
+                      ))}
+                    </AnimatePresence>
+                  </div>
+                </div>
+              )}
             </div>
-          )}
+
+            {/* ── Right: categories sidebar ── */}
+            <div className="w-full lg:w-52 flex-none">
+              <CategoriesSidebar
+                categories={categories}
+                activeCategoryId={activeCategoryId}
+                itemCounts={catCounts}
+                uncatCount={uncatCount}
+                totalCount={items.length}
+                showNewCat={showNewCat}
+                newCatName={newCatName}
+                newCatColor={newCatColor}
+                onSelectCategory={setActiveCategoryId}
+                onShowNewCat={() => setShowNewCat(true)}
+                onNewCatName={setNewCatName}
+                onNewCatColor={setNewCatColor}
+                onCreateCategory={handleCreateCategory}
+                onCancelNewCat={() => { setShowNewCat(false); setNewCatName(''); }}
+              />
+            </div>
+
+          </div>
         </div>
       </main>
     </div>
