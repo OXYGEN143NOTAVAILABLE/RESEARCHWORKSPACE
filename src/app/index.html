@@ -7,57 +7,83 @@
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
+  <!-- Top Navigation Bar -->
+  <nav class="top-nav">
+    <div class="nav-content">
+      <div class="nav-left">
+        <h2 class="nav-title">School Repository System</h2>
+      </div>
+      <div class="nav-right">
+        <div class="profile-section">
+          <div class="profile-info">
+            <span class="profile-name">Dr. Sarah Johnson</span>
+            <span class="profile-role">Faculty</span>
+          </div>
+          <button class="profile-button" aria-label="Profile menu">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path>
+              <circle cx="12" cy="7" r="4"></circle>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </nav>
+
   <div class="container">
     <div class="header">
-      <h1>School Repository System</h1>
-      <p class="subtitle">Faculty Document Management</p>
+      <h1>Faculty Document Management</h1>
+      <p class="subtitle">Manage and organize your academic documents</p>
     </div>
 
-    <div class="radial-button-container">
-      <!-- Background Ring -->
-      <div class="background-ring"></div>
+    <!-- Content area can be added here -->
+  </div>
 
-      <!-- Secondary Action Buttons -->
-      <button class="action-button action-home" data-action="home" aria-label="Dashboard">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
-          <polyline points="9 22 9 12 15 12 15 22"></polyline>
-        </svg>
-      </button>
+  <!-- Radial Action Button (Bottom Right) -->
+  <div class="radial-button-container">
+    <!-- Background Ring -->
+    <div class="background-ring"></div>
 
-      <button class="action-button action-upload" data-action="upload" aria-label="Upload Document">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M5 12h14"></path>
-          <path d="M12 5v14"></path>
-        </svg>
-      </button>
+    <!-- Secondary Action Buttons -->
+    <button class="action-button action-home" data-action="home" aria-label="Dashboard">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+        <polyline points="9 22 9 12 15 12 15 22"></polyline>
+      </svg>
+    </button>
 
-      <button class="action-button action-search" data-action="search" aria-label="Repository">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="11" cy="11" r="8"></circle>
-          <path d="m21 21-4.3-4.3"></path>
-        </svg>
-      </button>
+    <button class="action-button action-upload" data-action="upload" aria-label="Upload Document">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M5 12h14"></path>
+        <path d="M12 5v14"></path>
+      </svg>
+    </button>
 
-      <button class="action-button action-profile" data-action="profile" aria-label="Profile">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path>
-          <circle cx="12" cy="7" r="4"></circle>
-        </svg>
-      </button>
+    <button class="action-button action-search" data-action="search" aria-label="Repository">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="11" cy="11" r="8"></circle>
+        <path d="m21 21-4.3-4.3"></path>
+      </svg>
+    </button>
 
-      <!-- Center Button -->
-      <button class="center-button" id="centerButton" aria-label="Upload Document">
-        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M5 12h14"></path>
-          <path d="M12 5v14"></path>
-        </svg>
-      </button>
-    </div>
+    <button class="action-button action-profile" data-action="profile" aria-label="Profile">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path>
+        <circle cx="12" cy="7" r="4"></circle>
+      </svg>
+    </button>
 
-    <div class="hint-text">
-      <p>Hover or tap and hold to reveal actions</p>
-    </div>
+    <!-- Center Button -->
+    <button class="center-button" id="centerButton" aria-label="Upload Document">
+      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M5 12h14"></path>
+        <path d="M12 5v14"></path>
+      </svg>
+    </button>
+  </div>
+
+  <div class="hint-text">
+    <p>Hover or tap and hold to reveal actions</p>
   </div>
 
   <!-- Upload Modal -->
