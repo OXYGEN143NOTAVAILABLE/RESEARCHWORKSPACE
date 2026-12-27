@@ -4,7 +4,9 @@ import {
   Users, FileText, CheckSquare, Link2,
   Activity, Clock, ChevronRight, LayoutGrid, Circle,
   CheckCircle2, AlertCircle, Eye, ChevronDown, FolderOpen, Inbox,
+  BookOpen, X,
 } from 'lucide-react';
+import { motion, AnimatePresence } from 'motion/react';
 import { YourPaperTab } from './YourPaperTab';
 import { ResourcesTab } from './ResourcesTab';
 import { TasksTab } from './TasksTab';
@@ -218,6 +220,7 @@ export function ProjectWorkspace() {
   const initialTab = new URLSearchParams(window.location.search).get('tab') ?? 'overview';
   const [activeTab, setActiveTab] = useState(initialTab);
   const [switcherOpen, setSwitcherOpen] = useState(false);
+  const [resourcesOpen, setResourcesOpen] = useState(false);
   const switcherRef = useRef<HTMLDivElement>(null);
 
   const project = projects.find(p => p.id === Number(id));
@@ -304,6 +307,20 @@ export function ProjectWorkspace() {
 
           <div className="flex-1" />
 
+          {/* Resources panel toggle */}
+          <button
+            onClick={() => setResourcesOpen(p => !p)}
+            title="Browse resources"
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors flex-none ${
+              resourcesOpen
+                ? 'bg-indigo-100 text-indigo-700'
+                : 'bg-gray-100 text-gray-500 hover:bg-gray-200 hover:text-gray-700'
+            }`}
+          >
+            <BookOpen className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Resources</span>
+          </button>
+
           {/* Progress + members */}
           <div className="flex items-center gap-3 flex-none">
             <div className="hidden sm:flex flex-col items-end gap-1">
@@ -328,21 +345,25 @@ export function ProjectWorkspace() {
           </div>
         </div>
 
-        {/* Field color line + tabs */}
+        {/* Field color line */}
         <div className={`h-0.5 bg-gradient-to-r ${grad} rounded-full`} />
-        <div className="flex border-b border-gray-200 mb-6 overflow-x-auto">
-          {navTabs.map(({ key, label, icon: Icon }) => (
-            <button
-              key={key}
-              onClick={() => setActiveTab(key)}
-              className={`flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium border-b-2 whitespace-nowrap transition-colors ${
-                activeTab === key ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700'
-              }`}
-            >
-              <Icon className="w-3.5 h-3.5" />
-              {label}
-            </button>
-          ))}
+
+        {/* Tabs bar */}
+        <div className="flex items-stretch border-b border-gray-200 mb-6">
+          <div className="flex flex-1 overflow-x-auto">
+            {navTabs.map(({ key, label, icon: Icon }) => (
+              <button
+                key={key}
+                onClick={() => setActiveTab(key)}
+                className={`flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium border-b-2 whitespace-nowrap transition-colors ${
+                  activeTab === key ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
 
         {/* Tab content */}
@@ -353,6 +374,54 @@ export function ProjectWorkspace() {
         {activeTab === 'activity'  && <ActivityTab projectId={project.id} />}
         {activeTab === 'inbox'     && <InboxTab projectId={project.id} />}
       </main>
+
+      {/* Resources side panel — backdrop */}
+      <AnimatePresence>
+        {resourcesOpen && (
+          <motion.div
+            key="resources-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.15 }}
+            onClick={() => setResourcesOpen(false)}
+            className="fixed inset-0 bg-black/10 z-30"
+          />
+        )}
+      </AnimatePresence>
+
+      {/* Resources side panel — drawer */}
+      <AnimatePresence>
+        {resourcesOpen && (
+          <motion.div
+            key="resources-panel"
+            initial={{ x: 380 }}
+            animate={{ x: 0 }}
+            exit={{ x: 380 }}
+            transition={{ type: 'spring', damping: 28, stiffness: 300 }}
+            className="fixed right-0 top-14 bottom-0 w-[360px] bg-white border-l border-gray-200 z-40 flex flex-col shadow-xl"
+          >
+            {/* Panel header */}
+            <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100 flex-none">
+              <div className="flex items-center gap-2 min-w-0">
+                <BookOpen className="w-3.5 h-3.5 text-gray-400 flex-none" />
+                <p className="text-sm font-semibold text-gray-800">Resources</p>
+                <span className="text-[11px] text-gray-400 truncate hidden sm:block">— {project.title}</span>
+              </div>
+              <button
+                onClick={() => setResourcesOpen(false)}
+                className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400 transition-colors flex-none ml-2"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            {/* Panel content — scrollable */}
+            <div className="flex-1 overflow-y-auto">
+              <ResourcesTab projectId={project.id} />
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

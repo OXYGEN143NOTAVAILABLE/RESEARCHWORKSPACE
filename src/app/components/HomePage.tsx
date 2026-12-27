@@ -5,6 +5,7 @@ import {
   Clock, CheckCircle2, Circle, AlertCircle, Activity,
   FileText, BookOpen,
 } from 'lucide-react';
+import { motion, AnimatePresence } from 'motion/react';
 import { CreateProjectModal, CreateProjectData } from './CreateProjectModal';
 import { projects as initialProjects, ResearchProject, MY_STUDENT } from '../data/projects';
 import { tasksByProject, Task } from '../data/tasks';
@@ -164,7 +165,9 @@ function OpenTasks({
   projectMap: Record<number, ResearchProject>;
 }) {
   const navigate = useNavigate();
+  const [expandedId, setExpandedId] = useState<string | null>(null);
   const open = tasks.filter(t => t.status !== 'Completed').slice(0, 7);
+  const toggle = (key: string) => setExpandedId(prev => prev === key ? null : key);
 
   return (
     <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden">
@@ -184,40 +187,89 @@ function OpenTasks({
       ) : (
         <div className="divide-y divide-gray-50">
           {open.map(task => {
+            const key = `${task.projectId}-${task.id}`;
+            const isExpanded = expandedId === key;
             const proj = projectMap[task.projectId];
             const grad = proj ? FIELD_GRAD[proj.field] : 'from-gray-300 to-gray-400';
             return (
-              <button
-                key={`${task.projectId}-${task.id}`}
-                onClick={() => navigate(`/project/${task.projectId}?tab=tasks`)}
-                className="w-full flex items-center gap-3 px-4 py-3 hover:bg-gray-50 transition-colors text-left group"
-              >
-                {/* Priority dot */}
-                <span className={`w-1.5 h-1.5 rounded-full flex-none ${PRIORITY_DOT[task.priority]}`} />
-
-                {/* Status icon */}
-                <span className="flex-none">{TASK_STATUS_ICON[task.status]}</span>
-
-                {/* Task name */}
-                <span className="flex-1 text-sm text-gray-700 truncate group-hover:text-gray-900">
-                  {task.title}
-                </span>
-
-                {/* Project badge */}
-                {proj && (
-                  <span className={`hidden sm:flex items-center gap-1 flex-none`}>
-                    <span className={`w-1.5 h-1.5 rounded-full bg-gradient-to-br ${grad}`} />
-                    <span className="text-[10px] text-gray-400 truncate max-w-[80px]">
-                      {proj.title.split(' ').slice(0, 2).join(' ')}
-                    </span>
+              <div key={key}>
+                {/* Row */}
+                <button
+                  onClick={() => toggle(key)}
+                  className={`w-full flex items-center gap-3 px-4 py-3 transition-colors text-left group ${
+                    isExpanded ? 'bg-gray-50' : 'hover:bg-gray-50'
+                  }`}
+                >
+                  <span className={`w-1.5 h-1.5 rounded-full flex-none ${PRIORITY_DOT[task.priority]}`} />
+                  <span className="flex-none">{TASK_STATUS_ICON[task.status]}</span>
+                  <span className={`flex-1 text-sm truncate transition-colors ${
+                    isExpanded ? 'text-gray-900 font-medium' : 'text-gray-700 group-hover:text-gray-900'
+                  }`}>
+                    {task.title}
                   </span>
-                )}
+                  {proj && (
+                    <span className="hidden sm:flex items-center gap-1 flex-none">
+                      <span className={`w-1.5 h-1.5 rounded-full bg-gradient-to-br ${grad}`} />
+                      <span className="text-[10px] text-gray-400 truncate max-w-[80px]">
+                        {proj.title.split(' ').slice(0, 2).join(' ')}
+                      </span>
+                    </span>
+                  )}
+                  <span className="text-[10px] text-gray-400 flex-none whitespace-nowrap hidden md:block">
+                    {task.due}
+                  </span>
+                  <ChevronRight className={`w-3.5 h-3.5 flex-none transition-all duration-150 ${
+                    isExpanded ? 'rotate-90 text-blue-400' : 'text-gray-300 group-hover:text-gray-400'
+                  }`} />
+                </button>
 
-                {/* Due */}
-                <span className="text-[10px] text-gray-400 flex-none whitespace-nowrap hidden md:block">
-                  {task.due}
-                </span>
-              </button>
+                {/* Expanded detail */}
+                <AnimatePresence>
+                  {isExpanded && (
+                    <motion.div
+                      key="detail"
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: 'auto', opacity: 1 }}
+                      exit={{ height: 0, opacity: 0 }}
+                      transition={{ duration: 0.18 }}
+                      className="overflow-hidden"
+                    >
+                      <div className="px-4 pb-3 pt-2 bg-gray-50/80 border-t border-gray-100 space-y-2.5">
+                        {task.description && (
+                          <p className="text-xs text-gray-500 leading-relaxed">{task.description}</p>
+                        )}
+                        <div className="flex items-center gap-2.5 flex-wrap">
+                          <div className="flex items-center gap-1.5">
+                            <div className="w-5 h-5 rounded-full bg-indigo-100 flex items-center justify-center flex-none">
+                              <span className="text-indigo-700 font-semibold text-[9px]">{task.initials}</span>
+                            </div>
+                            <span className="text-[11px] text-gray-600">{task.assignee}</span>
+                          </div>
+                          <span className="flex items-center gap-1 text-[11px] text-gray-500">
+                            <Clock className="w-3 h-3" />{task.due}
+                          </span>
+                          <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${
+                            task.priority === 'High'   ? 'bg-red-100 text-red-600' :
+                            task.priority === 'Medium' ? 'bg-amber-100 text-amber-600' :
+                            'bg-gray-100 text-gray-500'
+                          }`}>{task.priority}</span>
+                          <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${
+                            task.status === 'In Progress' ? 'bg-blue-100 text-blue-700' :
+                            task.status === 'For Review'  ? 'bg-amber-100 text-amber-700' :
+                            'bg-gray-100 text-gray-500'
+                          }`}>{task.status}</span>
+                        </div>
+                        <button
+                          onClick={(e) => { e.stopPropagation(); navigate(`/project/${task.projectId}?tab=tasks`); }}
+                          className="flex items-center gap-1 text-[11px] text-blue-600 hover:text-blue-700 font-medium transition-colors"
+                        >
+                          Go to project tasks <ChevronRight className="w-3 h-3" />
+                        </button>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
             );
           })}
         </div>
