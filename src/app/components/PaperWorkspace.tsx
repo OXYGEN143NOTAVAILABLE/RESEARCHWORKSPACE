@@ -7,6 +7,7 @@ import {
 import { toast } from 'sonner';
 import { useProjects } from '../context/ProjectsContext';
 import { paperByProject, PaperSection } from '../data/paper';
+import { useCurrentUser } from '../context/CurrentUser';
 import { getDocContent, DocParagraph } from '../data/documentContent';
 import { getComments, CommentThread, CommentReply } from '../data/comments';
 
@@ -467,6 +468,7 @@ export function PaperWorkspace() {
   const { id, sectionId } = useParams<{ id: string; sectionId: string }>();
   const navigate = useNavigate();
   const { projects } = useProjects();
+  const currentUser = useCurrentUser();
 
   const project = projects.find(p => p.id === Number(id));
   const sections = project ? (paperByProject[project.id] ?? []) : [];
@@ -504,8 +506,8 @@ export function PaperWorkspace() {
   const handleAddReply = (threadId: string, text: string) => {
     const reply: CommentReply = {
       id: `reply-${Date.now()}`,
-      author: 'Maria Santos',
-      initials: 'MS',
+      author: currentUser.name,
+      initials: currentUser.initials,
       color: 'bg-indigo-100 text-indigo-700',
       text,
       timestamp: 'Just now',
@@ -518,8 +520,8 @@ export function PaperWorkspace() {
   const handleAddComment = (text: string) => {
     const newThread: CommentThread = {
       id: `thread-${Date.now()}`,
-      author: 'Maria Santos',
-      initials: 'MS',
+      author: currentUser.name,
+      initials: currentUser.initials,
       color: 'bg-indigo-100 text-indigo-700',
       text,
       timestamp: 'Just now',

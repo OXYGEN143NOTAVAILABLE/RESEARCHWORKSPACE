@@ -58,8 +58,10 @@ export async function getActivity(projectId: number): Promise<ActivityEntry[]> {
 
 // ── Auth ──────────────────────────────────────────────────────────────────────
 
-export function signOut(): void {
+export async function signOut(): Promise<void> {
+  const { supabase } = await import('../lib/supabase');
+  await supabase.auth.signOut().catch(() => {});
   try { localStorage.clear(); } catch {}
-  // Desktop: will call Electron session.clearStorageData() here
-  window.location.href = "/";
+  // Desktop: replace with Electron session.clearStorageData() + reload
+  window.location.href = "/login";
 }

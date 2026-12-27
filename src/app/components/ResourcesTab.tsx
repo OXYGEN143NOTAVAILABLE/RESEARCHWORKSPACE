@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
 import { RESOURCE_CATEGORIES, Resource } from '../data/resources';
 import { useResources } from '../context/AppStore';
+import { useCurrentUser } from '../context/CurrentUser';
 
 interface ResourcesTabProps {
   projectId: number;
@@ -101,6 +102,7 @@ export function ResourcesTab({ projectId }: ResourcesTabProps) {
   const [query, setQuery] = useState('');
   const searchRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const currentUser = useCurrentUser();
 
   // Add-link modal state
   const [linkModalOpen, setLinkModalOpen] = useState(false);
@@ -334,7 +336,7 @@ export function ResourcesTab({ projectId }: ResourcesTabProps) {
                       type: 'link',
                       url,
                       category: linkForm.category,
-                      addedBy: 'Maria Santos',
+                      addedBy: currentUser.name,
                       addedAt: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
                       description: linkForm.description.trim() || undefined,
                       favicon: `https://www.google.com/s2/favicons?domain=${domain}&sz=32`,
@@ -443,7 +445,7 @@ export function ResourcesTab({ projectId }: ResourcesTabProps) {
                       fileType: ext,
                       url: '#',
                       category: uploadForm.category,
-                      addedBy: 'Maria Santos',
+                      addedBy: currentUser.name,
                       addedAt: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
                       description: uploadForm.description.trim() || undefined,
                     };

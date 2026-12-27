@@ -3,6 +3,7 @@ import { X, Upload, Link2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { PaperVersion } from '../data/paper';
 import { uploadFile } from '../utils/api';
+import { useCurrentUser } from '../context/CurrentUser';
 
 type Tab = 'file' | 'link';
 
@@ -25,6 +26,7 @@ export function AddVersionModal({ isOpen, sectionTitle, nextVersion, onClose, on
   const [link, setLink] = useState(emptyLink);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
+  const currentUser = useCurrentUser();
 
   useEffect(() => {
     if (isOpen) {
@@ -44,7 +46,7 @@ export function AddVersionModal({ isOpen, sectionTitle, nextVersion, onClose, on
     const base: PaperVersion = {
       versionNumber: nextVersion,
       type: tab,
-      uploadedBy: 'Maria Santos',
+      uploadedBy: currentUser.name,
       uploadedAt: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
       changeNote: (tab === 'file' ? file.changeNote : link.changeNote).trim() || undefined,
       url: tab === 'link' ? link.url.trim() : '#',

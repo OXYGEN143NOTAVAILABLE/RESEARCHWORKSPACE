@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { InboxItem, InboxItemType } from '../data/inbox';
 import { useInboxItems, useResources, useTasks } from '../context/AppStore';
+import { useCurrentUser } from '../context/CurrentUser';
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
 
@@ -390,6 +391,7 @@ export function InboxTab({ projectId }: { projectId: number }) {
   const [, setTasks] = useTasks(projectId);
   const [query, setQuery] = useState('');
   const [tagFilter, setTagFilter] = useState('');
+  const currentUser = useCurrentUser();
 
   const q = query.trim().toLowerCase();
 
@@ -438,7 +440,7 @@ export function InboxTab({ projectId }: { projectId: number }) {
         fileType: item.fileType,
         url: item.url ?? '#',
         category: 'General Resources',
-        addedBy: 'Maria Santos',
+        addedBy: currentUser.name,
         addedAt: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
         description: item.content,
       };
@@ -449,8 +451,8 @@ export function InboxTab({ projectId }: { projectId: number }) {
         id: Date.now(),
         title: item.title ?? item.content?.slice(0, 60) ?? 'New task',
         description: item.content,
-        assignee: 'Maria Santos',
-        initials: 'MS',
+        assignee: currentUser.name,
+        initials: currentUser.initials,
         status: 'Pending',
         due: 'TBD',
         priority: 'Medium',
@@ -467,7 +469,7 @@ export function InboxTab({ projectId }: { projectId: number }) {
         fileType: item.fileType,
         url: item.url ?? '#',
         category: 'Related Literature',
-        addedBy: 'Maria Santos',
+        addedBy: currentUser.name,
         addedAt: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
         description: `From Inbox: ${item.content ?? ''}`,
       };

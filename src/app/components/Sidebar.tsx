@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router';
 import { Home, FolderOpen, Library, LogOut, X } from 'lucide-react';
 import { ProfileModal } from './ProfileModal';
 import { signOut } from '../utils/api';
+import { useCurrentUser } from '../context/CurrentUser';
 
 const NAV = [
   { label: 'Home',     path: '/',         icon: Home },
@@ -19,6 +20,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const currentUser = useCurrentUser();
 
   const isActive = (path: string) =>
     path === '/' ? pathname === '/' : pathname.startsWith(path);
@@ -83,10 +85,10 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
             className="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-gray-100 transition-colors text-left"
           >
             <div className="w-7 h-7 rounded-full bg-indigo-100 flex items-center justify-center flex-none">
-              <span className="text-indigo-700 font-semibold text-[11px]">MS</span>
+              <span className="text-indigo-700 font-semibold text-[11px]">{currentUser.initials}</span>
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium text-gray-700 leading-tight truncate">Maria Santos</p>
+              <p className="text-sm font-medium text-gray-700 leading-tight truncate">{currentUser.name}</p>
               <p className="text-[10px] text-gray-400 leading-tight">Student</p>
             </div>
           </button>
