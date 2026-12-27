@@ -489,7 +489,7 @@ export function HomePage() {
     <div className="min-h-screen bg-gray-50">
       <TopNav onProfileClick={() => setIsProfileOpen(true)} />
 
-      <main className="pt-20 pb-24 px-4 sm:px-6 max-w-6xl mx-auto">
+      <main className="pt-20 pb-12 px-4 sm:px-6 max-w-7xl mx-auto">
         <div className="space-y-5">
 
           {/* Greeting */}
@@ -513,7 +513,7 @@ export function HomePage() {
           </div>
 
           {/* Two-column layout */}
-          <div className="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-5 items-start">
+          <div className="grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-5 items-start">
 
             {/* ── Left: main column ── */}
             <div className="space-y-5">
