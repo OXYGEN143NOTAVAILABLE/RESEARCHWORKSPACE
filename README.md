@@ -20,6 +20,8 @@ Paper versions use opaque file IDs. The authenticated file endpoint returns the 
 
 ## UI references
 
+See [UI Design Learnings](guidelines/UI-Design-Learnings.md) for the project’s design decisions, visual system, and review checklist.
+
 - [Carbon Design System: Empty states](https://carbondesignsystem.com/patterns/empty-states-pattern/): distinguish first use from loading, errors, and filtered results. Give a first-time researcher a clear next step without adding sample data.
 - [Nielsen Norman Group: 10 usability heuristics](https://www.nngroup.com/articles/ten-usability-heuristics/): keep main destinations visible on desktop, make the current location clear, and show system feedback in context.
 - [WCAG 2.1](https://www.w3.org/TR/WCAG21/): use keyboard focus indicators, readable contrast, and programmatic labels. Redesigned controls aim for at least 44px targets.
