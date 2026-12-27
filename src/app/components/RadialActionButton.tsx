@@ -10,9 +10,14 @@ export function RadialActionButton({ onUploadClick }: RadialActionButtonProps) {
   const [isExpanded, setIsExpanded] = useState(false);
   const [isTouchHolding, setIsTouchHolding] = useState(false);
   const hoverTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const leaveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const touchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   const handleMouseEnter = () => {
+    // Clear any pending leave timeout
+    if (leaveTimeoutRef.current) {
+      clearTimeout(leaveTimeoutRef.current);
+    }
     hoverTimeoutRef.current = setTimeout(() => {
       setIsExpanded(true);
     }, 300);
@@ -22,7 +27,10 @@ export function RadialActionButton({ onUploadClick }: RadialActionButtonProps) {
     if (hoverTimeoutRef.current) {
       clearTimeout(hoverTimeoutRef.current);
     }
-    setIsExpanded(false);
+    // Add 800ms delay before collapsing
+    leaveTimeoutRef.current = setTimeout(() => {
+      setIsExpanded(false);
+    }, 800);
   };
 
   const handleTouchStart = (e: React.TouchEvent) => {
@@ -53,6 +61,7 @@ export function RadialActionButton({ onUploadClick }: RadialActionButtonProps) {
   useEffect(() => {
     return () => {
       if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
+      if (leaveTimeoutRef.current) clearTimeout(leaveTimeoutRef.current);
       if (touchTimeoutRef.current) clearTimeout(touchTimeoutRef.current);
     };
   }, []);
@@ -76,7 +85,7 @@ export function RadialActionButton({ onUploadClick }: RadialActionButtonProps) {
   };
 
   return (
-    <div className="fixed bottom-8 right-8 z-50">
+    <div className="fixed bottom-20 right-20 z-50">
       <div
         className="relative"
         onMouseEnter={handleMouseEnter}
@@ -122,7 +131,7 @@ export function RadialActionButton({ onUploadClick }: RadialActionButtonProps) {
         {/* Center Button */}
         <motion.button
           onClick={handleCenterClick}
-          className="relative w-16 h-16 bg-blue-600 rounded-full shadow-lg flex items-center justify-center text-white hover:bg-blue-700 transition-colors"
+          className="relative w-16 h-16 bg-gray-100 rounded-full shadow-lg flex items-center justify-center text-gray-700 hover:bg-gray-200 transition-colors"
           whileHover={{ scale: 1.05 }}
           whileTap={{ scale: 0.95 }}
           aria-label="Upload document"
