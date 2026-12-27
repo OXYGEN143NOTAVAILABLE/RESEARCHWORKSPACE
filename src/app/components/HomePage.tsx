@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router';
 import {
   Plus, Upload, Search, ArrowRight, ChevronRight,
-  Clock, CheckCircle2, Circle, AlertCircle,
+  Clock, CheckCircle2, Circle, AlertCircle, Activity,
   FileText, BookOpen, Library, Link2,
 } from 'lucide-react';
 import { libraryItems } from '../data/library';
