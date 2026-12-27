@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router';
 import {
   FileText, Link2, Paperclip, Bookmark, BookmarkCheck,
   Search, X, ExternalLink, Trash2,
-  MoreHorizontal, Library, ArrowLeft,
+  MoreHorizontal, Library,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
@@ -296,7 +296,6 @@ const FILTERS = [
 type FilterKey = typeof FILTERS[number]['key'];
 
 export function PersonalLibrary() {
-  const navigate = useNavigate();
   const [items, setItems] = useState<LibraryItem[]>(seed);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<FilterKey>('all');
@@ -347,19 +346,11 @@ export function PersonalLibrary() {
         <div className="space-y-5">
 
           {/* Header */}
-          <div className="flex items-start gap-3">
-            <button
-              onClick={() => navigate('/')}
-              className="mt-1 p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors flex-none"
-            >
-              <ArrowLeft className="w-4 h-4" />
-            </button>
-            <div className="flex-1">
-              <div className="flex items-center gap-2.5">
-                <Library className="w-5 h-5 text-indigo-500" />
-                <h1 className="text-2xl font-semibold text-gray-800">Personal Library</h1>
-              </div>
-              <p className="text-sm text-gray-400 mt-0.5 pl-7">
+          <div className="flex items-center gap-2.5">
+            <Library className="w-5 h-5 text-indigo-500 flex-none" />
+            <div>
+              <h1 className="text-2xl font-semibold text-gray-800">Personal Library</h1>
+              <p className="text-sm text-gray-400">
                 Your flat shelf of papers, links, and files. Save anything — organize when it feels right.
               </p>
             </div>

@@ -1,13 +1,20 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { useNavigate } from 'react-router';
-import { User, LogOut, Library } from 'lucide-react';
+import { useNavigate, useLocation } from 'react-router';
+import { User, LogOut } from 'lucide-react';
 
 interface TopNavProps {
   onProfileClick: () => void;
 }
 
+const NAV_LINKS = [
+  { label: 'Home',     path: '/' },
+  { label: 'Projects', path: '/projects' },
+  { label: 'Library',  path: '/library' },
+] as const;
+
 export function TopNav({ onProfileClick }: TopNavProps) {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -21,53 +28,62 @@ export function TopNav({ onProfileClick }: TopNavProps) {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  const isActive = (path: string) =>
+    path === '/' ? pathname === '/' : pathname.startsWith(path);
+
   return (
     <nav className="fixed top-0 left-0 right-0 bg-white border-b border-gray-200 shadow-sm z-40">
-      <div className="max-w-7xl mx-auto px-6 py-3.5 flex items-center justify-between">
+      <div className="max-w-7xl mx-auto px-6 h-14 flex items-center justify-between gap-4">
+
         {/* Left — wordmark */}
-        <button onClick={() => navigate('/')} className="min-w-0 text-left hover:opacity-75 transition-opacity flex-none">
-          <h1 className="text-base sm:text-lg font-semibold text-gray-800 tracking-tight truncate">
+        <button
+          onClick={() => navigate('/')}
+          className="text-left hover:opacity-75 transition-opacity flex-none"
+        >
+          <span className="text-base font-semibold text-gray-800 tracking-tight">
             <span className="hidden sm:inline">Research Workspace</span>
-            <span className="sm:hidden">Research</span>
-          </h1>
-          <p className="text-[11px] text-gray-400 leading-none mt-0.5">Student Portal · Spring 2026</p>
+            <span className="sm:hidden">RW</span>
+          </span>
         </button>
 
+        {/* Center — main nav */}
+        <div className="hidden sm:flex items-center gap-1">
+          {NAV_LINKS.map(({ label, path }) => (
+            <button
+              key={path}
+              onClick={() => navigate(path)}
+              className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+                isActive(path)
+                  ? 'text-gray-900 bg-gray-100'
+                  : 'text-gray-500 hover:text-gray-800 hover:bg-gray-50'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
         {/* Right — profile */}
-        <div className="relative" ref={dropdownRef}>
+        <div className="relative flex-none" ref={dropdownRef}>
           <button
             onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-            className="flex items-center gap-2.5 hover:bg-gray-50 rounded-full pl-2 pr-3 py-1.5 transition-colors"
+            className="flex items-center gap-2 hover:bg-gray-50 rounded-full pl-1.5 pr-2.5 py-1 transition-colors"
             aria-label="Profile menu"
           >
-            <div className="w-8 h-8 rounded-full bg-indigo-100 flex items-center justify-center flex-none">
-              <span className="text-indigo-700 font-semibold text-xs">MS</span>
+            <div className="w-7 h-7 rounded-full bg-indigo-100 flex items-center justify-center flex-none">
+              <span className="text-indigo-700 font-semibold text-[11px]">MS</span>
             </div>
-            <div className="hidden sm:block text-left">
-              <p className="text-sm font-medium text-gray-700 leading-tight">Maria Santos</p>
-              <p className="text-[10px] text-gray-400 leading-tight">Student</p>
-            </div>
+            <span className="hidden sm:block text-sm font-medium text-gray-700">Maria</span>
           </button>
 
-          {/* Dropdown */}
           {isDropdownOpen && (
-            <div className="absolute right-0 mt-2 w-52 bg-white rounded-xl shadow-lg border border-gray-200 py-1.5 overflow-hidden">
+            <div className="absolute right-0 mt-2 w-48 bg-white rounded-xl shadow-lg border border-gray-200 py-1.5 overflow-hidden">
               <button
-                onClick={() => {
-                  onProfileClick();
-                  setIsDropdownOpen(false);
-                }}
+                onClick={() => { onProfileClick(); setIsDropdownOpen(false); }}
                 className="w-full px-4 py-2.5 text-left text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-3 transition-colors"
               >
                 <User className="w-4 h-4 text-gray-400" />
                 View Profile
-              </button>
-              <button
-                onClick={() => { navigate('/library'); setIsDropdownOpen(false); }}
-                className="w-full px-4 py-2.5 text-left text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-3 transition-colors"
-              >
-                <Library className="w-4 h-4 text-gray-400" />
-                Personal Library
               </button>
               <div className="my-1 border-t border-gray-100" />
               <button
@@ -80,6 +96,7 @@ export function TopNav({ onProfileClick }: TopNavProps) {
             </div>
           )}
         </div>
+
       </div>
     </nav>
   );
