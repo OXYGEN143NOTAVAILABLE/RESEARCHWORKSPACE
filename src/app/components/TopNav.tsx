@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { useNavigate } from 'react-router';
 import { User, LogOut, Search } from 'lucide-react';
 
 interface TopNavProps {
@@ -6,6 +7,7 @@ interface TopNavProps {
 }
 
 export function TopNav({ onProfileClick }: TopNavProps) {
+  const navigate = useNavigate();
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -22,14 +24,14 @@ export function TopNav({ onProfileClick }: TopNavProps) {
   return (
     <nav className="fixed top-0 left-0 right-0 bg-white border-b border-gray-200 shadow-sm z-40">
       <div className="max-w-7xl mx-auto px-6 py-3.5 flex items-center justify-between">
-        {/* Left — title */}
-        <div className="min-w-0">
+        {/* Left — title (clickable → home) */}
+        <button onClick={() => navigate('/')} className="min-w-0 text-left hover:opacity-75 transition-opacity">
           <h1 className="text-base sm:text-lg font-semibold text-gray-800 tracking-tight truncate">
             <span className="hidden sm:inline">Research Workspace</span>
             <span className="sm:hidden">Research</span>
           </h1>
           <p className="text-[11px] text-gray-400 leading-none mt-0.5">Student Portal · Spring 2026</p>
-        </div>
+        </button>
 
         {/* Right — profile */}
         <div className="relative" ref={dropdownRef}>

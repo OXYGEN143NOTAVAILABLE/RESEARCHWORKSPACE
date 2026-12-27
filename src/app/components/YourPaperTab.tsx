@@ -3,6 +3,7 @@ import { FileText, Link2, Plus, ChevronDown, RotateCcw, ExternalLink, Upload } f
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
 import { paperByProject, PaperSection, PaperVersion } from '../data/paper';
+import { AddVersionModal } from './AddVersionModal';
 
 interface YourPaperTabProps {
   projectId: number;
@@ -30,7 +31,13 @@ function VersionBadge({ version }: { version: PaperVersion }) {
   );
 }
 
-function SectionRow({ section }: { section: PaperSection }) {
+interface SectionRowProps {
+  section: PaperSection;
+  onAddVersion: (sectionId: string) => void;
+  onRestore: (sectionId: string, version: PaperVersion) => void;
+}
+
+function SectionRow({ section, onAddVersion, onRestore }: SectionRowProps) {
   const [expanded, setExpanded] = useState(false);
   const current = section.versions[0];
   const history = section.versions.slice(1);
@@ -38,10 +45,7 @@ function SectionRow({ section }: { section: PaperSection }) {
 
   return (
     <div className="border-b border-gray-100 last:border-0">
-      {/* Main row */}
       <div className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 transition-colors">
-
-        {/* File / link icon */}
         <div className="flex-none">
           {isEmpty ? (
             <div className="w-8 h-8 rounded-lg border-2 border-dashed border-gray-200 flex items-center justify-center">
@@ -58,7 +62,6 @@ function SectionRow({ section }: { section: PaperSection }) {
           )}
         </div>
 
-        {/* Title + meta */}
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <span className={`text-sm font-medium ${isEmpty ? 'text-gray-400' : 'text-gray-800'}`}>
@@ -76,12 +79,9 @@ function SectionRow({ section }: { section: PaperSection }) {
           {!isEmpty && current.changeNote && (
             <p className="text-xs text-gray-400 mt-0.5 truncate">{current.changeNote}</p>
           )}
-          {isEmpty && (
-            <p className="text-xs text-gray-400">No version yet</p>
-          )}
+          {isEmpty && <p className="text-xs text-gray-400">No version yet</p>}
         </div>
 
-        {/* Actions */}
         <div className="flex items-center gap-1.5 flex-none">
           {!isEmpty && current.type === 'link' && (
             <a
@@ -98,7 +98,7 @@ function SectionRow({ section }: { section: PaperSection }) {
 
           {!isEmpty && (
             <button
-              onClick={() => toast.info('Upload new version coming soon.')}
+              onClick={() => onAddVersion(section.id)}
               className="p-1.5 rounded-lg text-gray-400 hover:text-blue-600 hover:bg-blue-50 transition-colors"
               title="Add new version"
             >
@@ -108,7 +108,7 @@ function SectionRow({ section }: { section: PaperSection }) {
 
           {isEmpty && (
             <button
-              onClick={() => toast.info('Add version coming soon.')}
+              onClick={() => onAddVersion(section.id)}
               className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-blue-600 border border-blue-200 rounded-lg hover:bg-blue-50 transition-colors"
             >
               <Plus className="w-3 h-3" /> Add
@@ -119,7 +119,6 @@ function SectionRow({ section }: { section: PaperSection }) {
             <button
               onClick={() => setExpanded(p => !p)}
               className="flex items-center gap-1 px-2 py-1.5 text-xs text-gray-400 hover:text-gray-600 transition-colors"
-              title="Version history"
             >
               <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`} />
               <span className="hidden sm:inline">{history.length} older</span>
@@ -128,7 +127,6 @@ function SectionRow({ section }: { section: PaperSection }) {
         </div>
       </div>
 
-      {/* Version history */}
       <AnimatePresence>
         {expanded && (
           <motion.div
@@ -150,18 +148,15 @@ function SectionRow({ section }: { section: PaperSection }) {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <VersionBadge version={v} />
-                      <span className="text-xs text-gray-500">
-                        {v.uploadedBy.split(' ')[0]} · {v.uploadedAt}
-                      </span>
+                      <span className="text-xs text-gray-500">{v.uploadedBy.split(' ')[0]} · {v.uploadedAt}</span>
                     </div>
                     {v.changeNote && (
                       <p className="text-xs text-gray-400 mt-0.5 truncate">{v.changeNote}</p>
                     )}
                   </div>
                   <button
-                    onClick={() => toast.success(`Restored to v${v.versionNumber}`)}
+                    onClick={() => onRestore(section.id, v)}
                     className="flex-none flex items-center gap-1 px-2 py-1 text-[11px] text-gray-500 hover:text-blue-600 border border-gray-200 hover:border-blue-200 rounded-lg bg-white hover:bg-blue-50 transition-colors"
-                    title="Restore this version"
                   >
                     <RotateCcw className="w-2.5 h-2.5" /> Restore
                   </button>
@@ -176,30 +171,78 @@ function SectionRow({ section }: { section: PaperSection }) {
 }
 
 export function YourPaperTab({ projectId }: YourPaperTabProps) {
-  const sections = paperByProject[projectId] ?? [];
+  const [sections, setSections] = useState<PaperSection[]>(
+    () => paperByProject[projectId] ?? []
+  );
+  const [modalOpen, setModalOpen] = useState(false);
+  const [activeSectionId, setActiveSectionId] = useState<string | null>(null);
+
+  const activeSection = sections.find(s => s.id === activeSectionId);
+  const nextVersion = activeSection ? activeSection.versions.length + 1 : 1;
   const filled = sections.filter(s => s.versions.length > 0).length;
+
+  const openModal = (sectionId: string) => {
+    setActiveSectionId(sectionId);
+    setModalOpen(true);
+  };
+
+  const handleAdd = (version: PaperVersion) => {
+    setSections(prev =>
+      prev.map(s =>
+        s.id === activeSectionId ? { ...s, versions: [version, ...s.versions] } : s
+      )
+    );
+    toast.success(`v${version.versionNumber} added to ${activeSection?.title ?? 'section'}`);
+  };
+
+  const handleRestore = (sectionId: string, version: PaperVersion) => {
+    setSections(prev =>
+      prev.map(s => {
+        if (s.id !== sectionId) return s;
+        const others = s.versions.filter(v => v.versionNumber !== version.versionNumber);
+        return { ...s, versions: [version, ...others] };
+      })
+    );
+    toast.success(`Restored to v${version.versionNumber}`);
+  };
 
   return (
     <div className="space-y-4">
-      {/* Summary */}
       <div className="flex items-center justify-between">
         <p className="text-xs text-gray-400">
           {filled} of {sections.length} sections have content
         </p>
         <button
-          onClick={() => toast.info('Add section coming soon.')}
+          onClick={() => {
+            const first = sections.find(s => s.versions.length === 0) ?? sections[0];
+            if (first) openModal(first.id);
+          }}
           className="flex items-center gap-1.5 text-xs text-blue-600 hover:text-blue-700 border border-blue-200 rounded-lg px-3 py-1.5 hover:bg-blue-50 transition-colors"
         >
           <Plus className="w-3 h-3" /> Add version
         </button>
       </div>
 
-      {/* Section list */}
       <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
         {sections.map(section => (
-          <SectionRow key={section.id} section={section} />
+          <SectionRow
+            key={section.id}
+            section={section}
+            onAddVersion={openModal}
+            onRestore={handleRestore}
+          />
         ))}
       </div>
+
+      {activeSection && (
+        <AddVersionModal
+          isOpen={modalOpen}
+          sectionTitle={activeSection.title}
+          nextVersion={nextVersion}
+          onClose={() => setModalOpen(false)}
+          onAdd={handleAdd}
+        />
+      )}
     </div>
   );
 }

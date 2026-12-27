@@ -127,10 +127,7 @@ export function ProjectLibrary() {
   };
 
   const handleHomeClick = () => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-    setIsSearchOpen(false);
-    handleClearFilters();
-    setViewMode('all');
+    navigate('/');
   };
 
   const fields = [...new Set(projectList.map(p => p.field))].sort();

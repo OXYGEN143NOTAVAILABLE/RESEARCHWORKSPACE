@@ -269,7 +269,7 @@ export function ProjectWorkspace() {
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
           <p className="text-gray-500 mb-4">Project not found.</p>
-          <button onClick={() => navigate('/')} className="text-sm text-blue-600 hover:underline">
+          <button onClick={() => navigate('/projects')} className="text-sm text-blue-600 hover:underline">
             Back to Projects
           </button>
         </div>
@@ -286,7 +286,7 @@ export function ProjectWorkspace() {
         {/* Back + header */}
         <div className="py-5 space-y-4">
           <button
-            onClick={() => navigate('/')}
+            onClick={() => navigate('/projects')}
             className="flex items-center gap-1.5 text-sm text-gray-400 hover:text-gray-600 transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
