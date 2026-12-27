@@ -3,11 +3,8 @@ import { useNavigate } from 'react-router';
 import {
   Plus, Upload, Search, ArrowRight, ChevronRight,
   Clock, CheckCircle2, Circle, AlertCircle, Activity,
-  FileText, BookOpen, Library, Link2,
+  FileText, BookOpen,
 } from 'lucide-react';
-import { libraryItems } from '../data/library';
-import { TopNav } from './TopNav';
-import { ProfileModal } from './ProfileModal';
 import { CreateProjectModal, CreateProjectData } from './CreateProjectModal';
 import { projects as initialProjects, ResearchProject, MY_STUDENT } from '../data/projects';
 import { tasksByProject, Task } from '../data/tasks';
@@ -82,11 +79,9 @@ const SECTION_SHORT: Record<string, string> = {
 
 function QuickActions({
   onNewProject,
-  onLibrary,
   onSearch,
 }: {
   onNewProject: () => void;
-  onLibrary: () => void;
   onSearch: () => void;
 }) {
   return (
@@ -98,18 +93,11 @@ function QuickActions({
         <Plus className="w-4 h-4" /> New Project
       </button>
       <button
-        onClick={onLibrary}
-        className="flex items-center gap-2 px-4 py-2.5 bg-white hover:bg-gray-50 text-gray-700 text-sm font-medium rounded-xl border border-gray-200 transition-colors"
-      >
-        <Library className="w-4 h-4 text-indigo-400" /> Personal Library
-      </button>
-      <button
         onClick={onSearch}
         className="flex items-center gap-2 px-4 py-2.5 bg-white hover:bg-gray-50 text-gray-500 text-sm rounded-xl border border-gray-200 transition-colors"
       >
         <Search className="w-3.5 h-3.5" />
         <span className="text-xs">Search projects</span>
-        <kbd className="ml-1 text-[10px] font-mono bg-gray-100 text-gray-400 px-1.5 py-0.5 rounded">⌘K</kbd>
       </button>
     </div>
   );
@@ -444,66 +432,11 @@ function TeamActivity({
   );
 }
 
-// ─── personal library snippet ─────────────────────────────────────────────────
-
-function RecentLibrary({ onViewAll }: { onViewAll: () => void }) {
-  const recent = libraryItems.slice(0, 4);
-
-  const itemIcon = (type: string, fileType?: string) => {
-    if (type === 'link') return <Link2 className="w-3.5 h-3.5 text-indigo-400" />;
-    if (fileType === 'DOCX') return <FileText className="w-3.5 h-3.5 text-blue-400" />;
-    return <FileText className="w-3.5 h-3.5 text-red-400" />;
-  };
-
-  const itemBg = (type: string) =>
-    type === 'link' ? 'bg-indigo-50' : type === 'file' ? 'bg-gray-100' : 'bg-red-50';
-
-  return (
-    <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden">
-      <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
-        <div className="flex items-center gap-2">
-          <Library className="w-4 h-4 text-indigo-400" />
-          <h3 className="text-sm font-semibold text-gray-700">Personal Library</h3>
-          <span className="text-[10px] text-gray-400 font-normal">{libraryItems.length} saved</span>
-        </div>
-        <button
-          onClick={onViewAll}
-          className="text-xs text-blue-600 hover:text-blue-700 font-medium flex items-center gap-1 transition-colors"
-        >
-          View all <ArrowRight className="w-3 h-3" />
-        </button>
-      </div>
-      <div className="divide-y divide-gray-50">
-        {recent.map(item => (
-          <button
-            key={item.id}
-            onClick={onViewAll}
-            className="w-full flex items-start gap-2.5 px-4 py-2.5 hover:bg-gray-50 transition-colors text-left group"
-          >
-            <div className={`w-6 h-6 rounded-md flex items-center justify-center flex-none mt-0.5 ${itemBg(item.type)}`}>
-              {itemIcon(item.type, item.fileType)}
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-xs font-medium text-gray-700 truncate group-hover:text-blue-600 transition-colors">
-                {item.title}
-              </p>
-              {item.why && (
-                <p className="text-[10px] text-gray-400 truncate italic">{item.why}</p>
-              )}
-            </div>
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 // ─── main ────────────────────────────────────────────────────────────────────
 
 export function HomePage() {
   const navigate = useNavigate();
   const [projectList, setProjectList] = React.useState(initialProjects);
-  const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
 
   const myProjects = projectList.filter(p =>
@@ -542,9 +475,7 @@ export function HomePage() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <TopNav onProfileClick={() => setIsProfileOpen(true)} />
-
-      <main className="pt-20 pb-12 px-4 sm:px-6 max-w-7xl mx-auto">
+      <main className="py-8 px-6 max-w-5xl mx-auto">
         <div className="space-y-5">
 
           {/* Greeting */}
@@ -562,7 +493,6 @@ export function HomePage() {
             </div>
             <QuickActions
               onNewProject={() => setIsCreateOpen(true)}
-              onLibrary={() => navigate('/library')}
               onSearch={() => navigate('/projects')}
             />
           </div>
@@ -604,16 +534,12 @@ export function HomePage() {
               {/* Team Activity */}
               <TeamActivity myProjects={myProjects} />
 
-              {/* Personal Library snippet */}
-              <RecentLibrary onViewAll={() => navigate('/library')} />
-
             </div>
           </div>
 
         </div>
       </main>
 
-      <ProfileModal isOpen={isProfileOpen} onClose={() => setIsProfileOpen(false)} />
       <CreateProjectModal
         isOpen={isCreateOpen}
         onClose={() => setIsCreateOpen(false)}

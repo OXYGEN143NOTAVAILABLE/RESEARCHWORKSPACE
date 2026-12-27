@@ -5,8 +5,6 @@ import {
   Activity, Clock, ChevronRight, LayoutGrid, Circle,
   CheckCircle2, AlertCircle, Eye, ChevronDown, FolderOpen, Inbox,
 } from 'lucide-react';
-import { TopNav } from './TopNav';
-import { ProfileModal } from './ProfileModal';
 import { YourPaperTab } from './YourPaperTab';
 import { ResourcesTab } from './ResourcesTab';
 import { TasksTab } from './TasksTab';
@@ -74,7 +72,6 @@ function OverviewTab({ projectId, onTabChange }: { projectId: number; onTabChang
 
   return (
     <div className="space-y-5">
-
       {/* Stats row */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {[
@@ -119,24 +116,18 @@ function OverviewTab({ projectId, onTabChange }: { projectId: number; onTabChang
 
       {/* Two-column content */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-
         {/* Paper sections */}
         <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
           <div className="flex items-center justify-between px-4 pt-4 pb-3 border-b border-gray-100">
             <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Your Paper</p>
-            <button
-              onClick={() => onTabChange('paper')}
-              className="text-xs text-blue-600 hover:text-blue-700 flex items-center gap-0.5 transition-colors"
-            >
+            <button onClick={() => onTabChange('paper')} className="text-xs text-blue-600 hover:text-blue-700 flex items-center gap-0.5 transition-colors">
               View all <ChevronRight className="w-3 h-3" />
             </button>
           </div>
           {filledSections.length === 0 ? (
             <div className="px-4 py-8 text-center">
               <p className="text-xs text-gray-400">No sections uploaded yet.</p>
-              <button onClick={() => onTabChange('paper')} className="mt-2 text-xs text-blue-600 hover:underline">
-                Go to Paper tab →
-              </button>
+              <button onClick={() => onTabChange('paper')} className="mt-2 text-xs text-blue-600 hover:underline">Go to Paper tab →</button>
             </div>
           ) : (
             <div className="divide-y divide-gray-50">
@@ -149,10 +140,7 @@ function OverviewTab({ projectId, onTabChange }: { projectId: number; onTabChang
                     className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 cursor-pointer transition-colors group"
                   >
                     <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-none ${v.type === 'link' ? 'bg-indigo-50' : 'bg-gray-100'}`}>
-                      {v.type === 'link'
-                        ? <Link2 className="w-3.5 h-3.5 text-indigo-400" />
-                        : <FileText className="w-3.5 h-3.5 text-gray-400" />
-                      }
+                      {v.type === 'link' ? <Link2 className="w-3.5 h-3.5 text-indigo-400" /> : <FileText className="w-3.5 h-3.5 text-gray-400" />}
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="text-sm text-gray-800 font-medium truncate group-hover:text-blue-600 transition-colors">{s.title}</p>
@@ -170,32 +158,21 @@ function OverviewTab({ projectId, onTabChange }: { projectId: number; onTabChang
         <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
           <div className="flex items-center justify-between px-4 pt-4 pb-3 border-b border-gray-100">
             <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Current Tasks</p>
-            <button
-              onClick={() => onTabChange('tasks')}
-              className="text-xs text-blue-600 hover:text-blue-700 flex items-center gap-0.5 transition-colors"
-            >
+            <button onClick={() => onTabChange('tasks')} className="text-xs text-blue-600 hover:text-blue-700 flex items-center gap-0.5 transition-colors">
               View all <ChevronRight className="w-3 h-3" />
             </button>
           </div>
           {tasks.length === 0 ? (
-            <div className="px-4 py-8 text-center">
-              <p className="text-xs text-gray-400">No tasks yet.</p>
-            </div>
+            <div className="px-4 py-8 text-center"><p className="text-xs text-gray-400">No tasks yet.</p></div>
           ) : (
             <div className="divide-y divide-gray-50">
               {tasks.map(task => {
                 const cfg = taskStatusConfig[task.status];
                 return (
-                  <div
-                    key={task.id}
-                    onClick={() => onTabChange('tasks')}
-                    className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 cursor-pointer transition-colors"
-                  >
+                  <div key={task.id} onClick={() => onTabChange('tasks')} className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 cursor-pointer transition-colors">
                     <div className="flex-none">{cfg?.icon}</div>
                     <div className="flex-1 min-w-0">
-                      <p className={`text-sm truncate ${task.status === 'Completed' ? 'text-gray-400 line-through' : 'text-gray-800'}`}>
-                        {task.title}
-                      </p>
+                      <p className={`text-sm truncate ${task.status === 'Completed' ? 'text-gray-400 line-through' : 'text-gray-800'}`}>{task.title}</p>
                       <p className="text-xs text-gray-400">{task.assignee.split(' ')[0]} · {task.due}</p>
                     </div>
                     <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full flex-none whitespace-nowrap ${cfg?.chip ?? 'bg-gray-100 text-gray-500'}`}>
@@ -213,10 +190,7 @@ function OverviewTab({ projectId, onTabChange }: { projectId: number; onTabChang
       <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
         <div className="flex items-center justify-between px-4 pt-4 pb-3 border-b border-gray-100">
           <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Recent Activity</p>
-          <button
-            onClick={() => onTabChange('activity')}
-            className="text-xs text-blue-600 hover:text-blue-700 flex items-center gap-0.5 transition-colors"
-          >
+          <button onClick={() => onTabChange('activity')} className="text-xs text-blue-600 hover:text-blue-700 flex items-center gap-0.5 transition-colors">
             View all <ChevronRight className="w-3 h-3" />
           </button>
         </div>
@@ -241,7 +215,6 @@ function OverviewTab({ projectId, onTabChange }: { projectId: number; onTabChang
 export function ProjectWorkspace() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const [isProfileOpen, setIsProfileOpen] = useState(false);
   const initialTab = new URLSearchParams(window.location.search).get('tab') ?? 'overview';
   const [activeTab, setActiveTab] = useState(initialTab);
   const [switcherOpen, setSwitcherOpen] = useState(false);
@@ -253,9 +226,7 @@ export function ProjectWorkspace() {
 
   useEffect(() => {
     function handler(e: MouseEvent) {
-      if (switcherRef.current && !switcherRef.current.contains(e.target as Node)) {
-        setSwitcherOpen(false);
-      }
+      if (switcherRef.current && !switcherRef.current.contains(e.target as Node)) setSwitcherOpen(false);
     }
     document.addEventListener('mousedown', handler);
     return () => document.removeEventListener('mousedown', handler);
@@ -266,9 +237,7 @@ export function ProjectWorkspace() {
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
           <p className="text-gray-500 mb-4">Project not found.</p>
-          <button onClick={() => navigate('/projects')} className="text-sm text-blue-600 hover:underline">
-            Back to Projects
-          </button>
+          <button onClick={() => navigate('/projects')} className="text-sm text-blue-600 hover:underline">Back to Projects</button>
         </div>
       </div>
     );
@@ -276,115 +245,98 @@ export function ProjectWorkspace() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <TopNav onProfileClick={() => setIsProfileOpen(true)} />
+      <main className="max-w-6xl mx-auto px-6 pb-16">
 
-      {/* Field color accent band below nav */}
-      <div className={`fixed top-[57px] left-0 right-0 h-0.5 bg-gradient-to-r ${grad} z-30`} />
+        {/* Compact project header */}
+        <div className="flex items-center gap-3 pt-6 pb-3 flex-wrap">
 
-      <main className="pt-16 max-w-7xl mx-auto px-4 sm:px-6 pb-16">
-
-        {/* Breadcrumb + project switcher */}
-        <div className="flex items-center gap-1.5 pt-5 pb-4 text-sm min-w-0">
-          <button
-            onClick={() => navigate('/projects')}
-            className="flex items-center gap-1.5 text-gray-400 hover:text-gray-700 transition-colors flex-none"
-          >
-            <FolderOpen className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Projects</span>
-          </button>
-          <ChevronRight className="w-3.5 h-3.5 text-gray-300 flex-none" />
-
-          {/* Project name + switcher */}
-          <div className="relative min-w-0 flex-1" ref={switcherRef}>
+          {/* Breadcrumb + switcher */}
+          <div className="flex items-center gap-1.5 text-sm flex-none min-w-0">
             <button
-              onClick={() => setSwitcherOpen(p => !p)}
-              className="flex items-center gap-1.5 text-gray-800 font-medium hover:text-blue-600 transition-colors max-w-full group"
+              onClick={() => navigate('/projects')}
+              className="flex items-center gap-1 text-gray-400 hover:text-gray-700 transition-colors"
             >
-              <span className="truncate">{project.title}</span>
-              <ChevronDown className={`w-3.5 h-3.5 flex-none text-gray-400 group-hover:text-blue-500 transition-transform duration-150 ${switcherOpen ? 'rotate-180' : ''}`} />
+              <FolderOpen className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Projects</span>
             </button>
-
-            {switcherOpen && (
-              <div className="absolute left-0 top-full mt-2 w-72 bg-white rounded-xl shadow-lg border border-gray-200 py-1.5 z-50 overflow-hidden">
-                <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest px-3 pt-1 pb-2">Switch project</p>
-                {otherProjects.map(p => {
-                  const g = fieldGradient[p.field] ?? 'from-gray-400 to-gray-600';
-                  return (
-                    <button
-                      key={p.id}
-                      onClick={() => { navigate(`/project/${p.id}`); setSwitcherOpen(false); }}
-                      className="w-full flex items-center gap-3 px-3 py-2.5 hover:bg-gray-50 transition-colors text-left"
-                    >
-                      <div className={`w-6 h-6 rounded-lg bg-gradient-to-br ${g} flex items-center justify-center flex-none`}>
-                        <span className="text-[8px] font-bold text-white">
-                          {p.title.split(' ').slice(0, 2).map((w: string) => w[0]).join('')}
-                        </span>
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm text-gray-800 font-medium truncate">{p.title}</p>
-                        <p className="text-[10px] text-gray-400">{p.field} · {p.status}</p>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
+            <ChevronRight className="w-3.5 h-3.5 text-gray-300" />
+            <div className="relative min-w-0" ref={switcherRef}>
+              <button
+                onClick={() => setSwitcherOpen(p => !p)}
+                className="flex items-center gap-1 text-gray-800 font-semibold hover:text-blue-600 transition-colors"
+              >
+                <span className="truncate max-w-[160px] sm:max-w-xs">{project.title}</span>
+                <ChevronDown className={`w-3.5 h-3.5 text-gray-400 flex-none transition-transform duration-150 ${switcherOpen ? 'rotate-180' : ''}`} />
+              </button>
+              {switcherOpen && (
+                <div className="absolute left-0 top-full mt-2 w-72 bg-white rounded-xl shadow-lg border border-gray-200 py-1.5 z-50 overflow-hidden">
+                  <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest px-3 pt-1 pb-2">Switch project</p>
+                  {otherProjects.map(p => {
+                    const g = fieldGradient[p.field] ?? 'from-gray-400 to-gray-600';
+                    return (
+                      <button
+                        key={p.id}
+                        onClick={() => { navigate(`/project/${p.id}`); setSwitcherOpen(false); }}
+                        className="w-full flex items-center gap-3 px-3 py-2.5 hover:bg-gray-50 transition-colors text-left"
+                      >
+                        <div className={`w-6 h-6 rounded-lg bg-gradient-to-br ${g} flex items-center justify-center flex-none`}>
+                          <span className="text-[8px] font-bold text-white">
+                            {p.title.split(' ').slice(0, 2).map((w: string) => w[0]).join('')}
+                          </span>
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm text-gray-800 font-medium truncate">{p.title}</p>
+                          <p className="text-[10px] text-gray-400">{p.field} · {p.status}</p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </div>
-        </div>
 
-        {/* Project header card */}
-        <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden mb-5">
-          <div className={`h-1 bg-gradient-to-r ${grad}`} />
-          <div className="px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 mb-1">
-                <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${statusColors[project.status] ?? ''}`}>
-                  {project.status}
-                </span>
-                <span className="text-xs text-gray-400">{project.field}</span>
-              </div>
-              <h1 className="text-lg sm:text-xl font-semibold text-gray-800 leading-snug">
-                {project.title}
-              </h1>
-              <div className="flex items-center gap-3 mt-2">
-                <div className="flex-1 max-w-[200px] h-1.5 bg-gray-100 rounded-full overflow-hidden">
+          {/* Status + field */}
+          <span className={`text-xs font-medium px-2 py-0.5 rounded-full flex-none ${statusColors[project.status] ?? ''}`}>
+            {project.status}
+          </span>
+          <span className="text-xs text-gray-400 hidden sm:block">{project.field}</span>
+
+          <div className="flex-1" />
+
+          {/* Progress + members */}
+          <div className="flex items-center gap-3 flex-none">
+            <div className="hidden sm:flex flex-col items-end gap-1">
+              <div className="flex items-center gap-2">
+                <div className="w-20 h-1.5 bg-gray-100 rounded-full overflow-hidden">
                   <div className={`h-full bg-gradient-to-r ${grad} rounded-full`} style={{ width: `${project.progress}%` }} />
                 </div>
                 <span className="text-xs text-gray-500 font-medium">{project.progress}%</span>
-                <span className="text-xs text-gray-400 hidden sm:block">{project.currentMilestone}</span>
               </div>
+              <span className="text-[10px] text-gray-400">{project.currentMilestone}</span>
             </div>
-
-            <div className="flex items-center gap-2 flex-none">
-              <div className="flex -space-x-2">
-                {project.members.slice(0, 5).map(m => (
-                  <div
-                    key={m.name}
-                    title={m.name}
-                    className="w-7 h-7 rounded-full bg-indigo-100 border-2 border-white flex items-center justify-center"
-                  >
-                    <span className="text-[9px] font-semibold text-indigo-700">{m.initials}</span>
-                  </div>
-                ))}
-              </div>
-              <span className="text-xs text-gray-400 flex items-center gap-1">
-                <Users className="w-3 h-3" />
-                {project.members.length} · led by {project.leader.name.split(' ')[0]}
-              </span>
+            <div className="flex -space-x-1.5">
+              {project.members.slice(0, 5).map(m => (
+                <div key={m.name} title={m.name} className="w-7 h-7 rounded-full bg-indigo-100 border-2 border-white flex items-center justify-center">
+                  <span className="text-[9px] font-semibold text-indigo-700">{m.initials}</span>
+                </div>
+              ))}
             </div>
+            <span className="hidden sm:flex items-center gap-1 text-xs text-gray-400">
+              <Users className="w-3 h-3" />{project.members.length}
+            </span>
           </div>
         </div>
 
-        {/* Tabs */}
+        {/* Field color line + tabs */}
+        <div className={`h-0.5 bg-gradient-to-r ${grad} rounded-full`} />
         <div className="flex border-b border-gray-200 mb-6 overflow-x-auto">
           {navTabs.map(({ key, label, icon: Icon }) => (
             <button
               key={key}
               onClick={() => setActiveTab(key)}
               className={`flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium border-b-2 whitespace-nowrap transition-colors ${
-                activeTab === key
-                  ? 'border-blue-600 text-blue-600'
-                  : 'border-transparent text-gray-500 hover:text-gray-700'
+                activeTab === key ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700'
               }`}
             >
               <Icon className="w-3.5 h-3.5" />
@@ -401,8 +353,6 @@ export function ProjectWorkspace() {
         {activeTab === 'activity'  && <ActivityTab projectId={project.id} />}
         {activeTab === 'inbox'     && <InboxTab projectId={project.id} />}
       </main>
-
-      <ProfileModal isOpen={isProfileOpen} onClose={() => setIsProfileOpen(false)} />
     </div>
   );
 }

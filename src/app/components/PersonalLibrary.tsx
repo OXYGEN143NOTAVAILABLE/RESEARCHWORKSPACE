@@ -7,8 +7,6 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
-import { TopNav } from './TopNav';
-import { ProfileModal } from './ProfileModal';
 import { libraryItems as seed, LibraryItem, LibraryItemType } from '../data/library';
 import { projects } from '../data/projects';
 
@@ -299,7 +297,6 @@ export function PersonalLibrary() {
   const [items, setItems] = useState<LibraryItem[]>(seed);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<FilterKey>('all');
-  const [isProfileOpen, setIsProfileOpen] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
 
   const q = query.trim().toLowerCase();
@@ -340,9 +337,7 @@ export function PersonalLibrary() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <TopNav onProfileClick={() => setIsProfileOpen(true)} />
-
-      <main className="pt-20 pb-16 px-4 sm:px-6 max-w-4xl mx-auto">
+      <main className="py-8 px-6 max-w-4xl mx-auto">
         <div className="space-y-5">
 
           {/* Header */}
@@ -458,7 +453,6 @@ export function PersonalLibrary() {
         </div>
       </main>
 
-      <ProfileModal isOpen={isProfileOpen} onClose={() => setIsProfileOpen(false)} />
     </div>
   );
 }

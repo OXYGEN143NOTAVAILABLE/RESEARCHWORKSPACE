@@ -1,13 +1,10 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router';
-import { ArrowUpDown, Command, Plus, FolderOpen } from 'lucide-react';
+import { ArrowUpDown, Command, Plus, FolderOpen, ChevronRight, Search, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
-import { TopNav } from './TopNav';
-import { ProfileModal } from './ProfileModal';
 import { CreateProjectModal } from './CreateProjectModal';
 import { SearchPanel } from './SearchPanel';
-import { ProjectCard } from './ProjectCard';
 import { ProjectSkeletonCard } from './ProjectSkeletonCard';
 import { projects as initialProjects, ResearchProject, MY_STUDENT } from '../data/projects';
 
@@ -18,6 +15,76 @@ const statusFilters = [
   { key: 'On Hold',   label: 'On Hold',   active: 'bg-amber-500 text-white',  inactive: 'bg-white text-gray-700 border border-gray-200 hover:bg-amber-50' },
   { key: 'Completed', label: 'Completed', active: 'bg-gray-500 text-white',   inactive: 'bg-white text-gray-700 border border-gray-200 hover:bg-gray-100' },
 ];
+
+const statusColors: Record<string, string> = {
+  Active:    'bg-green-100 text-green-700',
+  Planning:  'bg-blue-100 text-blue-700',
+  'On Hold': 'bg-amber-100 text-amber-700',
+  Completed: 'bg-gray-100 text-gray-600',
+};
+
+const fieldGradient: Record<string, string> = {
+  'Computer Science':      'from-blue-500 to-indigo-600',
+  'Biology':               'from-emerald-500 to-green-600',
+  'Psychology':            'from-purple-500 to-violet-600',
+  'Engineering':           'from-orange-500 to-amber-600',
+  'Environmental Science': 'from-teal-500 to-cyan-600',
+  'Education':             'from-rose-400 to-pink-500',
+};
+
+function ProjectRow({ project, onClick }: { project: ResearchProject; onClick: () => void }) {
+  const grad = fieldGradient[project.field] ?? 'from-gray-400 to-gray-600';
+  return (
+    <button
+      onClick={onClick}
+      className="w-full flex items-center gap-4 px-5 py-4 hover:bg-gray-50 transition-colors group text-left"
+    >
+      {/* Field accent line */}
+      <div className={`w-0.5 h-10 rounded-full bg-gradient-to-b ${grad} flex-none`} />
+
+      {/* Title + meta */}
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-2 mb-0.5 flex-wrap">
+          <p className="text-sm font-semibold text-gray-800 group-hover:text-blue-600 transition-colors truncate">
+            {project.title}
+          </p>
+          <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full flex-none ${statusColors[project.status] ?? ''}`}>
+            {project.status}
+          </span>
+        </div>
+        <p className="text-xs text-gray-400 truncate">{project.field} · {project.lastUpdated}</p>
+      </div>
+
+      {/* Progress */}
+      <div className="hidden sm:flex flex-col items-end gap-1 flex-none w-20">
+        <div className="w-full h-1.5 bg-gray-100 rounded-full overflow-hidden">
+          <div className={`h-full bg-gradient-to-r ${grad} rounded-full transition-all`} style={{ width: `${project.progress}%` }} />
+        </div>
+        <span className="text-[10px] text-gray-400">{project.progress}%</span>
+      </div>
+
+      {/* Members */}
+      <div className="flex -space-x-1.5 flex-none">
+        {project.members.slice(0, 4).map(m => (
+          <div
+            key={m.name}
+            title={m.name}
+            className="w-6 h-6 rounded-full bg-indigo-100 border-2 border-white flex items-center justify-center"
+          >
+            <span className="text-[8px] font-semibold text-indigo-700">{m.initials}</span>
+          </div>
+        ))}
+        {project.members.length > 4 && (
+          <div className="w-6 h-6 rounded-full bg-gray-100 border-2 border-white flex items-center justify-center">
+            <span className="text-[8px] font-medium text-gray-500">+{project.members.length - 4}</span>
+          </div>
+        )}
+      </div>
+
+      <ChevronRight className="w-4 h-4 text-gray-300 group-hover:text-blue-400 flex-none transition-colors" />
+    </button>
+  );
+}
 
 export function ProjectLibrary() {
   const navigate = useNavigate();
@@ -30,7 +97,6 @@ export function ProjectLibrary() {
   }, []);
 
   const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [viewMode, setViewMode] = useState<'all' | 'mine'>('all');
   const [filterStatus, setFilterStatus] = useState('');
@@ -104,8 +170,6 @@ export function ProjectLibrary() {
     setFilterCategory('');
   };
 
-  const handleCreateProject = () => setIsCreateOpen(true);
-
   const handleProjectCreated = (data: { title: string; description: string; field: string; members: string[] }) => {
     const newProject: ResearchProject = {
       id: Date.now(),
@@ -125,12 +189,8 @@ export function ProjectLibrary() {
     toast.success('Project created', { description: `"${data.title}" is ready.` });
   };
 
-  const fields = [...new Set(projectList.map(p => p.field))].sort();
-
   return (
     <div className="min-h-screen bg-gray-50">
-      <TopNav onProfileClick={() => setIsProfileOpen(true)} />
-
       <SearchPanel
         isOpen={isSearchOpen}
         onClose={() => setIsSearchOpen(false)}
@@ -144,23 +204,22 @@ export function ProjectLibrary() {
         totalCount={baseList.length}
       />
 
-      <main className="pt-20 px-4 sm:px-6 pb-28 max-w-7xl mx-auto">
-        <div className="space-y-5">
+      <main className="py-8 px-6 max-w-5xl mx-auto space-y-5">
 
-          {/* Page header */}
-          <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
-            <div>
-              <h1 className="text-2xl sm:text-3xl font-semibold text-gray-800">Research Projects</h1>
-              <p className="text-gray-400 mt-0.5 text-sm">Organize, collaborate, and track your research.</p>
-            </div>
-
+        {/* Page header */}
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-semibold text-gray-800">Research Projects</h1>
+            <p className="text-sm text-gray-400 mt-0.5">Organize, collaborate, and track your research.</p>
+          </div>
+          <div className="flex items-center gap-2 flex-none">
             {/* View toggle */}
-            <div className="flex gap-1 bg-gray-100 rounded-xl p-1 self-start flex-none">
+            <div className="flex gap-1 bg-gray-100 rounded-xl p-1">
               {(['all', 'mine'] as const).map(mode => (
                 <button
                   key={mode}
                   onClick={() => setViewMode(mode)}
-                  className={`px-3 sm:px-4 py-1.5 text-xs sm:text-sm rounded-lg font-medium transition-all whitespace-nowrap ${
+                  className={`px-3 py-1.5 text-xs rounded-lg font-medium transition-all whitespace-nowrap ${
                     viewMode === mode ? 'bg-white shadow-sm text-gray-800' : 'text-gray-500 hover:text-gray-700'
                   }`}
                 >
@@ -168,124 +227,150 @@ export function ProjectLibrary() {
                 </button>
               ))}
             </div>
+            <button
+              onClick={() => setIsCreateOpen(true)}
+              className="flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition-colors shadow-sm"
+            >
+              <Plus className="w-4 h-4" /> New
+            </button>
           </div>
+        </div>
 
-          {/* Status filter chips */}
-          <div className="flex gap-2 flex-wrap">
-            {statusFilters.map(({ key, label, active, inactive }) => {
-              const isActive = filterStatus === key;
-              return (
-                <button
-                  key={label}
-                  onClick={() => setFilterStatus(isActive && key !== '' ? '' : key)}
-                  className={`flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-medium transition-all shadow-sm whitespace-nowrap ${isActive ? active : inactive}`}
-                >
-                  <span>{label}</span>
-                  <span className={`text-xs font-semibold ${isActive ? 'opacity-80' : 'text-gray-400'}`}>
-                    {counts[key as keyof typeof counts]}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Sort / count row */}
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-2">
-              <p className="text-xs text-gray-400">
-                {hasActiveFilters
-                  ? `${filteredProjects.length} of ${baseList.length} projects`
-                  : `${baseList.length} project${baseList.length !== 1 ? 's' : ''}`}
-              </p>
-              {hasActiveFilters && (
-                <button onClick={handleClearFilters} className="text-xs text-blue-600 hover:underline">
-                  Clear filters
-                </button>
-              )}
-            </div>
-            <div className="flex items-center gap-2">
+        {/* Status filter chips */}
+        <div className="flex gap-2 flex-wrap">
+          {statusFilters.map(({ key, label, active, inactive }) => {
+            const isActive = filterStatus === key;
+            return (
               <button
-                onClick={() => setIsSearchOpen(true)}
-                className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 text-xs text-gray-400 border border-gray-200 rounded-lg hover:bg-gray-100 transition-colors"
+                key={label}
+                onClick={() => setFilterStatus(isActive && key !== '' ? '' : key)}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium transition-all shadow-sm whitespace-nowrap ${isActive ? active : inactive}`}
               >
-                <Command className="w-3 h-3" />
-                <span>K</span>
-                <span className="ml-1 text-gray-300">·</span>
-                <span>Search</span>
+                {label}
+                <span className={`text-xs font-semibold ${isActive ? 'opacity-80' : 'text-gray-400'}`}>
+                  {counts[key as keyof typeof counts]}
+                </span>
               </button>
-              <ArrowUpDown className="w-3.5 h-3.5 text-gray-300" />
-              <select
-                value={sortBy}
-                onChange={e => setSortBy(e.target.value)}
-                className="text-xs bg-white border border-gray-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-700 cursor-pointer"
-              >
-                <option value="newest">Newest first</option>
-                <option value="oldest">Oldest first</option>
-                <option value="az">A → Z</option>
-                <option value="za">Z → A</option>
-                <option value="progress">By progress</option>
-              </select>
-            </div>
-          </div>
+            );
+          })}
+        </div>
 
-          {/* Project grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
-            {isLoading ? (
-              Array.from({ length: 6 }).map((_, i) => <ProjectSkeletonCard key={i} />)
-            ) : filteredProjects.length > 0 ? (
+        {/* Search + sort row */}
+        <div className="flex items-center gap-3">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+              placeholder="Search projects…"
+              className="w-full pl-9 pr-8 py-2 text-sm bg-white border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder:text-gray-400"
+            />
+            {searchQuery && (
+              <button onClick={() => setSearchQuery('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+          <button
+            onClick={() => setIsSearchOpen(true)}
+            className="hidden sm:flex items-center gap-1.5 px-3 py-2 text-xs text-gray-400 border border-gray-200 bg-white rounded-xl hover:bg-gray-50 transition-colors flex-none"
+            title="Advanced search (⌘K)"
+          >
+            <Command className="w-3 h-3" /><span>K</span>
+          </button>
+          <div className="flex items-center gap-1.5 flex-none">
+            <ArrowUpDown className="w-3.5 h-3.5 text-gray-300" />
+            <select
+              value={sortBy}
+              onChange={e => setSortBy(e.target.value)}
+              className="text-xs bg-white border border-gray-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-700 cursor-pointer"
+            >
+              <option value="newest">Newest</option>
+              <option value="oldest">Oldest</option>
+              <option value="az">A → Z</option>
+              <option value="za">Z → A</option>
+              <option value="progress">Progress</option>
+            </select>
+          </div>
+        </div>
+
+        {/* Count + clear */}
+        <div className="flex items-center gap-2">
+          <p className="text-xs text-gray-400">
+            {hasActiveFilters
+              ? `${filteredProjects.length} of ${baseList.length} projects`
+              : `${baseList.length} project${baseList.length !== 1 ? 's' : ''}`}
+          </p>
+          {hasActiveFilters && (
+            <button onClick={handleClearFilters} className="text-xs text-blue-600 hover:underline">
+              Clear filters
+            </button>
+          )}
+        </div>
+
+        {/* Project list */}
+        {isLoading ? (
+          <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden divide-y divide-gray-50">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <div key={i} className="px-5 py-4 flex items-center gap-4 animate-pulse">
+                <div className="w-0.5 h-10 bg-gray-200 rounded-full" />
+                <div className="flex-1 space-y-2">
+                  <div className="h-3.5 bg-gray-200 rounded w-48" />
+                  <div className="h-2.5 bg-gray-100 rounded w-32" />
+                </div>
+                <div className="w-20 h-1.5 bg-gray-100 rounded-full hidden sm:block" />
+                <div className="flex gap-1">
+                  {[0,1,2].map(j => <div key={j} className="w-6 h-6 rounded-full bg-gray-100" />)}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : filteredProjects.length > 0 ? (
+          <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden">
+            <div className="divide-y divide-gray-50">
               <AnimatePresence mode="popLayout">
                 {filteredProjects.map(project => (
                   <motion.div
                     key={project.id}
                     layout
-                    initial={{ opacity: 0, scale: 0.97 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.97 }}
-                    transition={{ duration: 0.18 }}
+                    initial={{ opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.15 }}
                   >
-                    <ProjectCard
+                    <ProjectRow
                       project={project}
                       onClick={() => navigate(`/project/${project.id}`)}
                     />
                   </motion.div>
                 ))}
               </AnimatePresence>
-            ) : (
-              <div className="col-span-full flex flex-col items-center justify-center py-20 text-center">
-                <div className="w-16 h-16 rounded-2xl bg-gray-100 flex items-center justify-center mb-5">
-                  <FolderOpen className="w-8 h-8 text-gray-400" />
-                </div>
-                <h3 className="font-semibold text-gray-700 mb-1.5">No projects found</h3>
-                <p className="text-sm text-gray-400 mb-6 max-w-xs">
-                  {searchQuery
-                    ? `No results for "${searchQuery}". Try different keywords.`
-                    : 'No projects match the current filters.'}
-                </p>
-                {hasActiveFilters && (
-                  <button
-                    onClick={handleClearFilters}
-                    className="px-4 py-2 text-sm text-blue-600 border border-blue-200 rounded-lg hover:bg-blue-50 transition-colors"
-                  >
-                    Clear all filters
-                  </button>
-                )}
-              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-col items-center justify-center py-20 text-center bg-white border border-gray-200 rounded-2xl">
+            <div className="w-12 h-12 rounded-2xl bg-gray-100 flex items-center justify-center mb-4">
+              <FolderOpen className="w-6 h-6 text-gray-400" />
+            </div>
+            <h3 className="font-semibold text-gray-700 mb-1">No projects found</h3>
+            <p className="text-sm text-gray-400 mb-4 max-w-xs">
+              {searchQuery
+                ? `No results for "${searchQuery}".`
+                : 'No projects match the current filters.'}
+            </p>
+            {hasActiveFilters && (
+              <button
+                onClick={handleClearFilters}
+                className="px-4 py-2 text-sm text-blue-600 border border-blue-200 rounded-lg hover:bg-blue-50 transition-colors"
+              >
+                Clear all filters
+              </button>
             )}
           </div>
-        </div>
+        )}
       </main>
 
-      {/* Simple + FAB */}
-      <button
-        onClick={handleCreateProject}
-        className="fixed bottom-8 right-8 w-14 h-14 rounded-full bg-blue-600 hover:bg-blue-700 active:scale-95 text-white shadow-lg hover:shadow-xl transition-all flex items-center justify-center z-30"
-        aria-label="New project"
-        title="New project"
-      >
-        <Plus className="w-6 h-6" />
-      </button>
-
-      <ProfileModal isOpen={isProfileOpen} onClose={() => setIsProfileOpen(false)} />
       <CreateProjectModal
         isOpen={isCreateOpen}
         onClose={() => setIsCreateOpen(false)}
