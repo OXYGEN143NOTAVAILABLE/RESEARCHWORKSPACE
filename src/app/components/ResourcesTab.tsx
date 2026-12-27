@@ -2,7 +2,8 @@ import React, { useState, useRef } from 'react';
 import { FileText, Link2, Plus, ExternalLink, Filter, FileSpreadsheet, Archive, FlaskConical, Search, X, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
-import { resourcesByProject, RESOURCE_CATEGORIES, Resource } from '../data/resources';
+import { RESOURCE_CATEGORIES, Resource } from '../data/resources';
+import { useResources } from '../context/AppStore';
 
 interface ResourcesTabProps {
   projectId: number;
@@ -95,7 +96,7 @@ function highlight(text: string, query: string): React.ReactNode {
 const defaultLink = { url: '', title: '', category: RESOURCE_CATEGORIES[0], description: '' };
 
 export function ResourcesTab({ projectId }: ResourcesTabProps) {
-  const [resources, setResources] = useState<Resource[]>(resourcesByProject[projectId] ?? []);
+  const [resources, setResources] = useResources(projectId);
   const [activeCategory, setActiveCategory] = useState('');
   const [query, setQuery] = useState('');
   const searchRef = useRef<HTMLInputElement>(null);

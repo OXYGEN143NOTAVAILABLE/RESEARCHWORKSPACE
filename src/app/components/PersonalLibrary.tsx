@@ -8,9 +8,10 @@ import {
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
 import {
-  libraryItems as seed, LibraryItem, LibraryItemType,
-  LibraryCategory, defaultCategories, CAT_COLOR_KEYS, CatColorKey,
+  LibraryItem, LibraryItemType,
+  LibraryCategory, CAT_COLOR_KEYS, CatColorKey,
 } from '../data/library';
+import { useLibraryItems, useLibraryCategories } from '../context/AppStore';
 import { projects } from '../data/projects';
 
 // ─── color styles ─────────────────────────────────────────────────────────────
@@ -587,10 +588,10 @@ const FILTERS = [
 type FilterKey = typeof FILTERS[number]['key'];
 
 export function PersonalLibrary() {
-  const [items, setItems] = useState<LibraryItem[]>(seed);
+  const [items, setItems] = useLibraryItems();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<FilterKey>('all');
-  const [categories, setCategories] = useState<LibraryCategory[]>(defaultCategories);
+  const [categories, setCategories] = useLibraryCategories();
   const [activeCategoryId, setActiveCategoryId] = useState<string | null>(null);
   const [showNewCat, setShowNewCat] = useState(false);
   const [newCatName, setNewCatName] = useState('');

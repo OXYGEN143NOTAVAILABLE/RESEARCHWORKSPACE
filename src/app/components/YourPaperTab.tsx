@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router';
 import { FileText, Link2, Plus, ChevronDown, RotateCcw, ExternalLink, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
-import { paperByProject, PaperSection, PaperVersion } from '../data/paper';
+import { PaperSection, PaperVersion } from '../data/paper';
+import { usePaperSections } from '../context/AppStore';
 import { AddVersionModal } from './AddVersionModal';
 
 interface YourPaperTabProps {
@@ -176,9 +177,7 @@ function SectionRow({ section, onAddVersion, onRestore, projectId }: SectionRowP
 }
 
 export function YourPaperTab({ projectId }: YourPaperTabProps) {
-  const [sections, setSections] = useState<PaperSection[]>(
-    () => paperByProject[projectId] ?? []
-  );
+  const [sections, setSections] = usePaperSections(projectId);
   const [modalOpen, setModalOpen] = useState(false);
   const [activeSectionId, setActiveSectionId] = useState<string | null>(null);
 

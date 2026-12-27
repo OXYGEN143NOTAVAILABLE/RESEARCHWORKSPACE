@@ -2,8 +2,9 @@ import React, { useState } from 'react';
 import { CheckCircle2, Circle, Clock, AlertCircle, Plus, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
-import { tasksByProject, Task, TaskStatus } from '../data/tasks';
+import { Task, TaskStatus } from '../data/tasks';
 import { MY_STUDENT } from '../data/projects';
+import { useTasks } from '../context/AppStore';
 
 const STATUS_FILTERS: Array<{ key: TaskStatus | ''; label: string }> = [
   { key: '',           label: 'All' },
@@ -92,7 +93,7 @@ const PRIORITIES = ['Low', 'Medium', 'High'] as const;
 const defaultNewTask = { title: '', priority: 'Medium' as const, due: '' };
 
 export function TasksTab({ projectId }: { projectId: number }) {
-  const [tasks, setTasks] = useState<Task[]>(tasksByProject[projectId] ?? []);
+  const [tasks, setTasks] = useTasks(projectId);
   const [filterStatus, setFilterStatus] = useState<TaskStatus | ''>('');
   const [addingTask, setAddingTask] = useState(false);
   const [newTask, setNewTask] = useState(defaultNewTask);

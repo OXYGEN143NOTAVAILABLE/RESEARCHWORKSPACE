@@ -6,7 +6,8 @@ import {
   MoreHorizontal, ExternalLink, ChevronRight, X,
   Lightbulb, Search, StickyNote, BookmarkCheck,
 } from 'lucide-react';
-import { inboxByProject, InboxItem, InboxItemType } from '../data/inbox';
+import { InboxItem, InboxItemType } from '../data/inbox';
+import { useInboxItems } from '../context/AppStore';
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
 
@@ -384,7 +385,7 @@ function InboxCard({
 // ─── main ─────────────────────────────────────────────────────────────────────
 
 export function InboxTab({ projectId }: { projectId: number }) {
-  const [items, setItems] = useState<InboxItem[]>(() => inboxByProject[projectId] ?? []);
+  const [items, setItems] = useInboxItems(projectId);
   const [query, setQuery] = useState('');
   const [tagFilter, setTagFilter] = useState('');
 
