@@ -3,6 +3,7 @@ import { Outlet } from 'react-router';
 import { Toaster } from './ui/sonner';
 import { Sidebar } from './Sidebar';
 import { Menu } from 'lucide-react';
+import { ProjectsProvider } from '../context/ProjectsContext';
 
 export function RootLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -34,9 +35,11 @@ export function RootLayout() {
       <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
       {/* Page content — clears fixed header */}
-      <div className="pt-14 min-h-screen">
-        <Outlet />
-      </div>
+      <ProjectsProvider>
+        <div className="pt-14 min-h-screen">
+          <Outlet />
+        </div>
+      </ProjectsProvider>
 
       <Toaster position="bottom-right" richColors closeButton />
     </div>

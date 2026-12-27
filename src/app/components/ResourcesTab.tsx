@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { FileText, Link2, Plus, ExternalLink, Filter, FileSpreadsheet, Archive, FlaskConical, Search, X } from 'lucide-react';
+import { FileText, Link2, Plus, ExternalLink, Filter, FileSpreadsheet, Archive, FlaskConical, Search, X, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
 import { resourcesByProject, RESOURCE_CATEGORIES, Resource } from '../data/resources';
@@ -92,11 +92,24 @@ function highlight(text: string, query: string): React.ReactNode {
   );
 }
 
+const defaultLink = { url: '', title: '', category: RESOURCE_CATEGORIES[0], description: '' };
+
 export function ResourcesTab({ projectId }: ResourcesTabProps) {
-  const all = resourcesByProject[projectId] ?? [];
+  const [resources, setResources] = useState<Resource[]>(resourcesByProject[projectId] ?? []);
   const [activeCategory, setActiveCategory] = useState('');
   const [query, setQuery] = useState('');
   const searchRef = useRef<HTMLInputElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Add-link modal state
+  const [linkModalOpen, setLinkModalOpen] = useState(false);
+  const [linkForm, setLinkForm] = useState(defaultLink);
+
+  // Upload-file modal state
+  const [uploadModalOpen, setUploadModalOpen] = useState(false);
+  const [uploadForm, setUploadForm] = useState({ title: '', category: RESOURCE_CATEGORIES[0], description: '', file: null as File | null });
+
+  const all = resources;
 
   const q = query.trim().toLowerCase();
 
@@ -173,13 +186,13 @@ export function ResourcesTab({ projectId }: ResourcesTabProps) {
 
         <div className="flex items-center gap-2">
           <button
-            onClick={() => toast.info('Add link coming soon.')}
+            onClick={() => { setLinkForm(defaultLink); setLinkModalOpen(true); }}
             className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-gray-600 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
           >
             <Link2 className="w-3 h-3" /> Add link
           </button>
           <button
-            onClick={() => toast.info('Upload file coming soon.')}
+            onClick={() => { setUploadForm({ title: '', category: RESOURCE_CATEGORIES[0], description: '', file: null }); setUploadModalOpen(true); }}
             className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-blue-600 border border-blue-200 rounded-lg hover:bg-blue-50 transition-colors"
           >
             <Plus className="w-3 h-3" /> Upload
@@ -239,5 +252,213 @@ export function ResourcesTab({ projectId }: ResourcesTabProps) {
         </div>
       )}
     </div>
+
+    {/* Add-link modal */}
+    <AnimatePresence>
+      {linkModalOpen && (
+        <>
+          <motion.div
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            onClick={() => setLinkModalOpen(false)}
+            className="fixed inset-0 bg-black/40 z-50"
+          />
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.96 }}
+            transition={{ type: 'spring', damping: 26, stiffness: 320 }}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none"
+          >
+            <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full pointer-events-auto overflow-hidden">
+              <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+                <h2 className="font-semibold text-gray-800 text-sm">Add Link</h2>
+                <button onClick={() => setLinkModalOpen(false)} className="text-gray-400 hover:text-gray-600 p-1 rounded-full hover:bg-gray-100 transition-colors">
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="px-6 py-4 space-y-3">
+                <div>
+                  <label className="block text-[11px] font-semibold text-gray-400 uppercase tracking-wide mb-1">URL <span className="text-blue-500">*</span></label>
+                  <input
+                    autoFocus
+                    type="url"
+                    value={linkForm.url}
+                    onChange={e => setLinkForm(f => ({ ...f, url: e.target.value }))}
+                    placeholder="https://…"
+                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-xl bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder:text-gray-400"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-gray-400 uppercase tracking-wide mb-1">Title</label>
+                  <input
+                    type="text"
+                    value={linkForm.title}
+                    onChange={e => setLinkForm(f => ({ ...f, title: e.target.value }))}
+                    placeholder="Auto-detected from URL if blank"
+                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-xl bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder:text-gray-400"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-gray-400 uppercase tracking-wide mb-1">Category</label>
+                  <select
+                    value={linkForm.category}
+                    onChange={e => setLinkForm(f => ({ ...f, category: e.target.value }))}
+                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-xl bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-700 cursor-pointer"
+                  >
+                    {RESOURCE_CATEGORIES.map(c => <option key={c}>{c}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-gray-400 uppercase tracking-wide mb-1">Notes</label>
+                  <textarea
+                    value={linkForm.description}
+                    onChange={e => setLinkForm(f => ({ ...f, description: e.target.value }))}
+                    placeholder="Why is this resource useful?"
+                    rows={2}
+                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-xl bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none placeholder:text-gray-400"
+                  />
+                </div>
+              </div>
+              <div className="flex justify-end gap-3 px-6 py-4 border-t border-gray-100">
+                <button onClick={() => setLinkModalOpen(false)} className="text-sm text-gray-500 hover:text-gray-700 px-4 py-2">Cancel</button>
+                <button
+                  disabled={!linkForm.url.trim()}
+                  onClick={() => {
+                    const url = linkForm.url.trim();
+                    let domain = '';
+                    try { domain = new URL(url).hostname.replace('www.', ''); } catch {}
+                    const newResource: Resource = {
+                      id: `res-${Date.now()}`,
+                      title: linkForm.title.trim() || domain || url,
+                      type: 'link',
+                      url,
+                      category: linkForm.category,
+                      addedBy: 'Maria Santos',
+                      addedAt: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+                      description: linkForm.description.trim() || undefined,
+                      favicon: `https://www.google.com/s2/favicons?domain=${domain}&sz=32`,
+                    };
+                    setResources(prev => [...prev, newResource]);
+                    setLinkModalOpen(false);
+                    toast.success('Link added');
+                  }}
+                  className="px-5 py-2 text-sm font-medium bg-blue-600 text-white rounded-xl hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors shadow-sm"
+                >
+                  Add Link
+                </button>
+              </div>
+            </div>
+          </motion.div>
+        </>
+      )}
+    </AnimatePresence>
+
+    {/* Upload-file modal */}
+    <AnimatePresence>
+      {uploadModalOpen && (
+        <>
+          <motion.div
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            onClick={() => setUploadModalOpen(false)}
+            className="fixed inset-0 bg-black/40 z-50"
+          />
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.96 }}
+            transition={{ type: 'spring', damping: 26, stiffness: 320 }}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none"
+          >
+            <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full pointer-events-auto overflow-hidden">
+              <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+                <h2 className="font-semibold text-gray-800 text-sm">Upload File</h2>
+                <button onClick={() => setUploadModalOpen(false)} className="text-gray-400 hover:text-gray-600 p-1 rounded-full hover:bg-gray-100 transition-colors">
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="px-6 py-4 space-y-3">
+                <div>
+                  <input ref={fileInputRef} type="file" className="hidden" onChange={e => {
+                    const f = e.target.files?.[0] ?? null;
+                    setUploadForm(prev => ({ ...prev, file: f, title: prev.title || (f?.name ?? '') }));
+                  }} />
+                  <button
+                    onClick={() => fileInputRef.current?.click()}
+                    className={`w-full border-2 border-dashed rounded-xl py-6 flex flex-col items-center gap-2 transition-colors ${
+                      uploadForm.file ? 'border-blue-300 bg-blue-50' : 'border-gray-200 hover:border-blue-300 hover:bg-blue-50/40'
+                    }`}
+                  >
+                    <Upload className={`w-5 h-5 ${uploadForm.file ? 'text-blue-500' : 'text-gray-300'}`} />
+                    <p className="text-sm text-gray-500">
+                      {uploadForm.file ? uploadForm.file.name : 'Click to choose a file'}
+                    </p>
+                    {uploadForm.file && (
+                      <p className="text-[11px] text-gray-400">{(uploadForm.file.size / 1024).toFixed(0)} KB</p>
+                    )}
+                  </button>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-gray-400 uppercase tracking-wide mb-1">Title</label>
+                  <input
+                    type="text"
+                    value={uploadForm.title}
+                    onChange={e => setUploadForm(f => ({ ...f, title: e.target.value }))}
+                    placeholder="Display name for this file"
+                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-xl bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder:text-gray-400"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-gray-400 uppercase tracking-wide mb-1">Category</label>
+                  <select
+                    value={uploadForm.category}
+                    onChange={e => setUploadForm(f => ({ ...f, category: e.target.value }))}
+                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-xl bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-700 cursor-pointer"
+                  >
+                    {RESOURCE_CATEGORIES.map(c => <option key={c}>{c}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-gray-400 uppercase tracking-wide mb-1">Notes</label>
+                  <textarea
+                    value={uploadForm.description}
+                    onChange={e => setUploadForm(f => ({ ...f, description: e.target.value }))}
+                    placeholder="What is this file for?"
+                    rows={2}
+                    className="w-full px-3 py-2 text-sm border border-gray-200 rounded-xl bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none placeholder:text-gray-400"
+                  />
+                </div>
+              </div>
+              <div className="flex justify-end gap-3 px-6 py-4 border-t border-gray-100">
+                <button onClick={() => setUploadModalOpen(false)} className="text-sm text-gray-500 hover:text-gray-700 px-4 py-2">Cancel</button>
+                <button
+                  disabled={!uploadForm.file}
+                  onClick={() => {
+                    const f = uploadForm.file!;
+                    const ext = f.name.split('.').pop()?.toUpperCase() ?? 'FILE';
+                    const newResource: Resource = {
+                      id: `res-${Date.now()}`,
+                      title: uploadForm.title.trim() || f.name,
+                      type: 'file',
+                      fileType: ext,
+                      url: '#',
+                      category: uploadForm.category,
+                      addedBy: 'Maria Santos',
+                      addedAt: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+                      description: uploadForm.description.trim() || undefined,
+                    };
+                    setResources(prev => [...prev, newResource]);
+                    setUploadModalOpen(false);
+                    toast.success('File uploaded', { description: newResource.title });
+                  }}
+                  className="px-5 py-2 text-sm font-medium bg-blue-600 text-white rounded-xl hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors shadow-sm"
+                >
+                  Upload
+                </button>
+              </div>
+            </div>
+          </motion.div>
+        </>
+      )}
+    </AnimatePresence>
   );
 }

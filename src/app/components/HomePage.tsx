@@ -6,8 +6,9 @@ import {
   FileText, BookOpen, Folder,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { CreateProjectModal, CreateProjectData } from './CreateProjectModal';
-import { projects as initialProjects, ResearchProject, MY_STUDENT } from '../data/projects';
+import { CreateProjectModal } from './CreateProjectModal';
+import { ResearchProject, MY_STUDENT } from '../data/projects';
+import { useProjects } from '../context/ProjectsContext';
 import { tasksByProject, Task } from '../data/tasks';
 import { paperByProject } from '../data/paper';
 import { activityByProject, ActivityType } from '../data/activity';
@@ -36,32 +37,32 @@ const FIELD_GRAD: Record<string, string> = {
 };
 
 const STATUS_COLORS: Record<string, string> = {
-  Active:    'bg-emerald-100 text-emerald-700',
+  Active:    'bg-green-100 text-green-700',
   Planning:  'bg-blue-100 text-blue-700',
   'On Hold': 'bg-amber-100 text-amber-700',
-  Completed: 'bg-gray-100 text-gray-500',
+  Completed: 'bg-gray-100 text-gray-600',
 };
 
 const TASK_STATUS_ICON: Record<string, React.ReactNode> = {
   'Pending':     <Circle className="w-3.5 h-3.5 text-gray-300" />,
   'In Progress': <Clock className="w-3.5 h-3.5 text-blue-400" />,
   'For Review':  <AlertCircle className="w-3.5 h-3.5 text-amber-400" />,
-  'Completed':   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />,
+  'Completed':   <CheckCircle2 className="w-3.5 h-3.5 text-green-500" />,
 };
 
-const PRIORITY_BORDER: Record<string, string> = {
-  High:   'border-l-red-400',
-  Medium: 'border-l-amber-300',
-  Low:    'border-l-transparent',
+const PRIORITY_DOT: Record<string, string> = {
+  High:   'bg-red-400',
+  Medium: 'bg-amber-400',
+  Low:    'bg-gray-300',
 };
 
 const ACTIVITY_ICON: Record<ActivityType, { bg: string; icon: React.ReactNode }> = {
-  upload:   { bg: 'bg-blue-50',    icon: <Upload className="w-3 h-3 text-blue-500" /> },
-  task:     { bg: 'bg-emerald-50', icon: <CheckCircle2 className="w-3 h-3 text-emerald-500" /> },
-  resource: { bg: 'bg-indigo-50',  icon: <BookOpen className="w-3 h-3 text-indigo-500" /> },
-  member:   { bg: 'bg-purple-50',  icon: <Plus className="w-3 h-3 text-purple-500" /> },
-  status:   { bg: 'bg-amber-50',   icon: <AlertCircle className="w-3 h-3 text-amber-500" /> },
-  comment:  { bg: 'bg-gray-100',   icon: <FileText className="w-3 h-3 text-gray-400" /> },
+  upload:   { bg: 'bg-blue-50',   icon: <Upload className="w-3 h-3 text-blue-500" /> },
+  task:     { bg: 'bg-green-50',  icon: <CheckCircle2 className="w-3 h-3 text-green-500" /> },
+  resource: { bg: 'bg-indigo-50', icon: <BookOpen className="w-3 h-3 text-indigo-500" /> },
+  member:   { bg: 'bg-purple-50', icon: <Plus className="w-3 h-3 text-purple-500" /> },
+  status:   { bg: 'bg-amber-50',  icon: <AlertCircle className="w-3 h-3 text-amber-500" /> },
+  comment:  { bg: 'bg-gray-100',  icon: <FileText className="w-3 h-3 text-gray-400" /> },
 };
 
 const SECTION_SHORT: Record<string, string> = {
@@ -90,7 +91,7 @@ function PanelHeader({
   return (
     <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
       <div className="flex items-center gap-1.5">
-        <Icon className="w-3.5 h-3.5 text-indigo-400" />
+        <Icon className="w-3.5 h-3.5 text-gray-400" />
         <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">{title}</p>
       </div>
       {right}
@@ -111,7 +112,7 @@ function QuickActions({
     <div className="flex gap-2 flex-wrap">
       <button
         onClick={onNewProject}
-        className="flex items-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-xl transition-colors shadow-sm"
+        className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-xl transition-colors shadow-sm"
       >
         <Plus className="w-4 h-4" /> New Project
       </button>
@@ -137,18 +138,19 @@ function StatsRow({
 }) {
   return (
     <div className="grid grid-cols-3 gap-3">
-      {/* Open tasks — dominant tile */}
-      <div className="bg-indigo-600 rounded-2xl px-5 py-4 flex items-center gap-4">
+      <div className="bg-white border border-gray-200 rounded-2xl px-4 py-3.5 flex items-center gap-3">
+        <div className="w-8 h-8 rounded-xl bg-blue-50 flex items-center justify-center flex-none">
+          <Circle className="w-4 h-4 text-blue-400" />
+        </div>
         <div className="min-w-0">
-          <p className="text-3xl font-bold text-white leading-none tabular-nums">{openTasks}</p>
-          <p className="text-xs font-medium text-indigo-200 mt-1.5 leading-none">open tasks</p>
+          <p className="text-xl font-bold text-gray-800 leading-none tabular-nums">{openTasks}</p>
+          <p className="text-[10px] text-gray-400 mt-1 leading-none">open tasks</p>
         </div>
       </div>
 
-      {/* Active projects */}
       <div className="bg-white border border-gray-200 rounded-2xl px-4 py-3.5 flex items-center gap-3">
-        <div className="w-8 h-8 rounded-xl bg-emerald-50 flex items-center justify-center flex-none">
-          <Activity className="w-4 h-4 text-emerald-500" />
+        <div className="w-8 h-8 rounded-xl bg-green-50 flex items-center justify-center flex-none">
+          <Activity className="w-4 h-4 text-green-500" />
         </div>
         <div className="min-w-0">
           <p className="text-xl font-bold text-gray-800 leading-none tabular-nums">{activeProjects}</p>
@@ -156,10 +158,9 @@ function StatsRow({
         </div>
       </div>
 
-      {/* Paper progress */}
       <div className="bg-white border border-gray-200 rounded-2xl px-4 py-3.5 flex items-center gap-3">
-        <div className="w-8 h-8 rounded-xl bg-violet-50 flex items-center justify-center flex-none">
-          <FileText className="w-4 h-4 text-violet-400" />
+        <div className="w-8 h-8 rounded-xl bg-indigo-50 flex items-center justify-center flex-none">
+          <FileText className="w-4 h-4 text-indigo-400" />
         </div>
         <div className="min-w-0">
           <p className="text-xl font-bold text-gray-800 leading-none tabular-nums">{paperPct}%</p>
@@ -188,36 +189,35 @@ function ContinueWorking({ project }: { project: ResearchProject }) {
   return (
     <button
       onClick={handleContinue}
-      className="w-full text-left bg-slate-900 hover:bg-slate-800 rounded-2xl overflow-hidden transition-all group shadow-sm shadow-slate-900/10"
+      className="w-full text-left bg-white border border-gray-200 rounded-2xl overflow-hidden hover:shadow-md hover:border-gray-300 transition-all group"
     >
-      {/* Field-color accent bar */}
-      <div className={`h-[3px] bg-gradient-to-r ${grad}`} />
-      <div className="p-5 flex items-start gap-4">
-        <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${grad} flex items-center justify-center flex-none opacity-90`}>
-          <Clock className="w-[18px] h-[18px] text-white" />
+      <div className={`h-1 bg-gradient-to-r ${grad}`} />
+      <div className="p-4 flex items-start gap-4">
+        <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${grad} flex items-center justify-center flex-none shadow-sm`}>
+          <Clock className="w-4.5 h-4.5 text-white" />
         </div>
         <div className="flex-1 min-w-0">
-          <p className="text-[10px] font-semibold text-slate-500 uppercase tracking-widest mb-1">Continue Working</p>
-          <p className="text-sm font-semibold text-white truncate">{project.title}</p>
+          <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest mb-1">Continue Working</p>
+          <p className="text-sm font-semibold text-gray-800 truncate">{project.title}</p>
           {lastFilled && current ? (
-            <p className="text-xs text-slate-400 mt-0.5">
+            <p className="text-xs text-gray-500 mt-0.5">
               {lastFilled.title}
-              <span className="text-slate-500"> · v{current.versionNumber} · {current.uploadedAt}</span>
+              <span className="text-gray-400"> · v{current.versionNumber} · {current.uploadedAt}</span>
             </p>
           ) : (
-            <p className="text-xs text-slate-500 mt-0.5">No sections uploaded yet — start your paper</p>
+            <p className="text-xs text-gray-400 mt-0.5">No sections uploaded yet — start your paper</p>
           )}
-          <div className="flex items-center gap-3 mt-3">
-            <div className="flex-1 h-[3px] bg-slate-700 rounded-full overflow-hidden">
+          <div className="flex items-center gap-3 mt-2.5">
+            <div className="flex-1 h-1 bg-gray-100 rounded-full overflow-hidden">
               <div
-                className={`h-full bg-gradient-to-r ${grad} rounded-full transition-all`}
+                className="h-full bg-blue-400 rounded-full transition-all"
                 style={{ width: `${project.progress}%` }}
               />
             </div>
-            <span className="text-[10px] font-medium text-slate-400 flex-none">{project.progress}%</span>
+            <span className="text-[10px] font-medium text-gray-500 flex-none">{project.progress}%</span>
           </div>
         </div>
-        <ArrowRight className="w-4 h-4 text-slate-600 group-hover:text-white group-hover:translate-x-0.5 transition-all flex-none mt-1" />
+        <ArrowRight className="w-4 h-4 text-gray-300 group-hover:text-blue-500 group-hover:translate-x-0.5 transition-all flex-none mt-1" />
       </div>
     </button>
   );
@@ -251,7 +251,7 @@ function OpenTasks({
 
       {open.length === 0 ? (
         <div className="py-10 text-center">
-          <CheckCircle2 className="w-8 h-8 text-emerald-200 mx-auto mb-2" />
+          <CheckCircle2 className="w-8 h-8 text-green-200 mx-auto mb-2" />
           <p className="text-sm font-medium text-gray-500">All caught up!</p>
           <p className="text-xs text-gray-400">No open tasks right now.</p>
         </div>
@@ -266,10 +266,11 @@ function OpenTasks({
               <div key={key}>
                 <button
                   onClick={() => toggle(key)}
-                  className={`w-full flex items-center gap-3 px-4 py-3 transition-colors text-left group border-l-2 ${PRIORITY_BORDER[task.priority]} ${
+                  className={`w-full flex items-center gap-3 px-4 py-3 transition-colors text-left group ${
                     isExpanded ? 'bg-gray-50' : 'hover:bg-gray-50'
                   }`}
                 >
+                  <span className={`w-1.5 h-1.5 rounded-full flex-none ${PRIORITY_DOT[task.priority]}`} />
                   <span className="flex-none">{TASK_STATUS_ICON[task.status]}</span>
                   <span className={`flex-1 text-sm truncate transition-colors ${
                     isExpanded ? 'text-gray-900 font-medium' : 'text-gray-700 group-hover:text-gray-900'
@@ -288,7 +289,7 @@ function OpenTasks({
                     {task.due}
                   </span>
                   <ChevronRight className={`w-3.5 h-3.5 flex-none transition-all duration-150 ${
-                    isExpanded ? 'rotate-90 text-indigo-400' : 'text-gray-300 group-hover:text-gray-400'
+                    isExpanded ? 'rotate-90 text-blue-400' : 'text-gray-300 group-hover:text-gray-400'
                   }`} />
                 </button>
 
@@ -302,7 +303,7 @@ function OpenTasks({
                       transition={{ duration: 0.15 }}
                       className="overflow-hidden"
                     >
-                      <div className="px-4 pb-3 pt-2.5 bg-indigo-50/40 border-t border-indigo-100/60 space-y-2.5">
+                      <div className="px-4 pb-3 pt-2 bg-gray-50/80 border-t border-gray-100 space-y-2.5">
                         {task.description && (
                           <p className="text-xs text-gray-500 leading-relaxed">{task.description}</p>
                         )}
@@ -329,7 +330,7 @@ function OpenTasks({
                         </div>
                         <button
                           onClick={(e) => { e.stopPropagation(); navigate(`/project/${task.projectId}?tab=tasks`); }}
-                          className="flex items-center gap-1 text-[11px] text-indigo-600 hover:text-indigo-700 font-medium transition-colors"
+                          className="flex items-center gap-1 text-[11px] text-blue-600 hover:text-blue-700 font-medium transition-colors"
                         >
                           Go to project tasks <ChevronRight className="w-3 h-3" />
                         </button>
@@ -346,7 +347,7 @@ function OpenTasks({
       {allOpen.length > 7 && (
         <button
           onClick={() => setShowAll(p => !p)}
-          className="w-full py-2.5 text-xs text-indigo-600 hover:text-indigo-700 border-t border-gray-100 hover:bg-indigo-50/40 transition-colors"
+          className="w-full py-2.5 text-xs text-blue-600 hover:text-blue-700 border-t border-gray-100 hover:bg-blue-50 transition-colors"
         >
           {showAll ? 'Show fewer ↑' : `View all ${allOpen.length} open tasks ↓`}
         </button>
@@ -370,7 +371,7 @@ function SectionMap({ project }: { project: ResearchProject }) {
         right={
           <button
             onClick={() => navigate(`/project/${project.id}?tab=paper`)}
-            className="flex items-center gap-1 text-[10px] text-indigo-600 hover:text-indigo-700 transition-colors font-medium"
+            className="flex items-center gap-1 text-[10px] text-blue-600 hover:text-blue-700 transition-colors"
           >
             Open <ChevronRight className="w-3 h-3" />
           </button>
@@ -390,7 +391,7 @@ function SectionMap({ project }: { project: ResearchProject }) {
                 onClick={() => navigate(`/project/${project.id}?tab=paper`)}
                 title={section.title}
                 className={`relative rounded-xl overflow-hidden transition-all text-left group ${
-                  filled ? 'hover:shadow-sm hover:scale-[1.02]' : ''
+                  filled ? 'hover:shadow-sm hover:scale-[1.02]' : 'hover:border-gray-300'
                 }`}
               >
                 {filled ? (
@@ -402,9 +403,9 @@ function SectionMap({ project }: { project: ResearchProject }) {
                     )}
                   </div>
                 ) : (
-                  <div className="border-2 border-dashed border-gray-200 rounded-xl p-2.5 flex flex-col items-center justify-center min-h-[58px] hover:border-indigo-200 hover:bg-indigo-50/40 transition-colors">
-                    <Plus className="w-3 h-3 text-gray-300 group-hover:text-indigo-400 transition-colors" />
-                    <p className="text-[9px] text-gray-400 mt-1 text-center leading-tight group-hover:text-indigo-500">{label}</p>
+                  <div className="border-2 border-dashed border-gray-200 rounded-xl p-2.5 flex flex-col items-center justify-center min-h-[58px] hover:border-blue-200 hover:bg-blue-50 transition-colors">
+                    <Plus className="w-3 h-3 text-gray-300 group-hover:text-blue-400 transition-colors" />
+                    <p className="text-[9px] text-gray-400 mt-1 text-center leading-tight group-hover:text-blue-500">{label}</p>
                   </div>
                 )}
               </button>
@@ -423,7 +424,7 @@ function SectionMap({ project }: { project: ResearchProject }) {
               {sections.length - filledCount} empty
             </span>
           </div>
-          <span className="text-[10px] font-semibold text-gray-600">{pct}%</span>
+          <span className="text-[10px] font-medium text-gray-500">{pct}% complete</span>
         </div>
       </div>
     </div>
@@ -446,7 +447,7 @@ function MyProjects({
         right={
           <button
             onClick={() => navigate('/projects')}
-            className="flex items-center gap-1 text-[10px] text-indigo-600 hover:text-indigo-700 transition-colors font-medium"
+            className="flex items-center gap-1 text-[10px] text-blue-600 hover:text-blue-700 transition-colors"
           >
             All <ChevronRight className="w-3 h-3" />
           </button>
@@ -475,7 +476,7 @@ function MyProjects({
                 </div>
                 <div className="flex items-center gap-2 mt-1">
                   <div className="flex-1 h-1 bg-gray-100 rounded-full overflow-hidden max-w-[80px]">
-                    <div className="h-full bg-indigo-400 rounded-full" style={{ width: `${proj.progress}%` }} />
+                    <div className="h-full bg-blue-400 rounded-full" style={{ width: `${proj.progress}%` }} />
                   </div>
                   <span className="text-[10px] text-gray-400">{proj.progress}%</span>
                   {tasks.length > 0 && (
@@ -484,7 +485,7 @@ function MyProjects({
                 </div>
               </div>
 
-              <ChevronRight className="w-3.5 h-3.5 text-gray-300 group-hover:text-indigo-400 transition-colors flex-none" />
+              <ChevronRight className="w-3.5 h-3.5 text-gray-300 group-hover:text-blue-400 transition-colors flex-none" />
             </button>
           );
         })}
@@ -546,7 +547,7 @@ function TeamActivity({ myProjects }: { myProjects: ResearchProject[] }) {
 
 export function HomePage() {
   const navigate = useNavigate();
-  const [projectList, setProjectList] = React.useState(initialProjects);
+  const { projects: projectList, addProject } = useProjects();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
 
   const myProjects = projectList.filter(p =>
@@ -564,23 +565,9 @@ export function HomePage() {
   const activeCount = myProjects.filter(p => p.status === 'Active').length;
   const paperPct = activeProject?.progress ?? 0;
 
-  const handleConfirmCreate = (data: CreateProjectData) => {
-    const newProject: ResearchProject = {
-      id: Date.now(),
-      title: data.title,
-      description: data.description || 'No description provided.',
-      field: data.field,
-      status: 'Planning',
-      progress: 0,
-      members: [MY_STUDENT],
-      leader: MY_STUDENT,
-      lastUpdated: 'Just now',
-      createdDate: new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }),
-      currentMilestone: 'Research Proposal',
-      taskStats: { total: 0, completed: 0 },
-    };
-    setProjectList(prev => [newProject, ...prev]);
-    toast.success('Project created', { description: data.title });
+  const handleConfirmCreate = (data: { title: string; description: string; field: string; members: string[] }) => {
+    const newProject = addProject(data);
+    toast.success('Project created', { description: newProject.title });
   };
 
   return (
@@ -591,8 +578,8 @@ export function HomePage() {
           {/* Greeting */}
           <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
             <div>
-              <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-widest">{TODAY}</p>
-              <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 mt-1">
+              <p className="text-xs text-gray-400">{TODAY}</p>
+              <h1 className="text-2xl sm:text-3xl font-semibold text-gray-800 mt-0.5">
                 {greeting()}, {MY_STUDENT.name.split(' ')[0]}
               </h1>
             </div>

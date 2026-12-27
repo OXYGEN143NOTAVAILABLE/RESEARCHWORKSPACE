@@ -6,7 +6,8 @@ import { motion, AnimatePresence } from 'motion/react';
 import { CreateProjectModal } from './CreateProjectModal';
 import { SearchPanel } from './SearchPanel';
 import { ProjectSkeletonCard } from './ProjectSkeletonCard';
-import { projects as initialProjects, ResearchProject, MY_STUDENT } from '../data/projects';
+import { ResearchProject, MY_STUDENT } from '../data/projects';
+import { useProjects } from '../context/ProjectsContext';
 
 const statusFilters = [
   { key: '',          label: 'All',       active: 'bg-gray-800 text-white',   inactive: 'bg-white text-gray-700 border border-gray-200 hover:bg-gray-50' },
@@ -89,7 +90,7 @@ function ProjectRow({ project, onClick }: { project: ResearchProject; onClick: (
 export function ProjectLibrary() {
   const navigate = useNavigate();
 
-  const [projectList, setProjectList] = useState<ResearchProject[]>(initialProjects);
+  const { projects: projectList, addProject } = useProjects();
   const [isLoading, setIsLoading] = useState(true);
   useEffect(() => {
     const t = setTimeout(() => setIsLoading(false), 700);
@@ -171,22 +172,8 @@ export function ProjectLibrary() {
   };
 
   const handleProjectCreated = (data: { title: string; description: string; field: string; members: string[] }) => {
-    const newProject: ResearchProject = {
-      id: Date.now(),
-      title: data.title,
-      description: data.description || 'No description provided.',
-      field: data.field,
-      status: 'Planning',
-      progress: 0,
-      members: [MY_STUDENT],
-      leader: MY_STUDENT,
-      lastUpdated: 'Just now',
-      createdDate: new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }),
-      currentMilestone: 'Research Proposal',
-      taskStats: { total: 0, completed: 0 },
-    };
-    setProjectList(prev => [newProject, ...prev]);
-    toast.success('Project created', { description: `"${data.title}" is ready.` });
+    const newProject = addProject(data);
+    toast.success('Project created', { description: `"${newProject.title}" is ready.` });
   };
 
   return (

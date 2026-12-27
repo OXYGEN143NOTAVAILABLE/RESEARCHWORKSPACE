@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { CheckCircle2, Circle, Clock, AlertCircle, Plus } from 'lucide-react';
+import { CheckCircle2, Circle, Clock, AlertCircle, Plus, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
 import { tasksByProject, Task, TaskStatus } from '../data/tasks';
+import { MY_STUDENT } from '../data/projects';
 
 const STATUS_FILTERS: Array<{ key: TaskStatus | ''; label: string }> = [
   { key: '',           label: 'All' },
@@ -86,9 +87,15 @@ const TaskRow = React.forwardRef<HTMLDivElement, { task: Task; onStatusChange: (
 });
 TaskRow.displayName = 'TaskRow';
 
+const PRIORITIES = ['Low', 'Medium', 'High'] as const;
+
+const defaultNewTask = { title: '', priority: 'Medium' as const, due: '' };
+
 export function TasksTab({ projectId }: { projectId: number }) {
   const [tasks, setTasks] = useState<Task[]>(tasksByProject[projectId] ?? []);
   const [filterStatus, setFilterStatus] = useState<TaskStatus | ''>('');
+  const [addingTask, setAddingTask] = useState(false);
+  const [newTask, setNewTask] = useState(defaultNewTask);
 
   const filtered = filterStatus ? tasks.filter(t => t.status === filterStatus) : tasks;
 
@@ -99,6 +106,23 @@ export function TasksTab({ projectId }: { projectId: number }) {
 
   const completedCount = tasks.filter(t => t.status === 'Completed').length;
   const pct = tasks.length > 0 ? Math.round((completedCount / tasks.length) * 100) : 0;
+
+  const handleAddTask = () => {
+    if (!newTask.title.trim()) return;
+    const task: Task = {
+      id: Date.now(),
+      title: newTask.title.trim(),
+      assignee: MY_STUDENT.name,
+      initials: MY_STUDENT.initials,
+      status: 'Pending',
+      due: newTask.due || 'No due date',
+      priority: newTask.priority,
+    };
+    setTasks(prev => [...prev, task]);
+    setNewTask(defaultNewTask);
+    setAddingTask(false);
+    toast.success('Task added');
+  };
 
   const handleStatusChange = (id: number, next: TaskStatus) => {
     setTasks(prev => prev.map(t => t.id === id ? { ...t, status: next } : t));
@@ -130,12 +154,76 @@ export function TasksTab({ projectId }: { projectId: number }) {
           </div>
         </div>
         <button
-          onClick={() => toast.info('Add task coming soon.')}
-          className="flex-none flex items-center gap-1.5 text-xs font-medium text-blue-600 border border-blue-200 rounded-lg px-3 py-1.5 hover:bg-blue-50 transition-colors"
+          onClick={() => { setAddingTask(p => !p); setNewTask(defaultNewTask); }}
+          className={`flex-none flex items-center gap-1.5 text-xs font-medium border rounded-lg px-3 py-1.5 transition-colors ${
+            addingTask ? 'bg-gray-100 text-gray-600 border-gray-200' : 'text-blue-600 border-blue-200 hover:bg-blue-50'
+          }`}
         >
-          <Plus className="w-3 h-3" /> Add Task
+          {addingTask ? <><X className="w-3 h-3" /> Cancel</> : <><Plus className="w-3 h-3" /> Add Task</>}
         </button>
       </div>
+
+      {/* Inline add-task form */}
+      <AnimatePresence>
+        {addingTask && (
+          <motion.div
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.15 }}
+            className="bg-white border border-blue-200 rounded-xl px-4 py-3 space-y-3"
+          >
+            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">New Task</p>
+            <input
+              autoFocus
+              type="text"
+              value={newTask.title}
+              onChange={e => setNewTask(p => ({ ...p, title: e.target.value }))}
+              onKeyDown={e => { if (e.key === 'Enter') handleAddTask(); if (e.key === 'Escape') setAddingTask(false); }}
+              placeholder="Task title…"
+              className="w-full text-sm px-3 py-2 border border-gray-200 rounded-lg bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder:text-gray-400"
+            />
+            <div className="flex items-center gap-2 flex-wrap">
+              <div className="flex items-center gap-1.5">
+                <label className="text-[11px] text-gray-400 font-medium">Priority</label>
+                <div className="flex gap-1">
+                  {PRIORITIES.map(p => (
+                    <button
+                      key={p}
+                      onClick={() => setNewTask(prev => ({ ...prev, priority: p }))}
+                      className={`text-[10px] font-semibold px-2 py-1 rounded-lg border transition-all ${
+                        newTask.priority === p
+                          ? p === 'High'   ? 'bg-red-50 text-red-600 border-red-200'
+                          : p === 'Medium' ? 'bg-amber-50 text-amber-600 border-amber-200'
+                          : 'bg-gray-100 text-gray-600 border-gray-200'
+                          : 'bg-white text-gray-400 border-gray-200 hover:bg-gray-50'
+                      }`}
+                    >
+                      {p}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <label className="text-[11px] text-gray-400 font-medium">Due</label>
+                <input
+                  type="date"
+                  value={newTask.due}
+                  onChange={e => setNewTask(p => ({ ...p, due: e.target.value }))}
+                  className="text-xs px-2 py-1 border border-gray-200 rounded-lg bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-700"
+                />
+              </div>
+              <button
+                onClick={handleAddTask}
+                disabled={!newTask.title.trim()}
+                className="ml-auto px-4 py-1.5 text-xs font-medium bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              >
+                Add Task
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Status filter */}
       <div className="flex gap-2 flex-wrap">
