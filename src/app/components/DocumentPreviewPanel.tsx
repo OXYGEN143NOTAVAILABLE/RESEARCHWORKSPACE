@@ -46,7 +46,12 @@ export function DocumentPreviewPanel({ document, isOpen, onClose, onViewDocument
           animate={{ x: 0, opacity: 1 }}
           exit={{ x: -360, opacity: 0 }}
           transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-          className="fixed left-0 top-16 h-[calc(100vh-4rem)] w-[360px] bg-white border-r border-gray-200 shadow-lg z-40 overflow-y-auto"
+          className="fixed left-0 top-16 h-[calc(100vh-4rem)] w-[360px] bg-white z-40 overflow-y-auto"
+          style={{
+            borderTopRightRadius: '12px',
+            borderBottomRightRadius: '12px',
+            boxShadow: '4px 0 12px rgba(0, 0, 0, 0.08), 8px 0 24px rgba(0, 0, 0, 0.06)',
+          }}
         >
           {/* Header - Always Visible */}
           <div className="sticky top-0 bg-white border-b border-gray-100 p-4 flex items-start justify-between">

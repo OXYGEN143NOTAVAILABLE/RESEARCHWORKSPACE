@@ -135,7 +135,12 @@ export function DocumentLibrary() {
   
   const handlePreviewClick = (e: React.MouseEvent, doc: typeof documents[0]) => {
     e.stopPropagation();
-    setPreviewDocument(doc);
+    // Toggle behavior: if clicking the same document, close the panel
+    if (previewDocument?.id === doc.id) {
+      setPreviewDocument(null);
+    } else {
+      setPreviewDocument(doc);
+    }
   };
   
   const handleViewDocument = () => {
@@ -199,6 +204,7 @@ export function DocumentLibrary() {
                 thumbnail={doc.thumbnail}
                 onClick={() => handleCardClick(doc)}
                 onPreviewClick={(e) => handlePreviewClick(e, doc)}
+                isPreviewActive={previewDocument?.id === doc.id}
               />
             ))}
           </div>

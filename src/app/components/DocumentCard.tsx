@@ -9,9 +9,10 @@ interface DocumentCardProps {
   thumbnail?: string;
   onClick: () => void;
   onPreviewClick: (e: React.MouseEvent) => void;
+  isPreviewActive?: boolean;
 }
 
-export function DocumentCard({ id, title, description, type, thumbnail, onClick, onPreviewClick }: DocumentCardProps) {
+export function DocumentCard({ id, title, description, type, thumbnail, onClick, onPreviewClick, isPreviewActive }: DocumentCardProps) {
   return (
     <div
       onClick={onClick}
@@ -44,10 +45,14 @@ export function DocumentCard({ id, title, description, type, thumbnail, onClick,
       {/* Preview Icon - Bottom Right Corner */}
       <button
         onClick={onPreviewClick}
-        className="absolute bottom-4 right-4 p-2 bg-white rounded-full shadow-md border border-gray-200 opacity-0 group-hover:opacity-100 transition-opacity hover:bg-blue-50 hover:border-blue-300"
+        className={`absolute bottom-4 right-4 p-2 rounded-full shadow-md border transition-all ${
+          isPreviewActive 
+            ? 'opacity-100 bg-blue-50 border-blue-400' 
+            : 'opacity-0 group-hover:opacity-100 bg-white border-gray-200 hover:bg-blue-50 hover:border-blue-300'
+        }`}
         aria-label="Preview document"
       >
-        <Eye className="w-4 h-4 text-gray-600 hover:text-blue-600" />
+        <Eye className={`w-4 h-4 ${isPreviewActive ? 'text-blue-600' : 'text-gray-600 hover:text-blue-600'}`} />
       </button>
     </div>
   );
