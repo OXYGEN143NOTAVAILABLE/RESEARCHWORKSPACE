@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router';
 import {
   ArrowLeft, ChevronRight, ChevronLeft, ExternalLink, MessageSquare,
-  CheckCircle2, Plus, Send, FileText, Link2, X,
+  CheckCircle2, Plus, Send, FileText, Link2, X, BookOpen,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { projects } from '../data/projects';
@@ -18,8 +18,6 @@ function renderWithHighlights(
   onQuoteClick: (id: string) => void,
 ): React.ReactNode {
   if (quotes.length === 0) return text;
-
-  // Find first matching quote in this text
   let result: React.ReactNode = text;
   for (const { id, quote, active } of quotes) {
     const idx = text.toLowerCase().indexOf(quote.toLowerCase());
@@ -32,10 +30,10 @@ function renderWithHighlights(
         {before}
         <mark
           onClick={() => onQuoteClick(id)}
-          className={`cursor-pointer rounded px-0.5 transition-colors ${
+          className={`cursor-pointer rounded-sm px-0.5 transition-colors ${
             active
               ? 'bg-amber-200 text-amber-900'
-              : 'bg-amber-100 text-amber-800 hover:bg-amber-200'
+              : 'bg-amber-100/80 text-amber-900 hover:bg-amber-200'
           }`}
         >
           {match}
@@ -48,61 +46,127 @@ function renderWithHighlights(
   return result;
 }
 
-// ─── document renderer ───────────────────────────────────────────────────────
+// ─── academic paper document renderer ────────────────────────────────────────
 
-function DocumentBody({
+const SERIF = "'Lora', Georgia, 'Times New Roman', serif";
+
+function AcademicDocumentBody({
   paragraphs,
   comments,
   activeThreadId,
   onQuoteClick,
+  projectTitle,
+  sectionIndex,
 }: {
   paragraphs: DocParagraph[];
   comments: CommentThread[];
   activeThreadId: string | null;
   onQuoteClick: (id: string) => void;
+  projectTitle: string;
+  sectionIndex: number;
 }) {
   const quotes = comments
     .filter(c => c.quote)
     .map(c => ({ id: c.id, quote: c.quote!, active: c.id === activeThreadId }));
 
-  return (
-    <article className="prose prose-gray max-w-none">
-      {paragraphs.map(p => {
-        const q = quotes.filter(q => !p.id || true); // all quotes eligible per paragraph
-        const content = renderWithHighlights(p.text, q, onQuoteClick);
+  // Separate title block (h1 + first caption after h1) from body
+  let titleIdx = paragraphs.findIndex(p => p.type === 'h1');
+  const titlePara = titleIdx >= 0 ? paragraphs[titleIdx] : null;
+  // Caption immediately after h1 = author/institution line
+  const authorPara = titleIdx >= 0 && paragraphs[titleIdx + 1]?.type === 'caption'
+    ? paragraphs[titleIdx + 1]
+    : null;
+  const bodyStart = titleIdx >= 0 ? (authorPara ? titleIdx + 2 : titleIdx + 1) : 0;
+  const bodyParas = paragraphs.slice(bodyStart);
 
-        if (p.type === 'h1') return (
-          <h1 key={p.id} className="text-xl font-bold text-gray-900 leading-snug mb-2 mt-0">
-            {p.text}
+  return (
+    <div style={{ fontFamily: SERIF }}>
+
+      {/* ── Title block ── */}
+      {titlePara && (
+        <div className="mb-8 text-center">
+          <h1 style={{ fontFamily: SERIF }} className="text-[22px] font-bold leading-[1.35] text-gray-900 mb-3">
+            {titlePara.text}
           </h1>
-        );
-        if (p.type === 'h2') return (
-          <h2 key={p.id} className="text-base font-semibold text-gray-800 mt-7 mb-2 border-b border-gray-100 pb-1">
-            {p.text}
-          </h2>
-        );
-        if (p.type === 'h3') return (
-          <h3 key={p.id} className="text-sm font-semibold text-gray-700 mt-5 mb-1.5">
-            {p.text}
-          </h3>
-        );
-        if (p.type === 'caption') return (
-          <p key={p.id} className="text-xs text-gray-400 italic mb-4 border-l-2 border-gray-200 pl-3">
-            {p.text}
-          </p>
-        );
-        if (p.type === 'figure') return (
-          <div key={p.id} className="my-4 bg-gray-50 border border-gray-200 rounded-lg p-6 flex items-center justify-center">
-            <span className="text-xs text-gray-400">{p.text}</span>
-          </div>
-        );
-        return (
-          <p key={p.id} className="text-sm text-gray-700 leading-7 mb-4">
-            {content}
-          </p>
-        );
-      })}
-    </article>
+          {authorPara && (
+            <p className="text-[13px] text-gray-600 leading-relaxed" style={{ fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}>
+              {authorPara.text}
+            </p>
+          )}
+        </div>
+      )}
+
+      {/* ── Divider ── */}
+      {titlePara && (
+        <hr className="border-gray-300 mb-8" />
+      )}
+
+      {/* ── Body ── */}
+      <div>
+        {bodyParas.map(p => {
+          const content = renderWithHighlights(p.text, quotes, onQuoteClick);
+
+          if (p.type === 'h2') return (
+            <h2
+              key={p.id}
+              style={{ fontFamily: SERIF }}
+              className="text-[15px] font-bold text-gray-900 mt-9 mb-3 leading-snug"
+            >
+              {p.text}
+            </h2>
+          );
+
+          if (p.type === 'h3') return (
+            <h3
+              key={p.id}
+              style={{ fontFamily: SERIF }}
+              className="text-[14px] font-semibold italic text-gray-800 mt-6 mb-2 leading-snug"
+            >
+              {p.text}
+            </h3>
+          );
+
+          if (p.type === 'caption') return (
+            <p
+              key={p.id}
+              style={{ fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}
+              className="text-[11px] italic text-gray-500 text-center my-3 px-4 leading-relaxed"
+            >
+              {p.text}
+            </p>
+          );
+
+          if (p.type === 'figure') return (
+            <div key={p.id} className="my-6 border border-gray-200 bg-gray-50 rounded flex items-center justify-center py-10">
+              <p style={{ fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }} className="text-[11px] text-gray-400 text-center px-6">
+                {p.text}
+              </p>
+            </div>
+          );
+
+          // 'body' — default
+          return (
+            <p
+              key={p.id}
+              style={{ fontFamily: SERIF, textAlign: 'justify', hyphens: 'auto' } as React.CSSProperties}
+              className="text-[14px] text-gray-800 leading-[1.85] mb-4"
+            >
+              {content}
+            </p>
+          );
+        })}
+      </div>
+
+      {/* ── Page number ── */}
+      <div className="mt-16 pt-4 border-t border-gray-200 flex items-center justify-between">
+        <span style={{ fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }} className="text-[10px] text-gray-400 truncate max-w-[60%]">
+          {projectTitle}
+        </span>
+        <span style={{ fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }} className="text-[10px] text-gray-400">
+          {sectionIndex + 1}
+        </span>
+      </div>
+    </div>
   );
 }
 
@@ -120,6 +184,7 @@ function SectionNav({
   onClose: () => void;
 }) {
   const navigate = useNavigate();
+
   const SHORT: Record<string, string> = {
     'Research Proposal': 'Proposal',
     'Chapter 1 — Introduction': 'Ch. 1',
@@ -135,7 +200,10 @@ function SectionNav({
   return (
     <nav className="flex flex-col h-full">
       <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
-        <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest">Sections</p>
+        <div className="flex items-center gap-2">
+          <BookOpen className="w-3.5 h-3.5 text-gray-400" />
+          <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest">Sections</p>
+        </div>
         <button onClick={onClose} className="p-1 text-gray-400 hover:text-gray-600 transition-colors lg:hidden">
           <X className="w-3.5 h-3.5" />
         </button>
@@ -149,19 +217,21 @@ function SectionNav({
               key={s.id}
               onClick={() => navigate(`/project/${projectId}/paper/${s.id}`)}
               className={`w-full flex items-center gap-2.5 px-4 py-2.5 text-left transition-colors ${
-                isCurrent ? 'bg-blue-50 text-blue-700' : 'text-gray-600 hover:bg-gray-50'
+                isCurrent
+                  ? 'bg-violet-50 text-violet-700'
+                  : 'text-gray-600 hover:bg-gray-50'
               }`}
             >
-              <span className={`w-1.5 h-1.5 rounded-full flex-none ${
-                filled ? 'bg-blue-400' : 'bg-gray-200'
-              }`} />
-              <span className={`text-xs ${isCurrent ? 'font-semibold' : 'font-medium'} truncate`}>
+              <span className="text-[9px] font-bold w-4 flex-none text-gray-300" style={{ fontFamily: "'Plus Jakarta Sans', system-ui" }}>
+                {i + 1}
+              </span>
+              <span className={`text-xs ${isCurrent ? 'font-semibold' : 'font-medium'} truncate flex-1`}>
                 {SHORT[s.title] ?? s.title}
               </span>
-              {filled && (
-                <span className="ml-auto text-[9px] text-gray-400 flex-none">
-                  v{s.versions[0].versionNumber}
-                </span>
+              {filled ? (
+                <span className="w-1.5 h-1.5 rounded-full bg-violet-400 flex-none" />
+              ) : (
+                <span className="w-1.5 h-1.5 rounded-full bg-gray-200 flex-none" />
               )}
             </button>
           );
@@ -171,7 +241,7 @@ function SectionNav({
   );
 }
 
-// ─── comment thread ──────────────────────────────────────────────────────────
+// ─── comment card ─────────────────────────────────────────────────────────────
 
 function CommentCard({
   thread,
@@ -201,21 +271,18 @@ function CommentCard({
       onClick={onSelect}
       className={`rounded-xl border transition-all cursor-pointer ${
         isActive
-          ? 'border-blue-300 shadow-sm bg-white'
+          ? 'border-violet-300 shadow-sm bg-white'
           : thread.resolved
             ? 'border-gray-100 bg-gray-50 opacity-60 hover:opacity-80'
             : 'border-gray-200 bg-white hover:border-gray-300 hover:shadow-sm'
       }`}
     >
       <div className="p-3">
-        {/* Quote */}
         {thread.quote && (
           <p className="text-[10px] text-amber-700 bg-amber-50 border-l-2 border-amber-300 pl-2 py-0.5 rounded-r mb-2 line-clamp-2">
             "{thread.quote}"
           </p>
         )}
-
-        {/* Author row */}
         <div className="flex items-center gap-2 mb-1.5">
           <div className={`w-6 h-6 rounded-full flex items-center justify-center text-[9px] font-bold flex-none ${thread.color}`}>
             {thread.initials}
@@ -224,9 +291,7 @@ function CommentCard({
             <span className="text-xs font-semibold text-gray-800">{thread.author.split(' ')[0]}</span>
           </div>
           <div className="flex items-center gap-1 flex-none">
-            {thread.resolved && (
-              <CheckCircle2 className="w-3.5 h-3.5 text-green-500" />
-            )}
+            {thread.resolved && <CheckCircle2 className="w-3.5 h-3.5 text-green-500" />}
             {!thread.resolved && (
               <button
                 onClick={e => { e.stopPropagation(); onResolve(thread.id); }}
@@ -238,11 +303,8 @@ function CommentCard({
             )}
           </div>
         </div>
-
         <p className="text-xs text-gray-700 leading-relaxed">{thread.text}</p>
         <p className="text-[10px] text-gray-400 mt-1">{thread.timestamp}</p>
-
-        {/* Replies */}
         {thread.replies.length > 0 && (
           <div className="mt-2 pt-2 border-t border-gray-100 space-y-2">
             {thread.replies.map(reply => (
@@ -259,19 +321,15 @@ function CommentCard({
             ))}
           </div>
         )}
-
-        {/* Reply toggle */}
         {!thread.resolved && (
           <button
             onClick={e => { e.stopPropagation(); setReplyOpen(p => !p); }}
-            className="mt-2 text-[10px] text-blue-600 hover:text-blue-700 transition-colors"
+            className="mt-2 text-[10px] text-violet-600 hover:text-violet-700 transition-colors"
           >
             {replyOpen ? 'Cancel' : `Reply${thread.replies.length > 0 ? ` (${thread.replies.length})` : ''}`}
           </button>
         )}
       </div>
-
-      {/* Reply form */}
       {replyOpen && !thread.resolved && (
         <div className="px-3 pb-3 border-t border-gray-100 pt-2" onClick={e => e.stopPropagation()}>
           <textarea
@@ -279,13 +337,13 @@ function CommentCard({
             onChange={e => setReplyText(e.target.value)}
             placeholder="Write a reply…"
             rows={2}
-            className="w-full text-xs border border-gray-200 rounded-lg p-2 resize-none focus:outline-none focus:ring-2 focus:ring-blue-500 bg-gray-50"
+            className="w-full text-xs border border-gray-200 rounded-lg p-2 resize-none focus:outline-none focus:ring-2 focus:ring-violet-400 bg-gray-50"
             autoFocus
           />
           <button
             onClick={handleReply}
             disabled={!replyText.trim()}
-            className="mt-1.5 flex items-center gap-1 text-[10px] font-medium text-white bg-blue-600 px-2.5 py-1.5 rounded-lg hover:bg-blue-700 disabled:opacity-40 transition-colors"
+            className="mt-1.5 flex items-center gap-1 text-[10px] font-medium text-white bg-violet-600 px-2.5 py-1.5 rounded-lg hover:bg-violet-700 disabled:opacity-40 transition-colors"
           >
             <Send className="w-2.5 h-2.5" /> Send
           </button>
@@ -334,43 +392,38 @@ function CommentsPanel({
 
   return (
     <div className="flex flex-col h-full">
-      {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100 flex-none">
         <div className="flex items-center gap-2">
           <MessageSquare className="w-3.5 h-3.5 text-gray-400" />
-          <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest">
-            Comments
-          </p>
+          <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest">Comments</p>
           {open.length > 0 && (
-            <span className="text-[9px] font-bold bg-blue-100 text-blue-600 px-1.5 py-0.5 rounded-full">
+            <span className="text-[9px] font-bold bg-violet-100 text-violet-600 px-1.5 py-0.5 rounded-full">
               {open.length}
             </span>
           )}
         </div>
         <button
           onClick={() => setIsAdding(p => !p)}
-          className="flex items-center gap-1 text-[10px] font-medium text-blue-600 hover:text-blue-700 transition-colors"
+          className="flex items-center gap-1 text-[10px] font-medium text-violet-600 hover:text-violet-700 transition-colors"
         >
           <Plus className="w-3 h-3" /> Add
         </button>
       </div>
-
-      {/* Add comment form */}
       {isAdding && (
-        <div className="px-3 py-3 border-b border-gray-100 flex-none bg-blue-50">
+        <div className="px-3 py-3 border-b border-gray-100 flex-none bg-violet-50">
           <textarea
             value={newText}
             onChange={e => setNewText(e.target.value)}
             placeholder="Add a general comment on this section…"
             rows={3}
-            className="w-full text-xs border border-gray-200 rounded-lg p-2.5 resize-none focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+            className="w-full text-xs border border-gray-200 rounded-lg p-2.5 resize-none focus:outline-none focus:ring-2 focus:ring-violet-400 bg-white"
             autoFocus
           />
           <div className="flex gap-2 mt-2">
             <button
               onClick={handleAdd}
               disabled={!newText.trim()}
-              className="flex items-center gap-1 text-[10px] font-medium text-white bg-blue-600 px-3 py-1.5 rounded-lg hover:bg-blue-700 disabled:opacity-40 transition-colors"
+              className="flex items-center gap-1 text-[10px] font-medium text-white bg-violet-600 px-3 py-1.5 rounded-lg hover:bg-violet-700 disabled:opacity-40 transition-colors"
             >
               <Send className="w-2.5 h-2.5" /> Post
             </button>
@@ -383,41 +436,25 @@ function CommentsPanel({
           </div>
         </div>
       )}
-
-      {/* Thread list */}
       <div className="flex-1 overflow-y-auto px-3 py-3 space-y-2.5">
         {threads.length === 0 && (
           <div className="flex flex-col items-center justify-center py-14 text-center">
             <MessageSquare className="w-8 h-8 text-gray-200 mb-3" />
             <p className="text-xs font-medium text-gray-400">No comments yet</p>
-            <p className="text-[10px] text-gray-300 mt-1">Click highlighted text or use Add to comment.</p>
+            <p className="text-[10px] text-gray-300 mt-1">Highlight text in the paper or use Add to comment.</p>
           </div>
         )}
-
         {open.map(t => (
           <div key={t.id} ref={t.id === activeId ? activeRef : undefined}>
-            <CommentCard
-              thread={t}
-              isActive={t.id === activeId}
-              onSelect={() => onSelect(t.id)}
-              onResolve={onResolve}
-              onAddReply={onAddReply}
-            />
+            <CommentCard thread={t} isActive={t.id === activeId} onSelect={() => onSelect(t.id)} onResolve={onResolve} onAddReply={onAddReply} />
           </div>
         ))}
-
         {resolved.length > 0 && (
           <>
             <p className="text-[9px] font-semibold text-gray-300 uppercase tracking-widest pt-2">Resolved</p>
             {resolved.map(t => (
               <div key={t.id} ref={t.id === activeId ? activeRef : undefined}>
-                <CommentCard
-                  thread={t}
-                  isActive={t.id === activeId}
-                  onSelect={() => onSelect(t.id)}
-                  onResolve={onResolve}
-                  onAddReply={onAddReply}
-                />
+                <CommentCard thread={t} isActive={t.id === activeId} onSelect={() => onSelect(t.id)} onResolve={onResolve} onAddReply={onAddReply} />
               </div>
             ))}
           </>
@@ -427,24 +464,23 @@ function CommentsPanel({
   );
 }
 
-// ─── external section card ───────────────────────────────────────────────────
+// ─── external link view ───────────────────────────────────────────────────────
 
-function ExternalSectionView({ url, fileType }: { url: string; fileType?: string }) {
+function ExternalSectionView({ url }: { url: string }) {
   const isGoogleDocs = url.includes('docs.google.com');
   const isOverleaf = url.includes('overleaf.com');
   const isNotion = url.includes('notion.so');
-
   const label = isGoogleDocs ? 'Google Docs' : isOverleaf ? 'Overleaf' : isNotion ? 'Notion' : 'External document';
   const desc = isGoogleDocs
-    ? 'This section is being drafted in Google Docs. Click to open and edit.'
+    ? 'This section is being drafted in Google Docs.'
     : isOverleaf
-      ? 'This section is being written in LaTeX via Overleaf. Click to open the project.'
-      : 'This section is stored externally. Click to open the original.';
+      ? 'This section is being written in LaTeX via Overleaf.'
+      : 'This section is stored externally.';
 
   return (
     <div className="flex flex-col items-center justify-center py-20 text-center">
-      <div className="w-16 h-16 rounded-2xl bg-indigo-50 flex items-center justify-center mb-5">
-        <Link2 className="w-7 h-7 text-indigo-400" />
+      <div className="w-16 h-16 rounded-2xl bg-violet-50 flex items-center justify-center mb-5">
+        <Link2 className="w-7 h-7 text-violet-400" />
       </div>
       <p className="font-semibold text-gray-800 mb-1">{label}</p>
       <p className="text-sm text-gray-400 max-w-xs mb-6">{desc}</p>
@@ -452,7 +488,7 @@ function ExternalSectionView({ url, fileType }: { url: string; fileType?: string
         href={url}
         target="_blank"
         rel="noopener noreferrer"
-        className="flex items-center gap-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-xl transition-colors"
+        className="flex items-center gap-2 px-5 py-2.5 bg-violet-600 hover:bg-violet-700 text-white text-sm font-medium rounded-xl transition-colors"
       >
         Open Original <ExternalLink className="w-3.5 h-3.5" />
       </a>
@@ -483,7 +519,6 @@ export function PaperWorkspace() {
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
   const [navOpen, setNavOpen] = useState(true);
 
-  // Reset state when section changes
   useEffect(() => {
     if (project && section) {
       setThreads(getComments(project.id, section.id));
@@ -505,7 +540,7 @@ export function PaperWorkspace() {
       id: `reply-${Date.now()}`,
       author: 'Maria Santos',
       initials: 'MS',
-      color: 'bg-indigo-100 text-indigo-700',
+      color: 'bg-violet-100 text-violet-700',
       text,
       timestamp: 'Just now',
     };
@@ -519,7 +554,7 @@ export function PaperWorkspace() {
       id: `thread-${Date.now()}`,
       author: 'Maria Santos',
       initials: 'MS',
-      color: 'bg-indigo-100 text-indigo-700',
+      color: 'bg-violet-100 text-violet-700',
       text,
       timestamp: 'Just now',
       resolved: false,
@@ -530,7 +565,6 @@ export function PaperWorkspace() {
     toast.success('Comment added');
   };
 
-  // Prev / next section
   const currentIdx = sections.findIndex(s => s.id === sectionId);
   const prevSection = currentIdx > 0 ? sections[currentIdx - 1] : null;
   const nextSection = currentIdx < sections.length - 1 ? sections[currentIdx + 1] : null;
@@ -540,18 +574,17 @@ export function PaperWorkspace() {
       <div className="h-screen flex items-center justify-center bg-gray-50">
         <div className="text-center">
           <p className="text-gray-500 mb-4">Section not found.</p>
-          <button onClick={() => navigate(-1)} className="text-sm text-blue-600 hover:underline">Go back</button>
+          <button onClick={() => navigate(-1)} className="text-sm text-violet-600 hover:underline">Go back</button>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="h-screen flex flex-col bg-gray-50 overflow-hidden">
+    <div className="h-screen flex flex-col bg-stone-100 overflow-hidden">
 
       {/* ── Top bar ── */}
       <header className="flex-none bg-white border-b border-gray-200 px-4 py-2.5 flex items-center gap-3">
-        {/* Back */}
         <button
           onClick={() => navigate(`/project/${project.id}?tab=paper`)}
           className="flex items-center gap-1.5 text-sm text-gray-400 hover:text-gray-600 transition-colors flex-none"
@@ -562,20 +595,22 @@ export function PaperWorkspace() {
 
         <span className="text-gray-200">/</span>
 
-        {/* Breadcrumb */}
         <div className="flex items-center gap-1.5 min-w-0 flex-1">
-          <p className="text-sm text-gray-400 hidden sm:block truncate max-w-[120px]">{project.title.split(' ').slice(0, 3).join(' ')}</p>
+          <p className="text-sm text-gray-400 hidden sm:block truncate max-w-[120px]">
+            {project.title.split(' ').slice(0, 3).join(' ')}
+          </p>
           <ChevronRight className="w-3.5 h-3.5 text-gray-300 hidden sm:block flex-none" />
           <p className="text-sm font-semibold text-gray-800 truncate">{section.title}</p>
         </div>
 
-        {/* Version badge */}
         {currentVersion && (
           <div className="flex-none flex items-center gap-2">
             <span className={`text-[10px] font-medium px-2 py-1 rounded-lg ${
-              currentVersion.type === 'file'
-                ? currentVersion.fileType === 'PDF' ? 'bg-red-50 text-red-600' : 'bg-blue-50 text-blue-600'
-                : 'bg-indigo-50 text-indigo-600'
+              currentVersion.type === 'link'
+                ? 'bg-violet-50 text-violet-600'
+                : currentVersion.fileType === 'PDF'
+                  ? 'bg-red-50 text-red-600'
+                  : 'bg-blue-50 text-blue-600'
             }`}>
               {currentVersion.type === 'link' ? 'Link' : currentVersion.fileType} · v{currentVersion.versionNumber}
             </span>
@@ -583,7 +618,6 @@ export function PaperWorkspace() {
           </div>
         )}
 
-        {/* Comment count */}
         <button
           onClick={() => setActiveThreadId(threads.find(t => !t.resolved)?.id ?? null)}
           className="flex-none flex items-center gap-1.5 text-xs text-gray-500 hover:text-gray-700 transition-colors"
@@ -592,7 +626,6 @@ export function PaperWorkspace() {
           <span className="hidden sm:inline">{threads.filter(t => !t.resolved).length}</span>
         </button>
 
-        {/* Nav toggle */}
         <button
           onClick={() => setNavOpen(p => !p)}
           className="flex-none p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
@@ -602,12 +635,12 @@ export function PaperWorkspace() {
         </button>
       </header>
 
-      {/* ── Body: three panels ── */}
+      {/* ── Body ── */}
       <div className="flex-1 flex overflow-hidden">
 
-        {/* Left — Section navigator */}
+        {/* Left — section navigator */}
         {navOpen && (
-          <aside className="w-48 flex-none border-r border-gray-200 bg-white overflow-hidden flex flex-col hidden lg:flex">
+          <aside className="w-48 flex-none border-r border-gray-200 bg-white overflow-hidden hidden lg:flex flex-col">
             <SectionNav
               sections={sections}
               currentId={section.id}
@@ -617,13 +650,13 @@ export function PaperWorkspace() {
           </aside>
         )}
 
-        {/* Center — Document */}
-        <main className="flex-1 overflow-y-auto">
-          <div className="max-w-2xl mx-auto py-10 px-4 sm:px-8">
+        {/* Center — paper page */}
+        <main className="flex-1 overflow-y-auto bg-stone-100">
+          <div className="py-10 px-4 min-h-full">
 
             {/* Empty section */}
             {!currentVersion && (
-              <div className="text-center py-20">
+              <div className="bg-white shadow-[0_2px_16px_rgba(0,0,0,0.10)] mx-auto max-w-[700px] px-16 py-24 text-center">
                 <div className="w-12 h-12 rounded-xl bg-gray-100 flex items-center justify-center mx-auto mb-4">
                   <FileText className="w-5 h-5 text-gray-300" />
                 </div>
@@ -631,7 +664,7 @@ export function PaperWorkspace() {
                 <p className="text-sm text-gray-400 mb-6">Upload a file or add a link to start working on this section.</p>
                 <button
                   onClick={() => navigate(`/project/${project.id}?tab=paper`)}
-                  className="px-4 py-2 text-sm font-medium text-blue-600 border border-blue-200 rounded-xl hover:bg-blue-50 transition-colors"
+                  className="px-4 py-2 text-sm font-medium text-violet-600 border border-violet-200 rounded-xl hover:bg-violet-50 transition-colors"
                 >
                   Go to Paper tab to upload
                 </button>
@@ -640,24 +673,41 @@ export function PaperWorkspace() {
 
             {/* External link */}
             {currentVersion && isExternal && (
-              <ExternalSectionView url={currentVersion.url} fileType={currentVersion.fileType} />
+              <div className="bg-white shadow-[0_2px_16px_rgba(0,0,0,0.10)] mx-auto max-w-[700px] px-16 py-12">
+                <ExternalSectionView url={currentVersion.url} />
+              </div>
             )}
 
-            {/* Document content */}
+            {/* Academic paper document */}
             {currentVersion && !isExternal && docContent && (
-              <div className="bg-white rounded-2xl border border-gray-200 shadow-sm px-8 sm:px-12 py-10">
-                <DocumentBody
+              <div className="bg-white shadow-[0_2px_20px_rgba(0,0,0,0.12)] mx-auto max-w-[700px] relative"
+                   style={{ padding: '88px 80px 72px' }}>
+                {/* Running header */}
+                <div className="absolute top-8 left-20 right-20 flex justify-between items-center pb-2 border-b border-gray-200">
+                  <span className="text-[10px] text-gray-400 truncate max-w-[55%]"
+                        style={{ fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}>
+                    {project.title.split(':')[0]}
+                  </span>
+                  <span className="text-[10px] text-gray-400 flex-none"
+                        style={{ fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}>
+                    {section.title}
+                  </span>
+                </div>
+
+                <AcademicDocumentBody
                   paragraphs={docContent}
                   comments={threads}
                   activeThreadId={activeThreadId}
                   onQuoteClick={handleQuoteClick}
+                  projectTitle={project.title}
+                  sectionIndex={currentIdx}
                 />
               </div>
             )}
 
-            {/* File but no content data */}
+            {/* File but no preview */}
             {currentVersion && !isExternal && !docContent && (
-              <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-12 text-center">
+              <div className="bg-white shadow-[0_2px_16px_rgba(0,0,0,0.10)] mx-auto max-w-[700px] px-16 py-24 text-center">
                 <div className="w-12 h-12 rounded-xl bg-gray-100 flex items-center justify-center mx-auto mb-4">
                   <FileText className="w-5 h-5 text-gray-400" />
                 </div>
@@ -667,13 +717,13 @@ export function PaperWorkspace() {
               </div>
             )}
 
-            {/* Prev / Next nav */}
+            {/* Prev / Next navigation */}
             {(prevSection || nextSection) && (
-              <div className="flex items-center justify-between mt-8 pt-6 border-t border-gray-100">
+              <div className="mx-auto max-w-[700px] flex items-center justify-between mt-6">
                 {prevSection ? (
                   <button
                     onClick={() => navigate(`/project/${project.id}/paper/${prevSection.id}`)}
-                    className="flex items-center gap-2 text-sm text-gray-500 hover:text-blue-600 transition-colors group"
+                    className="flex items-center gap-2 text-sm text-gray-500 hover:text-violet-600 transition-colors group"
                   >
                     <ChevronLeft className="w-4 h-4 group-hover:-translate-x-0.5 transition-transform" />
                     <span>{prevSection.title.length > 30 ? prevSection.title.slice(0, 28) + '…' : prevSection.title}</span>
@@ -682,7 +732,7 @@ export function PaperWorkspace() {
                 {nextSection ? (
                   <button
                     onClick={() => navigate(`/project/${project.id}/paper/${nextSection.id}`)}
-                    className="flex items-center gap-2 text-sm text-gray-500 hover:text-blue-600 transition-colors group"
+                    className="flex items-center gap-2 text-sm text-gray-500 hover:text-violet-600 transition-colors group"
                   >
                     <span>{nextSection.title.length > 30 ? nextSection.title.slice(0, 28) + '…' : nextSection.title}</span>
                     <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
@@ -690,10 +740,11 @@ export function PaperWorkspace() {
                 ) : <div />}
               </div>
             )}
+
           </div>
         </main>
 
-        {/* Right — Comments */}
+        {/* Right — comments */}
         <aside className="w-72 flex-none border-l border-gray-200 bg-white overflow-hidden hidden md:flex flex-col">
           <CommentsPanel
             threads={threads}
