@@ -71,3 +71,31 @@ export const useInboxItems      = (projectId: number) => _inboxStore.use(project
 export const usePaperSections   = (projectId: number) => _paperStore.use(projectId);
 export const useLibraryItems    = () => _libraryStore.use();
 export const useLibraryCategories = () => _categoriesStore.use();
+
+// ── Dark mode ────────────────────────────────────────────────────────────────
+let _dark: boolean = (() => {
+  try { return localStorage.getItem('darkMode') === 'true'; } catch { return false; }
+})();
+const _darkListeners = new Set<(v: boolean) => void>();
+
+function applyDark(enabled: boolean) {
+  if (enabled) document.documentElement.classList.add('dark');
+  else document.documentElement.classList.remove('dark');
+}
+
+export function setDarkMode(enabled: boolean) {
+  _dark = enabled;
+  try { localStorage.setItem('darkMode', String(enabled)); } catch {}
+  applyDark(enabled);
+  _darkListeners.forEach(fn => fn(enabled));
+}
+
+export function useDarkMode(): [boolean, (v: boolean) => void] {
+  const [dark, setDark] = useState(() => _dark);
+  useEffect(() => {
+    applyDark(_dark); // apply immediately on mount (prevents flash)
+    _darkListeners.add(setDark);
+    return () => { _darkListeners.delete(setDark); };
+  }, []);
+  return [dark, setDarkMode];
+}
