@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import {
   Plus, Upload, Search, ArrowRight, ChevronRight,
@@ -14,6 +14,8 @@ import { Task } from '../data/tasks';
 import { ActivityType } from '../data/activity';
 import { usePaperSections } from '../context/AppStore';
 import { toast } from 'sonner';
+import { getActivity, readKV, type ActivityEntry } from '../utils/api';
+import { useAuth } from '../context/AuthContext';
 
 // ─── helpers ────────────────────────────────────────────────────────────────
 
@@ -495,18 +497,27 @@ function MyProjects({
   );
 }
 
-function TeamActivity({ myProjects, currentUserName }: { myProjects: ResearchProject[]; currentUserName: string }) {
+function TeamActivity({ myProjects }: { myProjects: ResearchProject[]; currentUserName: string }) {
   const navigate = useNavigate();
-  // Activity is per-project in KV; cross-project aggregation requires async fetch
-  const feed: any[] = [];
+  const [feed, setFeed] = useState<(ActivityEntry & { projectId: number })[]>([]);
+  useEffect(() => {
+    let active = true;
+    setFeed([]);
+    void Promise.all(myProjects.map(async project =>
+      (await getActivity(project.id)).map(entry => ({ ...entry, projectId: project.id })),
+    )).then(result => {
+      if (active) setFeed(result.flat().sort((a, b) => b.id - a.id).slice(0, 6));
+    });
+    return () => { active = false; };
+  }, [myProjects]);
 
   return (
     <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden">
-      <PanelHeader icon={Activity} title="Team Updates" />
+      <PanelHeader icon={Activity} title="Recent Project Activity" />
 
       {feed.length === 0 ? (
         <div className="py-8 text-center">
-          <p className="text-xs text-gray-400">No recent team activity.</p>
+          <p className="text-sm text-gray-600">No recent project activity.</p>
         </div>
       ) : (
         <div className="divide-y divide-gray-50">
@@ -527,7 +538,7 @@ function TeamActivity({ myProjects, currentUserName }: { myProjects: ResearchPro
                     {' '}{entry.action}
                     {entry.detail && <span className="text-gray-500"> · {entry.detail}</span>}
                   </p>
-                  <p className="text-[10px] text-gray-400 mt-0.5">{entry.time}</p>
+                  <time dateTime={new Date(entry.id).toISOString()} className="text-xs text-gray-600 mt-0.5">{new Date(entry.id).toLocaleString()}</time>
                 </div>
               </button>
             );
@@ -544,24 +555,34 @@ export function HomePage() {
   const navigate = useNavigate();
   const { projects: projectList, addProject } = useProjects();
   const currentUser = useCurrentUser();
+  const { user } = useAuth();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
 
-  const myProjects = projectList.filter(p =>
-    p.members.some(m => m.name === currentUser.name)
-  );
+  const myProjects = projectList;
   const activeProject = myProjects.find(p => p.status === 'Active') ?? myProjects[0];
 
-  const allMyTasks: Array<Task & { projectId: number }> = [];
-  const taskMap: Record<number, Task[]> = {};
+  const [taskMap, setTaskMap] = useState<Record<number, Task[]>>({});
+  useEffect(() => {
+    let active = true;
+    setTaskMap({});
+    if (user) {
+      void Promise.all(myProjects.map(async project => [
+        project.id, await readKV<Task[]>(`${user.id}:tasks:${project.id}`).catch(() => null) ?? [],
+      ] as const)).then(entries => { if (active) setTaskMap(Object.fromEntries(entries)); });
+    }
+    return () => { active = false; };
+  }, [myProjects, user?.id]);
+  const allMyTasks = myProjects.flatMap(project => (taskMap[project.id] ?? []).map(task => ({ ...task, projectId: project.id })));
   const projectMap = Object.fromEntries(myProjects.map(p => [p.id, p]));
 
   const openTaskCount = allMyTasks.filter(t => t.status !== 'Completed').length;
   const activeCount = myProjects.filter(p => p.status === 'Active').length;
   const paperPct = activeProject?.progress ?? 0;
 
-  const handleConfirmCreate = (data: { title: string; description: string; field: string; members: string[] }) => {
-    const newProject = addProject(data, { name: currentUser.name, initials: currentUser.initials });
+  const handleConfirmCreate = async (data: { title: string; description: string; field: string }) => {
+    const newProject = await addProject(data, { name: currentUser.name, initials: currentUser.initials });
     toast.success('Project created', { description: newProject.title });
+    navigate(`/project/${newProject.id}`);
   };
 
   return (

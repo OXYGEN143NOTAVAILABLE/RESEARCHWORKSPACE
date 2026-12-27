@@ -1,24 +1,51 @@
 // All backend communication goes through this file.
 // Backend: supabase/functions/server/index.tsx
 
-const BASE = "https://btwakgxtgvaxcfuxefrf.supabase.co/functions/v1/server/make-server-a01f8da9";
-const ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ0d2FrZ3h0Z3ZheGNmdXhlZnJmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODkyNzA1NzUsImV4cCI6MjEwNDg0NjU3NX0.yFueZsBxfqh62Re6pZJrTRdvqr-Tds95vctycbr9Qig";
+import { supabase, SUPABASE_ANON_KEY, SUPABASE_URL } from '../lib/supabase';
 
-const authHeader = { Authorization: `Bearer ${ANON}` };
-const jsonHeaders = { ...authHeader, "Content-Type": "application/json" };
+const BASE = `${SUPABASE_URL}/functions/v1/server/make-server-a01f8da9`;
+
+async function request<T>(route: string, options: RequestInit = {}): Promise<T> {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) throw new Error('Sign in to continue.');
+  const headers = new Headers(options.headers);
+  headers.set('Authorization', `Bearer ${session.access_token}`);
+  headers.set('apikey', SUPABASE_ANON_KEY);
+  if (typeof options.body === 'string') headers.set('Content-Type', 'application/json');
+  const res = await fetch(`${BASE}${route}`, { ...options, headers });
+  const json = await res.json().catch(() => null);
+  if (!res.ok || json === null) throw new Error(json?.error ?? 'Unable to reach the workspace. Try again.');
+  return json as T;
+}
+
+export async function readKV<T>(key: string): Promise<T | null> {
+  return (await request<{ value: T | null }>(`/kv/${encodeURIComponent(key)}`)).value;
+}
+
+export async function writeKV<T>(key: string, value: T): Promise<void> {
+  await request(`/kv/${encodeURIComponent(key)}`, { method: 'PUT', body: JSON.stringify({ value }) });
+}
 
 // ── Files ─────────────────────────────────────────────────────────────────────
 
 export async function uploadFile(file: File): Promise<string> {
   const form = new FormData();
   form.append("file", file);
-  const res = await fetch(`${BASE}/files`, { method: "POST", headers: authHeader, body: form });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.error ?? "Upload failed");
-  }
-  const { url } = await res.json();
-  return url as string;
+  const { path } = await request<{ path: string }>('/files', { method: 'POST', body: form });
+  if (!path) throw new Error('Storage did not return a file reference.');
+  return path;
+}
+
+export async function getFileUrl(path: string): Promise<string> {
+  const { url } = await request<{ url: string }>(`/file-url?${new URLSearchParams({ path })}`);
+  return url;
+}
+
+export function safeWebUrl(value: string): string | null {
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : null;
+  } catch { return null; }
 }
 
 // ── Activity ──────────────────────────────────────────────────────────────────
@@ -40,18 +67,15 @@ export interface ActivityEntry extends ActivityLogEntry {
 }
 
 export async function logActivity(projectId: number, entry: ActivityLogEntry): Promise<void> {
-  fetch(`${BASE}/activity/${projectId}`, {
+  await request(`/activity/${projectId}`, {
     method: "POST",
-    headers: jsonHeaders,
     body: JSON.stringify(entry),
   }).catch(() => {});
 }
 
 export async function getActivity(projectId: number): Promise<ActivityEntry[]> {
   try {
-    const res = await fetch(`${BASE}/activity/${projectId}`, { headers: authHeader });
-    if (!res.ok) return [];
-    const { entries } = await res.json();
+    const { entries } = await request<{ entries: ActivityEntry[] }>(`/activity/${projectId}`);
     return (entries ?? []) as ActivityEntry[];
   } catch { return []; }
 }
@@ -59,7 +83,6 @@ export async function getActivity(projectId: number): Promise<ActivityEntry[]> {
 // ── Auth ──────────────────────────────────────────────────────────────────────
 
 export async function signOut(): Promise<void> {
-  const { supabase } = await import('../lib/supabase');
   await supabase.auth.signOut().catch(() => {});
   try { localStorage.clear(); } catch {}
   // Desktop: replace with Electron session.clearStorageData() + reload

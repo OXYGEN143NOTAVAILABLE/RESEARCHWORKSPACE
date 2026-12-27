@@ -6,11 +6,12 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useProjects } from '../context/ProjectsContext';
-import { PaperSection } from '../data/paper';
-import { usePaperSections } from '../context/AppStore';
+import { PaperSection, PaperVersion } from '../data/paper';
+import { usePaperComments, usePaperSections } from '../context/AppStore';
 import { useCurrentUser } from '../context/CurrentUser';
-import { getDocContent, DocParagraph } from '../data/documentContent';
-import { getComments, CommentThread, CommentReply } from '../data/comments';
+import type { DocParagraph } from '../data/documentContent';
+import type { CommentThread, CommentReply } from '../data/comments';
+import { getFileUrl, safeWebUrl } from '../utils/api';
 
 // ─── text highlight renderer ─────────────────────────────────────────────────
 
@@ -431,7 +432,8 @@ function CommentsPanel({
 
 // ─── external section card ───────────────────────────────────────────────────
 
-function ExternalSectionView({ url, fileType }: { url: string; fileType?: string }) {
+function ExternalSectionView({ url }: { url: string }) {
+  const destination = safeWebUrl(url);
   const isGoogleDocs = url.includes('docs.google.com');
   const isOverleaf = url.includes('overleaf.com');
   const isNotion = url.includes('notion.so');
@@ -450,16 +452,53 @@ function ExternalSectionView({ url, fileType }: { url: string; fileType?: string
       </div>
       <p className="font-semibold text-gray-800 mb-1">{label}</p>
       <p className="text-sm text-gray-400 max-w-xs mb-6">{desc}</p>
-      <a
-        href={url}
+      {destination ? <a
+        href={destination}
         target="_blank"
         rel="noopener noreferrer"
         className="flex items-center gap-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-xl transition-colors"
       >
         Open Original <ExternalLink className="w-3.5 h-3.5" />
-      </a>
+      </a> : <p className="text-sm text-gray-700">This link is unavailable. Add a new version with a valid link.</p>}
       <p className="text-[10px] text-gray-300 mt-3 font-mono truncate max-w-xs">{url}</p>
     </div>
+  );
+}
+
+function UploadedSectionView({ version, title }: { version: PaperVersion; title: string }) {
+  const { storagePath, url, fileType } = version;
+  const [result, setResult] = useState<{ url: string | null; failed: boolean }>({ url: null, failed: false });
+  const [attempt, setAttempt] = useState(0);
+  const address = storagePath ? result.url : safeWebUrl(url);
+  useEffect(() => {
+    if (!storagePath) return;
+    let active = true;
+    setResult({ url: null, failed: false });
+    getFileUrl(storagePath).then(
+      link => { if (active) setResult({ url: link, failed: false }); },
+      () => { if (active) setResult({ url: null, failed: true }); },
+    );
+    return () => { active = false; };
+  }, [storagePath, attempt]);
+
+  return (
+    <article className="rounded-xl border border-gray-200 bg-white shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 px-5 py-3">
+        <div>
+          <h1 className="font-serif text-xl font-semibold text-gray-900">{title}</h1>
+          <p className="text-sm text-gray-600">{fileType} · Version {version.versionNumber}</p>
+        </div>
+        {address && <a className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-blue-700 focus-visible:outline focus-visible:outline-2" href={address} target="_blank" rel="noopener noreferrer">Open file <ExternalLink className="size-4" /></a>}
+      </div>
+      {address && fileType === 'PDF' ? (
+        <iframe title={`${title} PDF preview`} src={address} className="h-[68vh] min-h-80 w-full rounded-b-xl bg-gray-100" referrerPolicy="no-referrer" />
+      ) : (
+        <div className="p-5 text-sm text-gray-700" role="status">
+          {address ? 'Open the file in your document viewer. In-app preview is available for PDFs.' : result.failed ? 'This file could not be opened.' : storagePath ? 'Loading document…' : 'This version has no accessible file. Upload a replacement from the Paper tab.'}
+          {result.failed && <button className="ml-3 min-h-11 text-blue-700 underline" onClick={() => setAttempt(a => a + 1)}>Retry</button>}
+        </div>
+      )}
+    </article>
   );
 }
 
@@ -468,40 +507,35 @@ function ExternalSectionView({ url, fileType }: { url: string; fileType?: string
 export function PaperWorkspace() {
   const { id, sectionId } = useParams<{ id: string; sectionId: string }>();
   const navigate = useNavigate();
-  const { projects } = useProjects();
+  const { projects, status: projectStatus } = useProjects();
   const currentUser = useCurrentUser();
 
   const project = projects.find(p => p.id === Number(id));
-  const [sections] = usePaperSections(project?.id ?? 0);
+  const [sections, , paperStatus] = usePaperSections(project?.id ?? 0);
   const section = sections.find(s => s.id === sectionId);
   const currentVersion = section?.versions[0];
   const isExternal = currentVersion?.type === 'link';
 
-  const docContent = project && section
-    ? getDocContent(project.id, section.id, section.title, project.field)
-    : null;
-
-  const [threads, setThreads] = useState<CommentThread[]>(() =>
-    project && section ? getComments(project.id, section.id) : []
-  );
+  const [commentsBySection, saveComments] = usePaperComments(id ?? '');
+  const threadKey = sectionId ?? '';
+  const threads = commentsBySection[threadKey] ?? [];
+  const setThreads = (update: (previous: CommentThread[]) => CommentThread[]) =>
+    saveComments(previous => ({ ...previous, [threadKey]: update(previous[threadKey] ?? []) }));
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
   const [navOpen, setNavOpen] = useState(true);
 
   // Reset state when section changes
   useEffect(() => {
-    if (project && section) {
-      setThreads(getComments(project.id, section.id));
-      setActiveThreadId(null);
-    }
-  }, [sectionId]);
+    setActiveThreadId(null);
+  }, [id, sectionId]);
 
   const handleQuoteClick = useCallback((id: string) => {
     setActiveThreadId(prev => prev === id ? null : id);
   }, []);
 
   const handleResolve = (threadId: string) => {
-    setThreads(prev => prev.map(t => t.id === threadId ? { ...t, resolved: true } : t));
-    toast.success('Comment resolved');
+    void setThreads(prev => prev.map(t => t.id === threadId ? { ...t, resolved: true } : t))
+      .then(() => toast.success('Comment resolved')).catch(() => {});
   };
 
   const handleAddReply = (threadId: string, text: string) => {
@@ -529,9 +563,10 @@ export function PaperWorkspace() {
       resolved: false,
       replies: [],
     };
-    setThreads(prev => [newThread, ...prev]);
-    setActiveThreadId(newThread.id);
-    toast.success('Comment added');
+    void setThreads(prev => [newThread, ...prev]).then(() => {
+      setActiveThreadId(newThread.id);
+      toast.success('Comment added');
+    }).catch(() => {});
   };
 
   // Prev / next section
@@ -539,11 +574,11 @@ export function PaperWorkspace() {
   const prevSection = currentIdx > 0 ? sections[currentIdx - 1] : null;
   const nextSection = currentIdx < sections.length - 1 ? sections[currentIdx + 1] : null;
 
-  if (!project || !section) {
+  if (!project || !section || paperStatus !== 'ready') {
     return (
       <div className="h-screen flex items-center justify-center bg-gray-50">
         <div className="text-center">
-          <p className="text-gray-500 mb-4">Section not found.</p>
+          <p role="status" className="text-gray-600 mb-4">{projectStatus === 'loading' || paperStatus === 'loading' ? 'Loading section…' : projectStatus === 'error' || paperStatus === 'error' ? 'Section could not be loaded.' : 'Section not found.'}</p>
           <button onClick={() => navigate(-1)} className="text-sm text-blue-600 hover:underline">Go back</button>
         </div>
       </div>
@@ -644,31 +679,11 @@ export function PaperWorkspace() {
 
             {/* External link */}
             {currentVersion && isExternal && (
-              <ExternalSectionView url={currentVersion.url} fileType={currentVersion.fileType} />
+              <ExternalSectionView url={currentVersion.url} />
             )}
 
-            {/* Document content */}
-            {currentVersion && !isExternal && docContent && (
-              <div className="bg-white rounded-2xl border border-gray-200 shadow-sm px-8 sm:px-12 py-10">
-                <DocumentBody
-                  paragraphs={docContent}
-                  comments={threads}
-                  activeThreadId={activeThreadId}
-                  onQuoteClick={handleQuoteClick}
-                />
-              </div>
-            )}
-
-            {/* File but no content data */}
-            {currentVersion && !isExternal && !docContent && (
-              <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-12 text-center">
-                <div className="w-12 h-12 rounded-xl bg-gray-100 flex items-center justify-center mx-auto mb-4">
-                  <FileText className="w-5 h-5 text-gray-400" />
-                </div>
-                <p className="font-medium text-gray-700 mb-1">{currentVersion.fileType} document</p>
-                <p className="text-sm text-gray-400 mb-2">{section.title} · v{currentVersion.versionNumber}</p>
-                <p className="text-xs text-gray-400">Preview not available for uploaded files in this demo.</p>
-              </div>
+            {currentVersion && !isExternal && (
+              <UploadedSectionView key={`${section.id}:${currentVersion.versionNumber}:${currentVersion.storagePath ?? currentVersion.url}`} version={currentVersion} title={section.title} />
             )}
 
             {/* Prev / Next nav */}

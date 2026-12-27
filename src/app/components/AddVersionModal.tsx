@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, Upload, Link2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { PaperVersion } from '../data/paper';
-import { uploadFile } from '../utils/api';
+import { safeWebUrl, uploadFile } from '../utils/api';
 import { useCurrentUser } from '../context/CurrentUser';
 
 type Tab = 'file' | 'link';
@@ -14,7 +14,7 @@ interface AddVersionModalProps {
   sectionTitle: string;
   nextVersion: number;
   onClose: () => void;
-  onAdd: (version: PaperVersion) => void;
+  onAdd: (version: PaperVersion) => Promise<void>;
 }
 
 const emptyFile = { fileType: 'PDF', changeNote: '' };
@@ -26,6 +26,8 @@ export function AddVersionModal({ isOpen, sectionTitle, nextVersion, onClose, on
   const [link, setLink] = useState(emptyLink);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState('');
+  const [storedPath, setStoredPath] = useState<string>();
   const currentUser = useCurrentUser();
 
   useEffect(() => {
@@ -35,38 +37,50 @@ export function AddVersionModal({ isOpen, sectionTitle, nextVersion, onClose, on
       setLink(emptyLink);
       setSelectedFile(null);
       setUploading(false);
+      setError('');
+      setStoredPath(undefined);
     }
   }, [isOpen]);
 
-  const canSubmit =
-    tab === 'file' ? file.fileType !== '' :
-    link.url.trim().startsWith('http');
+  const linkUrl = safeWebUrl(link.url);
+  const canSubmit = tab === 'file' ? !!selectedFile && selectedFile.name.toLowerCase().endsWith(`.${file.fileType.toLowerCase()}`) : !!linkUrl;
+  const chooseFile = (picked: File | null) => {
+    setStoredPath(undefined);
+    setSelectedFile(picked);
+    const type = FILE_TYPES.find(ft => picked?.name.toLowerCase().endsWith(`.${ft.toLowerCase()}`));
+    if (type) setFile(previous => ({ ...previous, fileType: type }));
+    setError(picked && (!type || !picked.size || picked.size > 20 * 1024 * 1024) ? 'Choose a non-empty PDF, DOCX, or PPTX up to 20 MB.' : '');
+  };
 
   const handleSubmit = async () => {
+    if (!canSubmit || uploading) return;
+    if (tab === 'file' && (!selectedFile?.size || selectedFile.size > 20 * 1024 * 1024)) {
+      setError('Choose a non-empty PDF, DOCX, or PPTX up to 20 MB.');
+      return;
+    }
+    setError('');
+    setUploading(true);
     const base: PaperVersion = {
       versionNumber: nextVersion,
       type: tab,
       uploadedBy: currentUser.name,
       uploadedAt: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
       changeNote: (tab === 'file' ? file.changeNote : link.changeNote).trim() || undefined,
-      url: tab === 'link' ? link.url.trim() : '#',
+      url: tab === 'link' ? linkUrl! : '',
     };
-    if (tab === 'file') {
-      base.fileType = file.fileType;
-      if (selectedFile) {
-        setUploading(true);
-        try {
-          const url = await uploadFile(selectedFile);
-          base.url = url;
-        } catch {
-          base.url = '#';
-        } finally {
-          setUploading(false);
-        }
+    try {
+      if (tab === 'file' && selectedFile) {
+        base.fileType = file.fileType;
+        base.storagePath = storedPath ?? await uploadFile(selectedFile);
+        setStoredPath(base.storagePath);
       }
+      await onAdd(base);
+      onClose();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'Version could not be saved. Please try again.');
+    } finally {
+      setUploading(false);
     }
-    onAdd(base);
-    onClose();
   };
 
   return (
@@ -77,7 +91,7 @@ export function AddVersionModal({ isOpen, sectionTitle, nextVersion, onClose, on
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            onClick={onClose}
+            onClick={() => { if (!uploading) onClose(); }}
             className="fixed inset-0 bg-black/50 z-50"
           />
 
@@ -97,7 +111,7 @@ export function AddVersionModal({ isOpen, sectionTitle, nextVersion, onClose, on
                   <p className="text-xs text-gray-400 mt-0.5 truncate max-w-[280px]">{sectionTitle} · v{nextVersion}</p>
                 </div>
                 <button
-                  onClick={onClose}
+                  onClick={onClose} disabled={uploading} aria-label="Close version form"
                   className="text-gray-400 hover:text-gray-600 transition-colors p-2 rounded-full hover:bg-gray-100 flex-none"
                 >
                   <X className="w-4 h-4" />
@@ -110,7 +124,7 @@ export function AddVersionModal({ isOpen, sectionTitle, nextVersion, onClose, on
                   {(['file', 'link'] as const).map(t => (
                     <button
                       key={t}
-                      onClick={() => setTab(t)}
+                      onClick={() => { setError(''); setTab(t); }} disabled={uploading} aria-pressed={tab === t}
                       className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-medium transition-all ${
                         tab === t ? 'bg-white shadow-sm text-gray-800' : 'text-gray-500 hover:text-gray-700'
                       }`}
@@ -133,7 +147,7 @@ export function AddVersionModal({ isOpen, sectionTitle, nextVersion, onClose, on
                         {FILE_TYPES.map(ft => (
                           <button
                             key={ft}
-                            onClick={() => setFile(f => ({ ...f, fileType: ft }))}
+                            onClick={() => setFile(f => ({ ...f, fileType: ft }))} disabled={uploading} aria-pressed={file.fileType === ft}
                             className={`flex-1 py-2.5 text-xs font-semibold rounded-xl border-2 transition-all ${
                               file.fileType === ft
                                 ? 'border-blue-500 bg-blue-50 text-blue-600'
@@ -147,12 +161,18 @@ export function AddVersionModal({ isOpen, sectionTitle, nextVersion, onClose, on
                     </Field>
 
                     {/* File drop zone */}
-                    <label className="border-2 border-dashed border-gray-200 rounded-xl p-8 flex flex-col items-center gap-2 text-center hover:border-blue-300 hover:bg-blue-50 transition-all cursor-pointer">
+                    <label
+                      onDragOver={e => e.preventDefault()}
+                      onDrop={e => { e.preventDefault(); if (!uploading) chooseFile(e.dataTransfer.files[0] ?? null); }}
+                      className="border-2 border-dashed border-gray-200 rounded-xl p-8 flex flex-col items-center gap-2 text-center hover:border-blue-300 hover:bg-blue-50 focus-within:ring-2 focus-within:ring-blue-600 transition-all cursor-pointer"
+                    >
                       <input
                         type="file"
-                        className="hidden"
+                        className="sr-only"
+                        aria-label="Choose a paper file"
+                        disabled={uploading}
                         accept=".pdf,.docx,.pptx"
-                        onChange={e => setSelectedFile(e.target.files?.[0] ?? null)}
+                        onChange={e => chooseFile(e.target.files?.[0] ?? null)}
                       />
                       <Upload className={`w-6 h-6 ${selectedFile ? 'text-blue-500' : 'text-gray-300'}`} />
                       {selectedFile ? (
@@ -221,14 +241,15 @@ export function AddVersionModal({ isOpen, sectionTitle, nextVersion, onClose, on
                 )}
               </div>
 
+              {error && <p role="alert" className="px-6 pb-4 text-sm text-red-700">{error}</p>}
               {/* Footer */}
               <div className="flex items-center justify-between px-6 py-4 border-t border-gray-100">
                 <p className="text-xs text-gray-400">
-                  {canSubmit ? `Will save as v${nextVersion}` : tab === 'link' ? 'Enter a valid URL to continue' : 'Select a file type'}
+                  {canSubmit ? `Will save as v${nextVersion}` : tab === 'link' ? 'Enter a valid URL' : 'Choose a matching file'}
                 </p>
                 <div className="flex items-center gap-3">
                   <button
-                    onClick={onClose}
+                    onClick={onClose} disabled={uploading}
                     className="px-4 py-2.5 text-sm text-gray-500 hover:text-gray-700 transition-colors"
                   >
                     Cancel
@@ -238,7 +259,7 @@ export function AddVersionModal({ isOpen, sectionTitle, nextVersion, onClose, on
                     disabled={!canSubmit || uploading}
                     className="px-5 py-2.5 text-sm font-medium bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed shadow-sm"
                   >
-                    {uploading ? 'Uploading…' : tab === 'file' ? 'Upload' : 'Add Link'}
+                    {uploading ? 'Saving…' : tab === 'file' ? 'Upload' : 'Add Link'}
                   </button>
                 </div>
               </div>

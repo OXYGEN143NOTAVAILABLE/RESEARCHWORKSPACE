@@ -173,9 +173,10 @@ export function ProjectLibrary() {
     setFilterCategory('');
   };
 
-  const handleProjectCreated = (data: { title: string; description: string; field: string; members: string[] }) => {
-    const newProject = addProject(data, { name: currentUser.name, initials: currentUser.initials });
+  const handleProjectCreated = async (data: { title: string; description: string; field: string }) => {
+    const newProject = await addProject(data, { name: currentUser.name, initials: currentUser.initials });
     toast.success('Project created', { description: `"${newProject.title}" is ready.` });
+    navigate(`/project/${newProject.id}`);
   };
 
   return (

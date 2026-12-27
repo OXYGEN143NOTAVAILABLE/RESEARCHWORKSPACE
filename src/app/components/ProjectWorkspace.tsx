@@ -13,10 +13,9 @@ import { ResourcesTab } from './ResourcesTab';
 import { TasksTab } from './TasksTab';
 import { ActivityTab } from './ActivityTab';
 import { InboxTab } from './InboxTab';
-import { useProjects, updateProject, deleteProject } from '../context/ProjectsContext';
-import { usePaperSections, useTasks } from '../context/AppStore';
+import { useProjects } from '../context/ProjectsContext';
+import { usePaperComments, usePaperSections, useTasks } from '../context/AppStore';
 import { getActivity } from '../utils/api';
-import { getComments } from '../data/comments';
 
 const navTabs = [
   { key: 'overview',  label: 'Overview',   icon: LayoutGrid },
@@ -80,10 +79,8 @@ function OverviewTab({ projectId, onTabChange }: { projectId: number; onTabChang
   const doneTasks = allTasks.filter(t => t.status === 'Completed').length;
 
   // Count open (unresolved) comment threads across all paper sections
-  const openComments = sections.reduce((sum, s) => {
-    const threads = getComments(projectId, s.id, s.title, '');
-    return sum + threads.filter(t => !t.resolved).length;
-  }, 0);
+  const [comments] = usePaperComments(projectId);
+  const openComments = Object.values(comments).flat().filter(thread => !thread.resolved).length;
 
   return (
     <div className="space-y-5">
@@ -230,7 +227,7 @@ function OverviewTab({ projectId, onTabChange }: { projectId: number; onTabChang
 export function ProjectWorkspace() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { projects } = useProjects();
+  const { projects, updateProject, deleteProject, status, reload } = useProjects();
   const initialTab = new URLSearchParams(window.location.search).get('tab') ?? 'overview';
   const [activeTab, setActiveTab] = useState(initialTab);
   const [switcherOpen, setSwitcherOpen] = useState(false);
@@ -255,7 +252,8 @@ export function ProjectWorkspace() {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
-          <p className="text-gray-500 mb-4">Project not found.</p>
+          <p role="status" className="text-gray-600 mb-4">{status === 'loading' ? 'Loading project…' : status === 'error' ? 'Project data could not be loaded.' : 'Project not found.'}</p>
+          {status === 'error' && <button className="min-h-11 mr-4 text-sm text-blue-700" onClick={() => void reload().catch(() => {})}>Retry</button>}
           <button onClick={() => navigate('/projects')} className="text-sm text-blue-600 hover:underline">Back to Projects</button>
         </div>
       </div>
@@ -384,7 +382,7 @@ export function ProjectWorkspace() {
                   <div className="flex items-center gap-1.5 bg-red-50 border border-red-200 rounded-lg px-2 py-1">
                     <span className="text-xs text-red-600 font-medium">Delete?</span>
                     <button
-                      onClick={() => { deleteProject(project.id); navigate('/projects'); toast.success('Project deleted'); }}
+                      onClick={() => { void deleteProject(project.id).then(() => { navigate('/projects'); toast.success('Project deleted'); }).catch(() => {}); }}
                       className="text-xs font-semibold text-red-600 hover:text-red-700"
                     >Yes</button>
                     <button onClick={() => setDeleteConfirm(false)} className="text-xs text-gray-400 hover:text-gray-600">No</button>

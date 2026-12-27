@@ -91,13 +91,14 @@ TaskRow.displayName = 'TaskRow';
 
 const PRIORITIES = ['Low', 'Medium', 'High'] as const;
 
-const defaultNewTask = { title: '', priority: 'Medium' as const, due: '' };
+const defaultNewTask: { title: string; priority: Task['priority']; due: string } = { title: '', priority: 'Medium', due: '' };
 
 export function TasksTab({ projectId }: { projectId: number }) {
   const [tasks, setTasks] = useTasks(projectId);
   const [filterStatus, setFilterStatus] = useState<TaskStatus | ''>('');
   const [addingTask, setAddingTask] = useState(false);
   const [newTask, setNewTask] = useState(defaultNewTask);
+  const [savingTask, setSavingTask] = useState(false);
   const currentUser = useCurrentUser();
 
   const filtered = filterStatus ? tasks.filter(t => t.status === filterStatus) : tasks;
@@ -110,8 +111,8 @@ export function TasksTab({ projectId }: { projectId: number }) {
   const completedCount = tasks.filter(t => t.status === 'Completed').length;
   const pct = tasks.length > 0 ? Math.round((completedCount / tasks.length) * 100) : 0;
 
-  const handleAddTask = () => {
-    if (!newTask.title.trim()) return;
+  const handleAddTask = async () => {
+    if (!newTask.title.trim() || savingTask) return;
     const task: Task = {
       id: Date.now(),
       title: newTask.title.trim(),
@@ -121,16 +122,25 @@ export function TasksTab({ projectId }: { projectId: number }) {
       due: newTask.due || 'No due date',
       priority: newTask.priority,
     };
-    setTasks(prev => [...prev, task]);
-    setNewTask(defaultNewTask);
-    setAddingTask(false);
-    toast.success('Task added');
-    logActivity(projectId, { type: 'task', author: currentUser.name, initials: currentUser.initials, action: 'added a task', detail: task.title });
+    setSavingTask(true);
+    try {
+      await setTasks(prev => [...prev, task]);
+      setNewTask(defaultNewTask);
+      setAddingTask(false);
+      toast.success('Task added');
+      void logActivity(projectId, { type: 'task', author: currentUser.name, initials: currentUser.initials, action: 'added a task', detail: task.title });
+    } catch {
+      // The workspace store reports failed saves; keep the form open.
+    } finally {
+      setSavingTask(false);
+    }
   };
 
-  const handleStatusChange = (id: number, next: TaskStatus) => {
+  const handleStatusChange = async (id: number, next: TaskStatus) => {
     const task = tasks.find(t => t.id === id);
-    setTasks(prev => prev.map(t => t.id === id ? { ...t, status: next } : t));
+    try {
+      await setTasks(prev => prev.map(t => t.id === id ? { ...t, status: next } : t));
+    } catch { return; }
     const label: Record<TaskStatus, string> = {
       'In Progress': 'Task started',
       'For Review':  'Submitted for review',

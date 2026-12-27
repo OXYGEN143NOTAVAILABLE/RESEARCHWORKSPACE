@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
-import { X, Plus, UserPlus, Trash2 } from 'lucide-react';
+import { X } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import type { CreateProjectData } from '../context/ProjectsContext';
+export type { CreateProjectData } from '../context/ProjectsContext';
 
 interface CreateProjectModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onCreate: (data: { title: string; description: string; field: string; members: string[] }) => void;
+  onCreate: (data: CreateProjectData) => void | Promise<void>;
 }
 
 const FIELDS = [
@@ -21,37 +23,36 @@ const FIELDS = [
   'Other',
 ];
 
-const defaultForm = { title: '', description: '', field: '', invite: '' };
+const defaultForm = { title: '', description: '', field: '' };
 
 export function CreateProjectModal({ isOpen, onClose, onCreate }: CreateProjectModalProps) {
   const [form, setForm] = useState(defaultForm);
-  const [members, setMembers] = useState<string[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
 
   const set = (k: keyof typeof defaultForm) =>
     (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
       setForm(f => ({ ...f, [k]: e.target.value }));
 
-  const addMember = () => {
-    const email = form.invite.trim();
-    if (!email || members.includes(email)) return;
-    setMembers(m => [...m, email]);
-    setForm(f => ({ ...f, invite: '' }));
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter') { e.preventDefault(); addMember(); }
-  };
-
-  const handleCreate = () => {
-    onCreate({ title: form.title, description: form.description, field: form.field, members });
-    setForm(defaultForm);
-    setMembers([]);
-    onClose();
+  const handleCreate = async () => {
+    if (!canCreate || saving) return;
+    setSaving(true);
+    setError('');
+    try {
+      await onCreate({ title: form.title.trim(), description: form.description.trim(), field: form.field });
+      setForm(defaultForm);
+      onClose();
+    } catch {
+      setError('Project could not be created. Your details are still here; please try again.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleClose = () => {
+    if (saving) return;
     setForm(defaultForm);
-    setMembers([]);
+    setError('');
     onClose();
   };
 
@@ -79,7 +80,7 @@ export function CreateProjectModal({ isOpen, onClose, onCreate }: CreateProjectM
               <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100 flex-none">
                 <h2 className="font-semibold text-gray-800">New Research Project</h2>
                 <button
-                  onClick={handleClose}
+                  onClick={handleClose} aria-label="Close project form" disabled={saving}
                   className="text-gray-400 hover:text-gray-600 transition-colors p-2 rounded-full hover:bg-gray-100"
                 >
                   <X className="w-4 h-4" />
@@ -134,53 +135,13 @@ export function CreateProjectModal({ isOpen, onClose, onCreate }: CreateProjectM
                   />
                 </div>
 
-                {/* Invite members */}
-                <div>
-                  <label className="block text-[11px] font-semibold text-gray-400 uppercase tracking-wide mb-1.5">
-                    Invite Members
-                  </label>
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      value={form.invite}
-                      onChange={set('invite')}
-                      onKeyDown={handleKeyDown}
-                      placeholder="Student ID or email"
-                      className="flex-1 px-3 py-2.5 text-sm border border-gray-200 rounded-xl bg-gray-50 text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                    />
-                    <button
-                      onClick={addMember}
-                      disabled={!form.invite.trim()}
-                      className="px-3 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-600 rounded-xl transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-                    >
-                      <UserPlus className="w-4 h-4" />
-                    </button>
-                  </div>
-
-                  {/* Invited list */}
-                  {members.length > 0 && (
-                    <div className="mt-2 space-y-1.5">
-                      {members.map(m => (
-                        <div key={m} className="flex items-center justify-between px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl">
-                          <span className="text-sm text-gray-700">{m}</span>
-                          <button
-                            onClick={() => setMembers(ms => ms.filter(x => x !== m))}
-                            className="text-gray-400 hover:text-red-500 transition-colors p-1 rounded"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                  <p className="text-[11px] text-gray-400 mt-1.5">Press Enter to add. Invites are sent after creation.</p>
-                </div>
+                {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
               </div>
 
               {/* Footer */}
               <div className="flex items-center justify-between px-6 py-4 border-t border-gray-100 flex-none">
                 <p className="text-xs text-gray-400">
-                  {canCreate ? `${members.length > 0 ? `${members.length} member${members.length > 1 ? 's' : ''} invited` : 'You will be the leader'}` : 'Fill in required fields'}
+                  {canCreate ? 'Private to your account' : 'Fill in required fields'}
                 </p>
                 <div className="flex items-center gap-3">
                   <button onClick={handleClose} className="px-4 py-2.5 text-sm text-gray-500 hover:text-gray-700 transition-colors">
@@ -188,10 +149,10 @@ export function CreateProjectModal({ isOpen, onClose, onCreate }: CreateProjectM
                   </button>
                   <button
                     onClick={handleCreate}
-                    disabled={!canCreate}
+                    disabled={!canCreate || saving}
                     className="px-6 py-2.5 text-sm font-medium bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed shadow-sm"
                   >
-                    Create Project
+                    {saving ? 'Creating…' : 'Create Project'}
                   </button>
                 </div>
               </div>

@@ -1,0 +1,18 @@
+# Research Workspace
+
+React/Vite frontend (`src/app`), with Supabase Auth and a Supabase Edge Function (`supabase/functions/server`) for account-scoped KV records and paper uploads. The frontend calls the backend through `src/app/utils/api.ts`.
+
+## Run and check
+
+Install dependencies with `pnpm install`, then use `pnpm dev` for local development or open the Make preview. Run `pnpm exec tsc --noEmit && pnpm build` before publishing.
+
+Deploy the updated Supabase Edge Function from Make settings before testing the live workspace. There is no seeded account: use **Create account** with a test email and confirm it if required by the Supabase project.
+
+## Smoke test
+
+1. Create an account, confirm the workspace is empty, and create a project. Refresh the project URL and verify the project is still there.
+2. Open **Your Paper**, upload a test PDF to an empty section, and open its preview. Save a second version, expand the history, then restore the first version.
+3. Add a comment and a task. Refresh and check that the saved comment, version history, task status, and dashboard counts match.
+4. Sign in as a second account. It should not see the first account’s project or paper when opening the first account’s project URL.
+
+New paper uploads use private storage and expiring links. Previous files in the legacy `uploads` bucket were not migrated; review that bucket separately before using real research data. Old records under the shared `anon` KV namespace are not imported into private accounts. Team invitations, shared editing, text-anchored PDF annotations, and desktop packaging are not implemented.

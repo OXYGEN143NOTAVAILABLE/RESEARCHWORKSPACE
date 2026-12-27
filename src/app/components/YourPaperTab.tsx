@@ -7,7 +7,7 @@ import { PaperSection, PaperVersion } from '../data/paper';
 import { usePaperSections } from '../context/AppStore';
 import { AddVersionModal } from './AddVersionModal';
 import { useCurrentUser } from '../context/CurrentUser';
-import { logActivity } from '../utils/api';
+import { logActivity, safeWebUrl } from '../utils/api';
 
 interface YourPaperTabProps {
   projectId: number;
@@ -45,6 +45,7 @@ function SectionRow({ section, onAddVersion, onRestore, projectId }: SectionRowP
   const navigate = useNavigate();
   const [expanded, setExpanded] = useState(false);
   const current = section.versions[0];
+  const originalUrl = current?.type === 'link' ? safeWebUrl(current.url) : null;
   const history = section.versions.slice(1);
   const isEmpty = section.versions.length === 0;
 
@@ -91,9 +92,9 @@ function SectionRow({ section, onAddVersion, onRestore, projectId }: SectionRowP
         </div>
 
         <div className="flex items-center gap-1.5 flex-none">
-          {!isEmpty && current.type === 'link' && (
+          {originalUrl && (
             <a
-              href={current.url}
+              href={originalUrl}
               target="_blank"
               rel="noopener noreferrer"
               onClick={e => e.stopPropagation()}
@@ -125,7 +126,8 @@ function SectionRow({ section, onAddVersion, onRestore, projectId }: SectionRowP
 
           {history.length > 0 && (
             <button
-              onClick={() => setExpanded(p => !p)}
+              aria-expanded={expanded}
+              onClick={e => { e.stopPropagation(); setExpanded(p => !p); }}
               className="flex items-center gap-1 px-2 py-1.5 text-xs text-gray-400 hover:text-gray-600 transition-colors"
             >
               <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`} />
@@ -179,13 +181,13 @@ function SectionRow({ section, onAddVersion, onRestore, projectId }: SectionRowP
 }
 
 export function YourPaperTab({ projectId }: YourPaperTabProps) {
-  const [sections, setSections] = usePaperSections(projectId);
+  const [sections, setSections, status, reload] = usePaperSections(projectId);
   const [modalOpen, setModalOpen] = useState(false);
   const [activeSectionId, setActiveSectionId] = useState<string | null>(null);
   const currentUser = useCurrentUser();
 
   const activeSection = sections.find(s => s.id === activeSectionId);
-  const nextVersion = activeSection ? activeSection.versions.length + 1 : 1;
+  const nextVersion = 1 + Math.max(0, ...(activeSection?.versions.map(v => v.versionNumber) ?? []));
   const filled = sections.filter(s => s.versions.length > 0).length;
 
   const openModal = (sectionId: string) => {
@@ -193,32 +195,42 @@ export function YourPaperTab({ projectId }: YourPaperTabProps) {
     setModalOpen(true);
   };
 
-  const handleAdd = (version: PaperVersion) => {
-    setSections(prev =>
+  const handleAdd = async (version: PaperVersion) => {
+    let versionNumber = version.versionNumber;
+    await setSections(prev =>
       prev.map(s =>
-        s.id === activeSectionId ? { ...s, versions: [version, ...s.versions] } : s
+        s.id === activeSectionId
+          ? { ...s, versions: [{ ...version, versionNumber: (versionNumber = 1 + Math.max(0, ...s.versions.map(v => v.versionNumber))) }, ...s.versions] }
+          : s
       )
     );
-    toast.success(`v${version.versionNumber} added to ${activeSection?.title ?? 'section'}`);
-    logActivity(projectId, {
+    toast.success(`v${versionNumber} added to ${activeSection?.title ?? 'section'}`);
+    void logActivity(projectId, {
       type: 'upload',
       author: currentUser.name,
       initials: currentUser.initials,
-      action: 'uploaded a version',
-      detail: `${activeSection?.title ?? 'section'} v${version.versionNumber}`,
+      action: version.type === 'link' ? 'added a linked version' : 'uploaded a version',
+      detail: `${activeSection?.title ?? 'section'} v${versionNumber}`,
     });
   };
 
   const handleRestore = (sectionId: string, version: PaperVersion) => {
-    setSections(prev =>
+    void setSections(prev =>
       prev.map(s => {
         if (s.id !== sectionId) return s;
         const others = s.versions.filter(v => v.versionNumber !== version.versionNumber);
         return { ...s, versions: [version, ...others] };
       })
-    );
-    toast.success(`Restored to v${version.versionNumber}`);
+    ).then(() => toast.success(`Restored to v${version.versionNumber}`)).catch(() => {});
   };
+
+  if (status === 'loading') return <p role="status" className="text-sm text-gray-600">Loading paper sections…</p>;
+  if (status === 'error') return (
+    <div className="text-sm text-gray-700">
+      <p role="alert">Paper sections could not be loaded.</p>
+      <button className="min-h-11 text-blue-700 underline" onClick={() => void reload().catch(() => toast.error('Paper sections could not be loaded.'))}>Retry</button>
+    </div>
+  );
 
   return (
     <div className="space-y-4">
