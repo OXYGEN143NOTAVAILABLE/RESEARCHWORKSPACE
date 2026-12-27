@@ -130,6 +130,11 @@
             padding-right: 24px;
             max-width: 1280px;
             margin: 0 auto;
+            transition: margin-left 0.3s ease;
+        }
+
+        .main-content.preview-open {
+            margin-left: 360px;
         }
 
         .page-header {
@@ -167,6 +172,12 @@
 
         .document-card:hover {
             box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+
+        .document-card.selected {
+            border: 2px solid #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+            background-color: #f0f9ff;
         }
 
         .card-thumbnail {
@@ -633,6 +644,137 @@
             margin-bottom: 12px;
         }
 
+        /* Preview Panel */
+        .preview-panel {
+            position: fixed;
+            top: 64px;
+            left: -380px;
+            width: 360px;
+            height: calc(100vh - 64px);
+            background: white;
+            border-right: 1px solid #e5e7eb;
+            box-shadow: 2px 0 8px rgba(0, 0, 0, 0.1);
+            z-index: 45;
+            transition: left 0.3s ease;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .preview-panel.active {
+            left: 0;
+        }
+
+        .preview-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 24px;
+        }
+
+        .preview-thumbnail {
+            width: 100%;
+            height: 180px;
+            background: #e5e7eb;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            overflow: hidden;
+        }
+
+        .preview-thumbnail img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .preview-title {
+            font-size: 20px;
+            font-weight: 600;
+            color: #1f2937;
+            margin-bottom: 12px;
+        }
+
+        .preview-metadata {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-bottom: 24px;
+        }
+
+        .preview-meta-item {
+            display: flex;
+            justify-content: space-between;
+            font-size: 14px;
+        }
+
+        .preview-meta-label {
+            color: #6b7280;
+            font-weight: 500;
+        }
+
+        .preview-meta-value {
+            color: #1f2937;
+        }
+
+        .preview-section {
+            margin-bottom: 24px;
+        }
+
+        .preview-section-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: #1f2937;
+            margin-bottom: 12px;
+        }
+
+        .preview-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .preview-tag {
+            padding: 4px 12px;
+            background: #f3f4f6;
+            border-radius: 12px;
+            font-size: 12px;
+            color: #374151;
+        }
+
+        .preview-actions {
+            padding: 16px 24px;
+            border-top: 1px solid #e5e7eb;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .preview-button {
+            padding: 12px 16px;
+            border: none;
+            border-radius: 6px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 14px;
+        }
+
+        .preview-button-primary {
+            background: #3b82f6;
+            color: white;
+        }
+
+        .preview-button-primary:hover {
+            background: #2563eb;
+        }
+
+        .preview-button-secondary {
+            background: #f3f4f6;
+            color: #374151;
+        }
+
+        .preview-button-secondary:hover {
+            background: #e5e7eb;
+        }
+
         @media (max-width: 768px) {
             .document-grid {
                 grid-template-columns: 1fr;
@@ -641,6 +783,19 @@
             .radial-container {
                 bottom: 24px;
                 right: 24px;
+            }
+
+            .preview-panel {
+                width: 100%;
+                left: -100%;
+            }
+
+            .preview-panel.active {
+                left: 0;
+            }
+
+            .main-content.preview-open {
+                margin-left: 0;
             }
         }
     </style>
@@ -676,6 +831,50 @@
             <!-- Documents will be rendered here -->
         </div>
     </main>
+
+    <!-- Preview Panel -->
+    <div class="preview-panel" id="previewPanel">
+        <div class="preview-content">
+            <div class="preview-thumbnail" id="previewThumbnail">
+                <!-- Thumbnail will be inserted here -->
+            </div>
+            <h2 class="preview-title" id="previewTitle">Document Title</h2>
+            <div class="preview-metadata">
+                <div class="preview-meta-item">
+                    <span class="preview-meta-label">File Type</span>
+                    <span class="preview-meta-value" id="previewFileType">PDF</span>
+                </div>
+                <div class="preview-meta-item">
+                    <span class="preview-meta-label">Author</span>
+                    <span class="preview-meta-value">Dr. Sarah Johnson</span>
+                </div>
+                <div class="preview-meta-item">
+                    <span class="preview-meta-label">Upload Date</span>
+                    <span class="preview-meta-value">January 20, 2026</span>
+                </div>
+                <div class="preview-meta-item">
+                    <span class="preview-meta-label">File Size</span>
+                    <span class="preview-meta-value">2.4 MB</span>
+                </div>
+                <div class="preview-meta-item">
+                    <span class="preview-meta-label">Last Modified</span>
+                    <span class="preview-meta-value">January 22, 2026</span>
+                </div>
+            </div>
+            <div class="preview-section">
+                <div class="preview-section-title">Tags</div>
+                <div class="preview-tags">
+                    <span class="preview-tag">Academic</span>
+                    <span class="preview-tag">Research</span>
+                    <span class="preview-tag">Faculty</span>
+                </div>
+            </div>
+        </div>
+        <div class="preview-actions">
+            <button class="preview-button preview-button-primary" id="viewDocumentButton">View Document</button>
+            <button class="preview-button preview-button-secondary">Download</button>
+        </div>
+    </div>
 
     <!-- Document Viewer -->
     <div class="document-viewer" id="documentViewer">
@@ -828,7 +1027,7 @@
         function renderDocuments() {
             const grid = document.getElementById('documentGrid');
             grid.innerHTML = documents.map(doc => `
-                <div class="document-card" onclick="openDocument(${doc.id}, '${doc.type}', '${doc.thumbnail || ''}', '${doc.title}')">
+                <div class="document-card" data-doc-id="${doc.id}" onclick="openPreview(${doc.id})">
                     <div class="card-thumbnail">
                         ${doc.thumbnail ? `<img src="${doc.thumbnail}" alt="${doc.title}">` : ''}
                         <div class="card-icon">
@@ -1028,14 +1227,70 @@
 
         viewerBackButton.addEventListener('click', closeDocumentViewer);
 
-        // Open document based on type
-        function openDocument(id, type, thumbnail, title) {
-            if (type === 'pdf') {
-                openDocumentViewer(id, title);
+        // Preview Panel Logic
+        const previewPanel = document.getElementById('previewPanel');
+        const mainContent = document.getElementById('mainContent');
+        const previewTitle = document.getElementById('previewTitle');
+        const previewThumbnail = document.getElementById('previewThumbnail');
+        const previewFileType = document.getElementById('previewFileType');
+        const viewDocumentButton = document.getElementById('viewDocumentButton');
+
+        let selectedDocumentId = null;
+        let selectedDocument = null;
+
+        function openPreview(docId) {
+            const doc = documents.find(d => d.id === docId);
+            if (!doc) return;
+
+            selectedDocumentId = docId;
+            selectedDocument = doc;
+
+            // Update preview panel content
+            previewTitle.textContent = doc.title;
+            previewFileType.textContent = doc.type.toUpperCase();
+            
+            if (doc.thumbnail) {
+                previewThumbnail.innerHTML = `<img src="${doc.thumbnail}" alt="${doc.title}">`;
             } else {
-                openImageModal(thumbnail, title);
+                previewThumbnail.innerHTML = '';
             }
+
+            // Highlight selected card
+            document.querySelectorAll('.document-card').forEach(card => {
+                card.classList.remove('selected');
+            });
+            const selectedCard = document.querySelector(`[data-doc-id="${docId}"]`);
+            if (selectedCard) {
+                selectedCard.classList.add('selected');
+            }
+
+            // Open preview panel and shift grid
+            previewPanel.classList.add('active');
+            mainContent.classList.add('preview-open');
         }
+
+        function closePreview() {
+            previewPanel.classList.remove('active');
+            mainContent.classList.remove('preview-open');
+            document.querySelectorAll('.document-card').forEach(card => {
+                card.classList.remove('selected');
+            });
+            selectedDocumentId = null;
+            selectedDocument = null;
+        }
+
+        // View Document Button Handler
+        viewDocumentButton.addEventListener('click', () => {
+            if (!selectedDocument) return;
+
+            if (selectedDocument.type === 'pdf') {
+                openDocumentViewer(selectedDocument.id, selectedDocument.title);
+                closePreview();
+            } else {
+                openImageModal(selectedDocument.thumbnail, selectedDocument.title);
+                // Keep preview panel open for images
+            }
+        });
 
         // Initialize
         renderDocuments();
