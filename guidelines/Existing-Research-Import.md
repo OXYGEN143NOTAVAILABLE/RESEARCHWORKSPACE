@@ -1,10 +1,10 @@
 # Bringing Existing Research into Research Workspace
 
-**Status: proposed.** The current app supports manual project creation, paper versions, and reference checks. It does not yet have a guided import flow. Restoring and verifying the deployed Supabase project, paper-record, and private file routes is a prerequisite for end-to-end import.
+**Status: implemented in the app.** The guided flow uses the existing Supabase project, paper-record, and private file routes. Those routes must be deployed and working for a live import; frontend or mocked checks do not verify live storage.
 
 ## First release
 
-Offer **Bring in existing research** alongside **Start a new project**. Ask for the research title, current stage, and one existing file or web link. The next step and original completion date are optional. After a successful import, open **Your Paper** with the imported item ready to open.
+Choose **Bring in existing research** from Projects or the dashboard. Enter the research title, current stage, and one file (PDF, DOCX, or PPTX up to 20 MB) or web link. The next step is optional; a completed project can also include its original completion date. After a successful import, **Your Paper** opens with the baseline ready to open.
 
 | What the researcher brings | Expected behavior |
 | --- | --- |
@@ -18,6 +18,7 @@ Offer **Bring in existing research** alongside **Start a new project**. Ask for 
 - Treat the stage as the researcher’s choice. Do not infer completion from section count, file count, or file format.
 - Use the existing account-scoped project records and private paper-file flow. A linked document stays at its original location with its original access permissions; linking is not copying.
 - If upload or saving fails, keep the researcher’s input available, identify what failed, and allow a retry without duplicate projects or versions. Don’t report success until the project and baseline are saved.
+- Retry state lives on the open import page. Don’t close or reload it during a retry. If an upload succeeds but the project is never saved, an unreferenced private file can remain; the import does not currently include an abandoned-upload cleanup job.
 
 ## Release checks
 

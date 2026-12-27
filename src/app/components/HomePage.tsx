@@ -17,6 +17,7 @@ import { toast } from 'sonner';
 import { getActivity, readKV, type ActivityEntry } from '../utils/api';
 import { useAuth } from '../context/AuthContext';
 import { PaperIllustration } from './WorkspaceIdentity';
+import { paperVersionLabel } from '../data/paper';
 import { ProjectLoadState } from './ProjectLoadState';
 
 // ─── helpers ────────────────────────────────────────────────────────────────
@@ -156,7 +157,7 @@ function ContinueWorking({ project }: { project: ResearchProject }) {
         <p className="text-sm font-semibold text-accent-foreground">Continue working</p>
         <h2 id="continue-title" className="mt-1 wrap-anywhere font-serif text-3xl leading-tight">{project.title}</h2>
         <p className="mt-2 wrap-anywhere text-sm text-muted-foreground">
-          {lastFilled && current ? `${lastFilled.title} · Version ${current.versionNumber}` : status === 'loading' ? 'Checking for saved paper sections…' : status === 'error' ? 'Saved paper sections could not be loaded.' : 'No draft has been added yet.'}
+          {lastFilled && current ? `${lastFilled.title} · ${paperVersionLabel(current)}` : status === 'loading' ? 'Checking for saved paper sections…' : status === 'error' ? 'Saved paper sections could not be loaded.' : 'No draft has been added yet.'}
         </p>
       </div>
       <Link to={destination} className={actionClass}>{lastFilled ? 'Resume draft' : 'Open paper'} <ArrowRight className="size-4" aria-hidden="true" /></Link>
@@ -400,10 +401,10 @@ function MyProjects({
                   </span>
                 </div>
                 <div className="flex items-center gap-2 mt-1">
-                  <div className="flex-1 h-1 bg-gray-100 rounded-full overflow-hidden max-w-[80px]">
+                  {proj.progress != null && <div className="flex-1 h-1 bg-gray-100 rounded-full overflow-hidden max-w-[80px]">
                     <div className="h-full bg-blue-400 rounded-full" style={{ width: `${proj.progress}%` }} />
-                  </div>
-                  <span className="text-[10px] text-gray-400">{proj.progress}%</span>
+                  </div>}
+                  <span className="text-sm text-muted-foreground">{proj.progress == null ? 'Progress not set' : `${proj.progress}%`}</span>
                   {tasks.length > 0 && (
                     <span className="text-[10px] text-gray-400">· {done}/{tasks.length} tasks</span>
                   )}
@@ -481,7 +482,7 @@ export function HomePage() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
 
   const myProjects = projectList;
-  const activeProject = myProjects.find(p => p.status === 'Active') ?? myProjects[0];
+  const activeProject = myProjects.find(p => p.status === 'Active') ?? myProjects.find(p => p.status === 'Planning');
   const [paperSections, , paperStatus] = usePaperSections(activeProject?.id ?? 0);
 
   const [taskLoad, setTaskLoad] = useState<{ projects: ResearchProject[]; status: 'ready' | 'error'; map: Record<number, Task[]> }>();
@@ -506,7 +507,7 @@ export function HomePage() {
 
   const openTaskCount = allMyTasks.filter(t => t.status !== 'Completed').length;
   const activeCount = myProjects.filter(p => p.status === 'Active').length;
-  const paperPct = paperStatus === 'ready' ? `${paperSections.filter(section => section.versions.length > 0).length}/${paperSections.length}` : paperStatus === 'loading' ? 'Loading…' : 'Unavailable';
+  const paperPct = !activeProject ? 'No active paper' : paperStatus === 'ready' ? `${paperSections.filter(section => section.versions.length > 0).length}/${paperSections.length}` : paperStatus === 'loading' ? 'Loading…' : 'Unavailable';
   const today = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
 
   const handleConfirmCreate = async (data: { title: string; description: string; field: string }) => {
@@ -529,23 +530,29 @@ export function HomePage() {
               </h1>
               <p className="mt-2 text-sm text-gray-700">Pick up a draft, check your tasks, or start a new project.</p>
             </div>
-            {status === 'ready' && activeProject && <button className={secondaryClass} onClick={() => setIsCreateOpen(true)}><Plus className="size-4" /> New project</button>}
+            {status === 'ready' && myProjects.length > 0 && <div className="flex flex-wrap gap-2">
+              <button className={secondaryClass} onClick={() => setIsCreateOpen(true)}><Plus className="size-4" /> New project</button>
+              <Link className={secondaryClass} to="/projects/import">Bring in existing research</Link>
+            </div>}
           </div>
 
           {status !== 'ready' ? (
             <ProjectLoadState loading={status === 'loading'} onRetry={() => void reload().catch(() => {})} />
-          ) : !activeProject ? (
+          ) : !myProjects.length ? (
             <section aria-labelledby="first-project-title" className="relative grid min-h-72 overflow-hidden rounded-2xl border border-border bg-secondary p-6 text-secondary-foreground sm:p-9 md:grid-cols-[1.1fr_1fr] md:items-center">
               <div className="relative z-10 max-w-lg">
                 <p className="mb-3 text-sm font-semibold uppercase tracking-wider text-accent-foreground">Getting started</p>
                 <h2 id="first-project-title" className="font-serif text-4xl leading-[1.04] tracking-tight sm:text-5xl">Start your first research project</h2>
                 <p className="mb-6 mt-4 max-w-md text-sm leading-6 text-muted-foreground">A project gives you one place to organize tasks, save sources, and keep a version history for your paper.</p>
-                <button onClick={() => setIsCreateOpen(true)} className={actionClass}><Plus className="size-4" /> Create project</button>
+                <div className="flex flex-wrap gap-2">
+                  <button onClick={() => setIsCreateOpen(true)} className={actionClass}><Plus className="size-4" /> Create project</button>
+                  <Link to="/projects/import" className={secondaryClass}>Bring in existing research</Link>
+                </div>
               </div>
               <PaperIllustration className="mx-auto mt-5 h-auto max-h-60 w-full max-w-sm md:mt-0" />
             </section>
           ) : <>
-          <ContinueWorking project={activeProject} />
+          {activeProject && <ContinueWorking project={activeProject} />}
           <StatsRow
             openTasks={taskStatus === 'ready' ? openTaskCount : taskStatus === 'loading' ? 'Loading…' : 'Unavailable'}
             activeProjects={activeCount}
@@ -562,7 +569,7 @@ export function HomePage() {
 
             {/* ── Right ── */}
             <div className="space-y-5">
-              <SectionMap project={activeProject} />
+              {activeProject && <SectionMap project={activeProject} />}
               <MyProjects myProjects={myProjects} taskMap={taskMap} />
               <TeamActivity myProjects={myProjects} currentUserName={currentUser.name} />
             </div>

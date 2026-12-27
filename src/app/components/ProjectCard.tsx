@@ -90,14 +90,14 @@ export function ProjectCard({ project, onClick }: ProjectCardProps) {
             <span className="text-[10px] text-gray-400">
               {project.taskStats.completed}/{project.taskStats.total} tasks
             </span>
-            <span className="text-[10px] font-semibold text-gray-600">{project.progress}%</span>
+            <span className="text-sm font-semibold text-muted-foreground">{project.progress == null ? 'Progress not set' : `${project.progress}%`}</span>
           </div>
-          <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
+          {project.progress != null && <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
             <div
               className={`h-full rounded-full transition-all ${barColor}`}
               style={{ width: `${project.progress}%` }}
             />
-          </div>
+          </div>}
         </div>
       </div>
 

@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useProjects } from '../context/ProjectsContext';
-import { PaperSection, PaperVersion } from '../data/paper';
+import { PaperSection, PaperVersion, paperVersionLabel } from '../data/paper';
 import { usePaperComments, usePaperSections } from '../context/AppStore';
 import { useCurrentUser } from '../context/CurrentUser';
 import type { DocParagraph } from '../data/documentContent';
@@ -477,7 +477,7 @@ function UploadedSectionView({ version, title }: { version: PaperVersion; title:
   return (
     <article className="rounded-xl border border-gray-200 bg-white shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-1.5">
-        <p className="text-sm text-muted-foreground">{fileType} · Version {version.versionNumber}</p>
+        <p className="text-sm text-muted-foreground">{fileType} · {paperVersionLabel(version)}</p>
         {address && <a className="inline-flex min-h-11 items-center gap-2 rounded-md px-2 text-sm font-medium text-accent-foreground hover:bg-accent" href={address} download={`research-document.${fileType?.toLowerCase() || 'pdf'}`}>Download file <Download className="size-4" /></a>}
       </div>
       {address && fileType === 'PDF' ? (
@@ -656,7 +656,10 @@ export function PaperWorkspace() {
 
             {/* External link */}
             {currentVersion && isExternal && (
-              <ExternalSectionView url={currentVersion.url} />
+              <div className="space-y-2">
+                <p className="text-sm font-medium text-muted-foreground">{paperVersionLabel(currentVersion)}</p>
+                <ExternalSectionView url={currentVersion.url} />
+              </div>
             )}
 
             {currentVersion && !isExternal && (

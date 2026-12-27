@@ -16,6 +16,7 @@ import { InboxTab } from './InboxTab';
 import { useProjects } from '../context/ProjectsContext';
 import { usePaperComments, usePaperSections, useTasks } from '../context/AppStore';
 import { getActivity } from '../utils/api';
+import { paperVersionLabel } from '../data/paper';
 
 const navTabs = [
   { key: 'overview',  label: 'Overview',   icon: LayoutGrid },
@@ -102,8 +103,8 @@ function OverviewTab({ projectId, onTabChange }: { projectId: number; onTabChang
               <p className="text-sm font-semibold text-gray-800 truncate">{continueSection.title}</p>
               <p className="text-xs text-blue-500/70">
                 {continueSection.versions[0].type === 'file'
-                  ? `${continueSection.versions[0].fileType} · v${continueSection.versions[0].versionNumber}`
-                  : `Link · v${continueSection.versions[0].versionNumber}`
+                  ? `${continueSection.versions[0].fileType} · ${paperVersionLabel(continueSection.versions[0])}`
+                  : `Link · ${paperVersionLabel(continueSection.versions[0])}`
                 } · {continueSection.versions[0].uploadedAt}
               </p>
             </div>
@@ -147,7 +148,7 @@ function OverviewTab({ projectId, onTabChange }: { projectId: number; onTabChang
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="text-sm text-gray-800 font-medium truncate group-hover:text-blue-600 transition-colors">{s.title}</p>
-                      <p className="text-xs text-gray-400">v{v.versionNumber} · {v.uploadedBy.split(' ')[0]} · {v.uploadedAt}</p>
+                      <p className="text-sm text-muted-foreground">{paperVersionLabel(v)} · {v.uploadedAt}</p>
                     </div>
                     <ChevronRight className="w-3.5 h-3.5 text-gray-300 group-hover:text-blue-400 flex-none transition-colors" />
                   </div>
@@ -340,24 +341,24 @@ export function ProjectWorkspace() {
                   <input
                     type="range" min={0} max={100} step={5}
                     aria-label="Project progress"
-                    value={project.progress}
-                    onChange={e => updateProject(project.id, { progress: Number(e.target.value) })}
+                    value={project.progress ?? 0}
+                    onChange={e => void updateProject(project.id, { progress: Number(e.target.value) }).catch(() => {})}
                     onBlur={() => setEditingProgress(false)}
                     autoFocus
                     className="w-20 accent-indigo-600"
                   />
-                  <span className="text-xs text-gray-700 font-semibold w-8">{project.progress}%</span>
+                  <span className="text-sm text-muted-foreground">{project.progress == null ? 'Not set' : `${project.progress}%`}</span>
                 </div>
               ) : (
                 <button
                   onClick={() => setEditingProgress(true)}
-                  className="flex items-center gap-2 group"
+                  className="flex min-h-11 items-center gap-2 rounded-md hover:bg-muted"
                   title="Click to edit progress"
                 >
-                  <div className="w-20 h-1.5 bg-gray-100 rounded-full overflow-hidden">
+                  {project.progress != null && <div className="w-20 h-1.5 bg-gray-100 rounded-full overflow-hidden">
                     <div className="h-full rounded-full bg-primary" style={{ width: `${project.progress}%` }} />
-                  </div>
-                  <span className="text-xs text-gray-500 font-medium group-hover:text-gray-700">{project.progress}%</span>
+                  </div>}
+                  <span className="text-sm font-medium text-muted-foreground">{project.progress == null ? 'Set progress' : `${project.progress}%`}</span>
                 </button>
               )}
               <span className="text-[10px] text-gray-400">{project.currentMilestone}</span>
@@ -402,6 +403,12 @@ export function ProjectWorkspace() {
         <div className="min-w-0 pb-6 pt-2">
           <p className="text-sm font-semibold text-muted-foreground">{project.field}</p>
           <h1 className="mt-1 break-words font-serif text-4xl leading-tight tracking-tight text-gray-900 sm:text-5xl">{project.title}</h1>
+          {project.imported && <div className="mt-3 space-y-1 text-sm text-muted-foreground">
+            <p>Imported on <time dateTime={project.imported.importedAt}>{new Date(project.imported.importedAt).toLocaleDateString()}</time>
+              {project.imported.completedOn && <> · Originally completed <time dateTime={project.imported.completedOn}>{new Date(`${project.imported.completedOn}T00:00:00`).toLocaleDateString()}</time></>}
+            </p>
+            {project.imported.nextStep && <p className="wrap-anywhere"><span className="font-semibold text-foreground">Next step:</span> {project.imported.nextStep}</p>}
+          </div>}
         </div>
 
         {/* Tabs bar */}

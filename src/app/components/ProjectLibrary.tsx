@@ -44,12 +44,12 @@ function ProjectRow({ project }: { project: ResearchProject }) {
       </div>
 
       {/* Progress */}
-      <div className="hidden sm:flex flex-col items-end gap-1 flex-none w-20">
+      {project.progress == null ? <span className="hidden text-sm text-muted-foreground sm:block">Progress not set</span> : <div className="hidden sm:flex flex-col items-end gap-1 flex-none w-20">
         <div className="w-full h-1.5 bg-gray-100 rounded-full overflow-hidden">
           <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${project.progress}%` }} />
         </div>
         <span className="text-sm text-muted-foreground">{project.progress}%</span>
-      </div>
+      </div>}
 
       {/* Members */}
       <div className="hidden flex-none -space-x-1.5 lg:flex">
@@ -130,7 +130,7 @@ export function ProjectLibrary() {
       if (sortBy === 'oldest') return a.id - b.id;
       if (sortBy === 'az') return a.title.localeCompare(b.title);
       if (sortBy === 'za') return b.title.localeCompare(a.title);
-      if (sortBy === 'progress') return b.progress - a.progress;
+      if (sortBy === 'progress') return (b.progress ?? -1) - (a.progress ?? -1);
       return 0;
     });
     return result;
@@ -172,6 +172,7 @@ export function ProjectLibrary() {
             <p className="mt-2 text-sm text-gray-700">Find a project or create one to start organizing your research.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            {(projectList.length > 0 || status === 'error') && <Link to="/projects/import" className="inline-flex min-h-11 items-center rounded-lg border border-input bg-card px-4 text-sm font-semibold hover:bg-muted">Bring in existing research</Link>}
             {/* View toggle */}
             {status === 'ready' && projectList.length > 0 && <div role="group" aria-label="Project ownership" className="flex gap-1 rounded-xl bg-muted p-1">
               {(['all', 'mine'] as const).map(mode => (
@@ -298,14 +299,15 @@ export function ProjectLibrary() {
                 ? `No results for "${searchQuery}".`
                 : hasActiveFilters ? 'No projects match the current filters.' : 'Create a project to organize tasks, sources, and drafts together.'}
             </p>
-            {(hasActiveFilters || !projectList.length) && (
+            {(hasActiveFilters || !projectList.length) && <div className="flex flex-wrap gap-2">
               <button
                 onClick={hasActiveFilters ? handleClearFilters : () => setIsCreateOpen(true)}
                 className={`min-h-11 rounded-lg px-4 text-sm font-semibold ${hasActiveFilters ? 'border border-input text-foreground hover:bg-muted' : 'bg-primary text-primary-foreground hover:brightness-90'}`}
               >
                 {hasActiveFilters ? 'Clear all filters' : 'Create project'}
               </button>
-            )}
+              {!projectList.length && <Link to="/projects/import" className="inline-flex min-h-11 items-center rounded-lg border border-input px-4 text-sm font-semibold hover:bg-muted">Bring in existing research</Link>}
+            </div>}
           </div>
         )}
       </main>

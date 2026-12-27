@@ -34,6 +34,14 @@ export function useProjects() {
       });
       return project;
     },
+    saveImportedProject(project: ResearchProject) {
+      return save(previous => {
+        const existing = previous.find(item => item.id === project.id);
+        if (!existing) return [project, ...previous];
+        if (existing.imported?.token === project.imported?.token) return previous;
+        throw new Error('A different project is using this identifier.');
+      });
+    },
     updateProject: (id: number, changes: Partial<ResearchProject>) =>
       save(previous => previous.map(p => p.id === id ? { ...p, ...changes } : p)),
     deleteProject: (id: number) => save(previous => previous.filter(p => p.id !== id)),

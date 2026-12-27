@@ -9,6 +9,11 @@ export interface PaperVersion {
   uploadedBy: string;
   uploadedAt: string;
   changeNote?: string;
+  importedBaseline?: boolean;
+}
+
+export function paperVersionLabel(version: PaperVersion) {
+  return version.importedBaseline ? 'Imported baseline' : `Version ${version.versionNumber}`;
 }
 
 export interface PaperSection {

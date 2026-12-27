@@ -41,10 +41,10 @@ export async function writeKV<T>(key: string, value: T): Promise<void> {
 
 // ── Files ─────────────────────────────────────────────────────────────────────
 
-export async function uploadFile(file: File): Promise<string> {
+export async function uploadFile(file: File, expectedOwner?: string): Promise<string> {
   const form = new FormData();
   form.append("file", file);
-  const { id } = await request<{ id: string }>('/files', { method: 'POST', body: form });
+  const { id } = await request<{ id: string }>('/files', { method: 'POST', body: form }, expectedOwner);
   if (!id) throw new Error('Storage did not return a file reference.');
   return id;
 }

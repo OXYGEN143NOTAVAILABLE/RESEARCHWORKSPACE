@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router';
+import { Link } from 'react-router';
 import { FileText, Link2, Plus, ChevronDown, RotateCcw, ExternalLink, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
-import { PaperSection, PaperVersion } from '../data/paper';
+import { PaperSection, PaperVersion, paperVersionLabel } from '../data/paper';
 import { usePaperSections } from '../context/AppStore';
 import { AddVersionModal } from './AddVersionModal';
 import { useCurrentUser } from '../context/CurrentUser';
@@ -42,7 +42,6 @@ interface SectionRowProps {
 }
 
 function SectionRow({ section, onAddVersion, onRestore, projectId }: SectionRowProps & { projectId: number }) {
-  const navigate = useNavigate();
   const [expanded, setExpanded] = useState(false);
   const current = section.versions[0];
   const originalUrl = current?.type === 'link' ? safeWebUrl(current.url) : null;
@@ -51,10 +50,7 @@ function SectionRow({ section, onAddVersion, onRestore, projectId }: SectionRowP
 
   return (
     <div className="border-b border-gray-100 last:border-0">
-      <div
-        className={`flex items-center gap-3 px-4 py-3 transition-colors ${isEmpty ? '' : 'cursor-pointer hover:bg-gray-50'}`}
-        onClick={() => !isEmpty && navigate(`/project/${projectId}/paper/${section.id}`)}
-      >
+      <div className="flex flex-wrap items-center gap-3 px-4 py-3">
         <div className="flex-none">
           {isEmpty ? (
             <div className="w-8 h-8 rounded-lg border-2 border-dashed border-gray-200 flex items-center justify-center">
@@ -73,14 +69,13 @@ function SectionRow({ section, onAddVersion, onRestore, projectId }: SectionRowP
 
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className={`text-sm font-medium ${isEmpty ? 'text-gray-400' : 'text-gray-800'}`}>
-              {section.title}
-            </span>
+            {isEmpty ? <span className="text-sm font-medium text-muted-foreground">{section.title}</span> :
+              <Link to={`/project/${projectId}/paper/${section.id}`} className="inline-flex min-h-11 items-center rounded-md text-sm font-semibold text-foreground underline-offset-4 hover:underline">{section.title}</Link>}
             {!isEmpty && (
               <>
                 <VersionBadge version={current} />
-                <span className="text-[10px] text-gray-400 hidden sm:inline">
-                  v{current.versionNumber} · {current.uploadedBy.split(' ')[0]} · {current.uploadedAt}
+                <span className="text-sm text-muted-foreground">
+                  {paperVersionLabel(current)} · {current.uploadedAt}
                 </span>
               </>
             )}
@@ -91,14 +86,15 @@ function SectionRow({ section, onAddVersion, onRestore, projectId }: SectionRowP
           {isEmpty && <p className="text-xs text-gray-400">No version yet</p>}
         </div>
 
-        <div className="flex items-center gap-1.5 flex-none">
+        <div className="flex flex-wrap items-center gap-1.5">
           {originalUrl && (
             <a
               href={originalUrl}
               target="_blank"
               rel="noopener noreferrer"
               onClick={e => e.stopPropagation()}
-              className="p-1.5 rounded-lg text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 transition-colors"
+              className="grid size-11 place-items-center rounded-lg text-accent-foreground hover:bg-accent"
+              aria-label={`Open original for ${section.title} in a new tab`}
               title="Open original"
             >
               <ExternalLink className="w-3.5 h-3.5" />
@@ -108,7 +104,8 @@ function SectionRow({ section, onAddVersion, onRestore, projectId }: SectionRowP
           {!isEmpty && (
             <button
               onClick={e => { e.stopPropagation(); onAddVersion(section.id); }}
-              className="p-1.5 rounded-lg text-gray-400 hover:text-blue-600 hover:bg-blue-50 transition-colors"
+              className="grid size-11 place-items-center rounded-lg text-accent-foreground hover:bg-accent"
+              aria-label={`Add version for ${section.title}`}
               title="Add new version"
             >
               <Upload className="w-3.5 h-3.5" />
@@ -128,7 +125,8 @@ function SectionRow({ section, onAddVersion, onRestore, projectId }: SectionRowP
             <button
               aria-expanded={expanded}
               onClick={e => { e.stopPropagation(); setExpanded(p => !p); }}
-              className="flex items-center gap-1 px-2 py-1.5 text-xs text-gray-400 hover:text-gray-600 transition-colors"
+              className="flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm text-muted-foreground hover:bg-muted"
+              aria-label={`Version history for ${section.title}`}
             >
               <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`} />
               <span className="hidden sm:inline">{history.length} older</span>
@@ -158,7 +156,7 @@ function SectionRow({ section, onAddVersion, onRestore, projectId }: SectionRowP
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <VersionBadge version={v} />
-                      <span className="text-xs text-gray-500">{v.uploadedBy.split(' ')[0]} · {v.uploadedAt}</span>
+                      <span className="text-sm text-muted-foreground">{paperVersionLabel(v)} · {v.uploadedAt}</span>
                     </div>
                     {v.changeNote && (
                       <p className="text-xs text-gray-400 mt-0.5 truncate">{v.changeNote}</p>

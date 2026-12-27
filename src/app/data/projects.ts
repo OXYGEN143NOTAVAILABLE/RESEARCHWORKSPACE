@@ -10,7 +10,8 @@ export interface ResearchProject {
   description: string;
   field: string;
   status: 'Active' | 'Completed' | 'On Hold' | 'Planning';
-  progress: number;
+  progress: number | null;
+  imported?: { token: string; importedAt: string; completedOn?: string; nextStep?: string };
   members: ProjectMember[];
   leader: ProjectMember;
   lastUpdated: string;

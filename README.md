@@ -24,9 +24,9 @@ Paper versions use opaque file IDs. The authenticated file endpoint returns the 
 
 ## Bring in existing research
 
-**Available today:** Once project saves and paper uploads are working in the deployed workspace, create a project, then open **Your Paper → Add version** for the section where the file or web link belongs. Use the **Reference Checker** to review public citations separately; it does not import a manuscript or infer its progress.
+Open **Projects → Bring in existing research** to import one whole proposal, draft, or completed manuscript as a file or link. The flow opens **Your Paper** with an **Imported baseline**. You can still add files manually with **Your Paper → Add version**. The Reference Checker reviews public citations separately; it doesn’t ingest the manuscript or infer progress.
 
-**Planned, not implemented:** Add **Bring in existing research** alongside starting from scratch. See the [existing-research import plan](guidelines/Existing-Research-Import.md) for the proposed onboarding flow, version history rules, and release checks.
+The flow uses the existing Supabase project, paper, and private file routes. See the [import workflow and release checks](guidelines/Existing-Research-Import.md). Run the import flow tests with `node --experimental-strip-types --test tests/research-import.test.mjs` (Node 22+).
 
 ## UI references
 
