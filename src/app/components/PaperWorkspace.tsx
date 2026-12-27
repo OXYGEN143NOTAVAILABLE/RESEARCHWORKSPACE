@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router';
 import {
   ArrowLeft, ChevronRight, ChevronLeft, ExternalLink, MessageSquare,
-  CheckCircle2, Plus, Send, FileText, Link2, X, MoreHorizontal,
+  CheckCircle2, Plus, Send, FileText, Link2, X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { projects } from '../data/projects';

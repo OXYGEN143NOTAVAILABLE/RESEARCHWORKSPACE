@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { useParams, useNavigate } from 'react-router';
 import {
   ArrowLeft, Users, FileText, CheckSquare, Link2,
-  Activity, Clock, ChevronRight, LayoutGrid,
+  Activity, Clock, ChevronRight, LayoutGrid, Circle,
+  CheckCircle2, AlertCircle, Eye,
 } from 'lucide-react';
 import { TopNav } from './TopNav';
 import { ProfileModal } from './ProfileModal';
@@ -12,6 +13,8 @@ import { TasksTab } from './TasksTab';
 import { ActivityTab } from './ActivityTab';
 import { projects } from '../data/projects';
 import { paperByProject } from '../data/paper';
+import { tasksByProject } from '../data/tasks';
+import { activityByProject } from '../data/activity';
 
 const navTabs = [
   { key: 'overview',  label: 'Overview',   icon: LayoutGrid },
@@ -28,221 +31,192 @@ const statusColors: Record<string, string> = {
   Completed: 'bg-gray-100 text-gray-600',
 };
 
-const taskStatusColors: Record<string, string> = {
-  'Pending':       'bg-gray-100 text-gray-500',
-  'In Progress':   'bg-blue-100 text-blue-700',
-  'For Review':    'bg-amber-100 text-amber-700',
-  'Completed':     'bg-green-100 text-green-700',
+const taskStatusConfig: Record<string, { label: string; icon: React.ReactNode; chip: string }> = {
+  'Pending':     { label: 'Pending',     icon: <Circle className="w-3.5 h-3.5 text-gray-400" />,      chip: 'bg-gray-100 text-gray-500' },
+  'In Progress': { label: 'In Progress', icon: <AlertCircle className="w-3.5 h-3.5 text-blue-500" />, chip: 'bg-blue-100 text-blue-700' },
+  'For Review':  { label: 'For Review',  icon: <Eye className="w-3.5 h-3.5 text-amber-500" />,        chip: 'bg-amber-100 text-amber-700' },
+  'Completed':   { label: 'Completed',   icon: <CheckCircle2 className="w-3.5 h-3.5 text-green-500" />, chip: 'bg-green-100 text-green-700' },
 };
 
-// Static overview data per project — in a real app this comes from the DB
-const overviewData: Record<number, {
-  continueWorking: { title: string; section: string; lastOpened: string };
-  recentPaper: Array<{ title: string; version: string; updatedBy: string; updatedAt: string }>;
-  tasks: Array<{ title: string; assignee: string; initials: string; status: string; due: string }>;
-  activity: Array<{ action: string; author: string; time: string }>;
-}> = {
-  1: {
-    continueWorking: { title: 'Chapter 3 — Methodology', section: 'Your Paper', lastOpened: '2 hours ago' },
-    recentPaper: [
-      { title: 'Chapter 3 — Methodology', version: 'v4 · Current', updatedBy: 'Maria S.', updatedAt: '2h ago' },
-      { title: 'Chapter 2 — Review of Literature', version: 'v3 · Current', updatedBy: 'Carlos R.', updatedAt: '3 days ago' },
-      { title: 'Research Proposal', version: 'v2 · Current', updatedBy: 'Maria S.', updatedAt: '2 weeks ago' },
-    ],
-    tasks: [
-      { title: 'Finalize CNN model training script', assignee: 'Maria Santos', initials: 'MS', status: 'In Progress', due: 'Mar 5' },
-      { title: 'Collect dataset from parking lot B', assignee: 'Jana Lim', initials: 'JL', status: 'Pending', due: 'Mar 8' },
-      { title: 'Review Chapter 2 revisions', assignee: 'Carlos Reyes', initials: 'CR', status: 'For Review', due: 'Mar 3' },
-    ],
-    activity: [
-      { action: 'uploaded Chapter 3 v4', author: 'Maria S.', time: '2h ago' },
-      { action: 'completed task: Set up Raspberry Pi nodes', author: 'David P.', time: 'Yesterday' },
-      { action: 'added a resource: OpenCV documentation', author: 'Jana L.', time: '2 days ago' },
-      { action: 'submitted Chapter 2 v3 for review', author: 'Carlos R.', time: '3 days ago' },
-    ],
-  },
-  2: {
-    continueWorking: { title: 'Data Collection — Week 6 Log', section: 'Resources', lastOpened: 'Yesterday' },
-    recentPaper: [
-      { title: 'Chapter 2 — Review of Literature', version: 'v2 · Current', updatedBy: 'Ana C.', updatedAt: 'Yesterday' },
-      { title: 'Research Proposal', version: 'v1 · Current', updatedBy: 'Ben T.', updatedAt: '1 week ago' },
-    ],
-    tasks: [
-      { title: 'Record embryo observations — Day 6', assignee: 'Ana Cruz', initials: 'AC', status: 'In Progress', due: 'Mar 4' },
-      { title: 'Prepare microplastic solution sets', assignee: 'Ben Torres', initials: 'BT', status: 'Completed', due: 'Mar 1' },
-      { title: 'Literature review — toxicity thresholds', assignee: 'Lea Mendoza', initials: 'LM', status: 'Pending', due: 'Mar 10' },
-    ],
-    activity: [
-      { action: 'uploaded Chapter 2 v2', author: 'Ana C.', time: 'Yesterday' },
-      { action: 'completed task: Prepare microplastic solution sets', author: 'Ben T.', time: '2 days ago' },
-      { action: 'added resource: Toxicity reference table', author: 'Lea M.', time: '4 days ago' },
-    ],
-  },
-  3: {
-    continueWorking: { title: 'Chapter 4 — Results & Discussion', section: 'Your Paper', lastOpened: '3 days ago' },
-    recentPaper: [
-      { title: 'Chapter 4 — Results & Discussion', version: 'v2 · Current', updatedBy: 'Sofia R.', updatedAt: '3 days ago' },
-      { title: 'Chapter 3 — Methodology', version: 'v3 · Current', updatedBy: 'Maria S.', updatedAt: '1 week ago' },
-      { title: 'Chapter 1 — Introduction', version: 'v2 · Current', updatedBy: 'Kai N.', updatedAt: '2 weeks ago' },
-    ],
-    tasks: [
-      { title: 'Write discussion section for Chapter 4', assignee: 'Sofia Ramos', initials: 'SR', status: 'In Progress', due: 'Mar 6' },
-      { title: 'Statistical analysis — SPSS run', assignee: 'Luis Tan', initials: 'LT', status: 'Completed', due: 'Feb 28' },
-      { title: 'Proofread Chapter 3', assignee: 'Trisha Go', initials: 'TG', status: 'For Review', due: 'Mar 4' },
-    ],
-    activity: [
-      { action: 'uploaded Chapter 4 v2', author: 'Sofia R.', time: '3 days ago' },
-      { action: 'completed SPSS analysis', author: 'Luis T.', time: '4 days ago' },
-      { action: 'submitted Chapter 3 for review', author: 'Trisha G.', time: '5 days ago' },
-      { action: 'member joined the project', author: 'Kai N.', time: '2 weeks ago' },
-    ],
-  },
-  4: {
-    continueWorking: { title: 'Research Proposal', section: 'Your Paper', lastOpened: '1 week ago' },
-    recentPaper: [
-      { title: 'Research Proposal', version: 'v1 · Draft', updatedBy: 'Marco V.', updatedAt: '1 week ago' },
-    ],
-    tasks: [
-      { title: 'Draft research proposal introduction', assignee: 'Marco Villanueva', initials: 'MV', status: 'In Progress', due: 'Mar 15' },
-      { title: 'Gather related literature', assignee: 'Issa Bautista', initials: 'IB', status: 'Pending', due: 'Mar 20' },
-    ],
-    activity: [
-      { action: 'created the project', author: 'Marco V.', time: '1 week ago' },
-      { action: 'invited Issa Bautista', author: 'Marco V.', time: '1 week ago' },
-      { action: 'uploaded Research Proposal v1', author: 'Marco V.', time: '6 days ago' },
-    ],
-  },
-  5: {
-    continueWorking: { title: 'Final Manuscript', section: 'Your Paper', lastOpened: '2 weeks ago' },
-    recentPaper: [
-      { title: 'Final Manuscript', version: 'v1 · Current', updatedBy: 'Nadia F.', updatedAt: '2 weeks ago' },
-      { title: 'Chapter 5 — Conclusions', version: 'v2 · Current', updatedBy: 'Renz D.', updatedAt: '3 weeks ago' },
-      { title: 'References', version: 'v3 · Current', updatedBy: 'Camille O.', updatedAt: '3 weeks ago' },
-    ],
-    tasks: [
-      { title: 'Submit final manuscript for binding', assignee: 'Nadia Flores', initials: 'NF', status: 'Completed', due: 'Feb 20' },
-      { title: 'Format references — APA 7th ed.', assignee: 'Camille Ong', initials: 'CO', status: 'Completed', due: 'Feb 18' },
-    ],
-    activity: [
-      { action: 'uploaded Final Manuscript v1', author: 'Nadia F.', time: '2 weeks ago' },
-      { action: 'marked project as Completed', author: 'Nadia F.', time: '2 weeks ago' },
-      { action: 'submitted Chapter 5 for review', author: 'Renz D.', time: '3 weeks ago' },
-    ],
-  },
-  6: {
-    continueWorking: { title: 'Chapter 2 — Review of Literature', section: 'Your Paper', lastOpened: '3 weeks ago' },
-    recentPaper: [
-      { title: 'Chapter 2 — Review of Literature', version: 'v1 · Draft', updatedBy: 'Jolo C.', updatedAt: '3 weeks ago' },
-      { title: 'Research Proposal', version: 'v2 · Current', updatedBy: 'Rina D.', updatedAt: '1 month ago' },
-    ],
-    tasks: [
-      { title: 'Resume literature review', assignee: 'Rina dela Cruz', initials: 'RC', status: 'Pending', due: 'TBD' },
-      { title: 'Contact school for app testing clearance', assignee: 'Jolo Castillo', initials: 'JC', status: 'Pending', due: 'TBD' },
-    ],
-    activity: [
-      { action: 'put project On Hold', author: 'Jolo C.', time: '3 weeks ago' },
-      { action: 'uploaded Chapter 2 v1', author: 'Jolo C.', time: '3 weeks ago' },
-      { action: 'Maria Santos joined the project', author: 'Jolo C.', time: '1 month ago' },
-    ],
-  },
+const activityTypeDot: Record<string, string> = {
+  upload:   'bg-blue-400',
+  task:     'bg-green-400',
+  resource: 'bg-purple-400',
+  member:   'bg-amber-400',
+  status:   'bg-orange-400',
+  comment:  'bg-pink-400',
 };
 
-function OverviewTab({ projectId }: { projectId: number }) {
+function OverviewTab({ projectId, onTabChange }: { projectId: number; onTabChange: (tab: string) => void }) {
   const navigate = useNavigate();
-  const data = overviewData[projectId];
-  if (!data) return null;
 
-  // Find the most recently updated filled section for Continue Working
   const sections = paperByProject[projectId] ?? [];
-  const continueSectionId = [...sections].reverse().find(s => s.versions.length > 0)?.id ?? sections[0]?.id;
+  const filledSections = sections.filter(s => s.versions.length > 0);
+  const continueSection = [...filledSections].reverse()[0] ?? null;
+  const continueSectionId = continueSection?.id ?? sections[0]?.id;
+
+  const tasks = (tasksByProject[projectId] ?? []).slice(0, 3);
+  const activity = (activityByProject[projectId] ?? []).slice(0, 4);
+
+  const totalTasks = (tasksByProject[projectId] ?? []).length;
+  const doneTasks = (tasksByProject[projectId] ?? []).filter(t => t.status === 'Completed').length;
 
   return (
     <div className="space-y-5">
-      {/* Continue Working */}
-      <div className="bg-white border border-gray-200 rounded-xl p-4 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-9 h-9 rounded-lg bg-blue-50 flex items-center justify-center flex-none">
-            <Clock className="w-4 h-4 text-blue-500" />
+
+      {/* Stats row */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        {[
+          { label: 'Sections filled', value: `${filledSections.length}/${sections.length}`, sub: 'of paper', color: 'text-blue-600' },
+          { label: 'Tasks done', value: `${doneTasks}/${totalTasks}`, sub: 'completed', color: 'text-green-600' },
+          { label: 'Open comments', value: '4', sub: 'unresolved', color: 'text-amber-600' },
+          { label: 'Team members', value: String(projects.find(p => p.id === projectId)?.members.length ?? 0), sub: 'collaborators', color: 'text-indigo-600' },
+        ].map(stat => (
+          <div key={stat.label} className="bg-white border border-gray-200 rounded-xl p-4">
+            <p className={`text-2xl font-bold leading-none ${stat.color}`}>{stat.value}</p>
+            <p className="text-[10px] text-gray-400 mt-1.5 font-medium uppercase tracking-wide">{stat.label}</p>
           </div>
-          <div className="min-w-0">
-            <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wide mb-0.5">Continue Working</p>
-            <p className="text-sm font-medium text-gray-800 truncate">{data.continueWorking.title}</p>
-            <p className="text-xs text-gray-400">{data.continueWorking.section} · last opened {data.continueWorking.lastOpened}</p>
-          </div>
-        </div>
-        <button
-          onClick={() => continueSectionId && navigate(`/project/${projectId}/paper/${continueSectionId}`)}
-          className="flex-none px-3 py-1.5 text-xs font-medium text-blue-600 border border-blue-200 rounded-lg hover:bg-blue-50 transition-colors whitespace-nowrap"
-        >
-          Continue
-        </button>
+        ))}
       </div>
+
+      {/* Continue Working */}
+      {continueSection && (
+        <div className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-100 rounded-xl p-4 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-lg bg-white shadow-sm border border-blue-100 flex items-center justify-center flex-none">
+              <Clock className="w-4 h-4 text-blue-500" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[10px] font-semibold text-blue-400 uppercase tracking-wide mb-0.5">Pick up where you left off</p>
+              <p className="text-sm font-semibold text-gray-800 truncate">{continueSection.title}</p>
+              <p className="text-xs text-blue-500/70">
+                {continueSection.versions[0].type === 'file'
+                  ? `${continueSection.versions[0].fileType} · v${continueSection.versions[0].versionNumber}`
+                  : `Link · v${continueSection.versions[0].versionNumber}`
+                } · {continueSection.versions[0].uploadedAt}
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={() => navigate(`/project/${projectId}/paper/${continueSectionId}`)}
+            className="flex-none px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors whitespace-nowrap shadow-sm"
+          >
+            Continue
+          </button>
+        </div>
+      )}
 
       {/* Two-column content */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
 
-        {/* Recent paper items */}
+        {/* Paper sections */}
         <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
           <div className="flex items-center justify-between px-4 pt-4 pb-3 border-b border-gray-100">
             <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Your Paper</p>
-            <button className="text-xs text-blue-600 hover:text-blue-700 flex items-center gap-0.5">
+            <button
+              onClick={() => onTabChange('paper')}
+              className="text-xs text-blue-600 hover:text-blue-700 flex items-center gap-0.5 transition-colors"
+            >
               View all <ChevronRight className="w-3 h-3" />
             </button>
           </div>
-          <div className="divide-y divide-gray-50">
-            {data.recentPaper.map((item, i) => (
-              <div key={i} className="flex items-center justify-between px-4 py-3 hover:bg-gray-50 cursor-pointer transition-colors">
-                <div className="flex items-center gap-3 min-w-0">
-                  <FileText className="w-4 h-4 text-gray-300 flex-none" />
-                  <div className="min-w-0">
-                    <p className="text-sm text-gray-800 font-medium truncate">{item.title}</p>
-                    <p className="text-xs text-gray-400">{item.version} · {item.updatedBy}</p>
+          {filledSections.length === 0 ? (
+            <div className="px-4 py-8 text-center">
+              <p className="text-xs text-gray-400">No sections uploaded yet.</p>
+              <button onClick={() => onTabChange('paper')} className="mt-2 text-xs text-blue-600 hover:underline">
+                Go to Paper tab →
+              </button>
+            </div>
+          ) : (
+            <div className="divide-y divide-gray-50">
+              {filledSections.slice(0, 4).map(s => {
+                const v = s.versions[0];
+                return (
+                  <div
+                    key={s.id}
+                    onClick={() => navigate(`/project/${projectId}/paper/${s.id}`)}
+                    className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 cursor-pointer transition-colors group"
+                  >
+                    <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-none ${v.type === 'link' ? 'bg-indigo-50' : 'bg-gray-100'}`}>
+                      {v.type === 'link'
+                        ? <Link2 className="w-3.5 h-3.5 text-indigo-400" />
+                        : <FileText className="w-3.5 h-3.5 text-gray-400" />
+                      }
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm text-gray-800 font-medium truncate group-hover:text-blue-600 transition-colors">{s.title}</p>
+                      <p className="text-xs text-gray-400">v{v.versionNumber} · {v.uploadedBy.split(' ')[0]} · {v.uploadedAt}</p>
+                    </div>
+                    <ChevronRight className="w-3.5 h-3.5 text-gray-300 group-hover:text-blue-400 flex-none transition-colors" />
                   </div>
-                </div>
-                <span className="text-[10px] text-gray-400 flex-none ml-2">{item.updatedAt}</span>
-              </div>
-            ))}
-          </div>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {/* Tasks */}
         <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
           <div className="flex items-center justify-between px-4 pt-4 pb-3 border-b border-gray-100">
             <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Current Tasks</p>
-            <button className="text-xs text-blue-600 hover:text-blue-700 flex items-center gap-0.5">
+            <button
+              onClick={() => onTabChange('tasks')}
+              className="text-xs text-blue-600 hover:text-blue-700 flex items-center gap-0.5 transition-colors"
+            >
               View all <ChevronRight className="w-3 h-3" />
             </button>
           </div>
-          <div className="divide-y divide-gray-50">
-            {data.tasks.map((task, i) => (
-              <div key={i} className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 cursor-pointer transition-colors">
-                <div className="w-6 h-6 rounded-full bg-gray-100 flex items-center justify-center flex-none">
-                  <span className="text-[8px] font-semibold text-gray-500">{task.initials}</span>
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm text-gray-800 truncate">{task.title}</p>
-                  <p className="text-xs text-gray-400">{task.assignee} · due {task.due}</p>
-                </div>
-                <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full flex-none ${taskStatusColors[task.status] ?? 'bg-gray-100 text-gray-500'}`}>
-                  {task.status}
-                </span>
-              </div>
-            ))}
-          </div>
+          {tasks.length === 0 ? (
+            <div className="px-4 py-8 text-center">
+              <p className="text-xs text-gray-400">No tasks yet.</p>
+            </div>
+          ) : (
+            <div className="divide-y divide-gray-50">
+              {tasks.map(task => {
+                const cfg = taskStatusConfig[task.status];
+                return (
+                  <div
+                    key={task.id}
+                    onClick={() => onTabChange('tasks')}
+                    className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 cursor-pointer transition-colors"
+                  >
+                    <div className="flex-none">{cfg?.icon}</div>
+                    <div className="flex-1 min-w-0">
+                      <p className={`text-sm truncate ${task.status === 'Completed' ? 'text-gray-400 line-through' : 'text-gray-800'}`}>
+                        {task.title}
+                      </p>
+                      <p className="text-xs text-gray-400">{task.assignee.split(' ')[0]} · {task.due}</p>
+                    </div>
+                    <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full flex-none whitespace-nowrap ${cfg?.chip ?? 'bg-gray-100 text-gray-500'}`}>
+                      {task.status}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
 
       {/* Activity */}
       <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
-        <div className="px-4 pt-4 pb-3 border-b border-gray-100">
+        <div className="flex items-center justify-between px-4 pt-4 pb-3 border-b border-gray-100">
           <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Recent Activity</p>
+          <button
+            onClick={() => onTabChange('activity')}
+            className="text-xs text-blue-600 hover:text-blue-700 flex items-center gap-0.5 transition-colors"
+          >
+            View all <ChevronRight className="w-3 h-3" />
+          </button>
         </div>
         <div className="divide-y divide-gray-50">
-          {data.activity.map((item, i) => (
-            <div key={i} className="flex items-center gap-3 px-4 py-3">
-              <div className="w-1.5 h-1.5 rounded-full bg-gray-300 flex-none" />
-              <p className="text-sm text-gray-600 flex-1">
-                <span className="font-medium text-gray-800">{item.author}</span> {item.action}
+          {activity.map(item => (
+            <div key={item.id} className="flex items-center gap-3 px-4 py-3">
+              <div className={`w-1.5 h-1.5 rounded-full flex-none ${activityTypeDot[item.type] ?? 'bg-gray-300'}`} />
+              <p className="text-sm text-gray-600 flex-1 min-w-0 truncate">
+                <span className="font-medium text-gray-800">{item.author.split(' ')[0]}</span>
+                {' '}{item.action}
+                {item.detail && <span className="text-gray-500"> — {item.detail}</span>}
               </p>
               <span className="text-[10px] text-gray-400 flex-none">{item.time}</span>
             </div>
@@ -253,17 +227,6 @@ function OverviewTab({ projectId }: { projectId: number }) {
   );
 }
 
-function PlaceholderTab({ label }: { label: string }) {
-  return (
-    <div className="flex flex-col items-center justify-center py-24 text-center">
-      <div className="w-12 h-12 rounded-xl bg-gray-100 flex items-center justify-center mb-4">
-        <FileText className="w-5 h-5 text-gray-400" />
-      </div>
-      <h3 className="font-medium text-gray-700 mb-1">{label}</h3>
-      <p className="text-sm text-gray-400 max-w-xs">Coming in the next build step.</p>
-    </div>
-  );
-}
 
 export function ProjectWorkspace() {
   const { id } = useParams();
@@ -371,14 +334,11 @@ export function ProjectWorkspace() {
         </div>
 
         {/* Tab content */}
-        {activeTab === 'overview'   && <OverviewTab projectId={project.id} />}
+        {activeTab === 'overview'   && <OverviewTab projectId={project.id} onTabChange={setActiveTab} />}
         {activeTab === 'paper'      && <YourPaperTab projectId={project.id} />}
         {activeTab === 'resources'  && <ResourcesTab projectId={project.id} />}
         {activeTab === 'tasks'      && <TasksTab projectId={project.id} />}
         {activeTab === 'activity'   && <ActivityTab projectId={project.id} />}
-        {activeTab !== 'overview' && activeTab !== 'paper' && activeTab !== 'resources' && activeTab !== 'tasks' && activeTab !== 'activity' && (
-          <PlaceholderTab label={navTabs.find(t => t.key === activeTab)?.label ?? ''} />
-        )}
       </main>
 
       <ProfileModal isOpen={isProfileOpen} onClose={() => setIsProfileOpen(false)} />
