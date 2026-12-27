@@ -99,11 +99,11 @@ export function RadialActionButton({
               style={{
                 width: '208px',
                 height: '208px',
-                background: 'rgba(255, 255, 255, 0.22)',
-                backdropFilter: 'blur(20px)',
-                WebkitBackdropFilter: 'blur(20px)',
-                border: '1px solid rgba(255, 255, 255, 0.4)',
-                boxShadow: '0 8px 32px rgba(0, 0, 0, 0.12)',
+                background: 'rgba(255, 255, 255, 0.08)',
+                backdropFilter: 'blur(12px)',
+                WebkitBackdropFilter: 'blur(12px)',
+                border: '1px solid rgba(255, 255, 255, 0.18)',
+                boxShadow: '0 4px 24px rgba(0, 0, 0, 0.06)',
               }}
             />
           )}
@@ -147,8 +147,8 @@ export function RadialActionButton({
         {/* Center button — shows dot when search is active but panel is collapsed */}
         <motion.button
           onClick={handleCenterClick}
-          className="relative w-[54px] h-[54px] bg-gray-100 rounded-full shadow-xl flex items-center justify-center text-gray-700 hover:bg-gray-200 transition-colors"
-          style={{ boxShadow: '0 4px 20px rgba(0,0,0,0.12), inset 0 2px 4px rgba(255,255,255,0.5)' }}
+          className="relative w-[54px] h-[54px] bg-blue-600 hover:bg-blue-700 rounded-full flex items-center justify-center text-white transition-colors"
+          style={{ boxShadow: '0 4px 20px rgba(37,99,235,0.45), inset 0 1px 0 rgba(255,255,255,0.2)' }}
           whileHover={{ scale: 1.05 }}
           whileTap={{ scale: 0.95 }}
           aria-label="Upload document"
