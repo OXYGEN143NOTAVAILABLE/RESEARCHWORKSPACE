@@ -24,38 +24,19 @@ app.get("/make-server-a01f8da9/health", (c) => {
   return c.json({ status: "ok" });
 });
 
-// Data store — GET /make-server-a01f8da9/data/:key
-app.get("/make-server-a01f8da9/data/:key", async (c) => {
-  const key = c.req.param("key");
-  try {
-    const value = await kv.get(key);
-    return c.json({ key, value: value ?? null });
-  } catch (e: any) {
-    return c.json({ error: e.message }, 500);
-  }
+// Generic KV get
+app.get("/make-server-a01f8da9/kv/:key", async (c) => {
+  const key = decodeURIComponent(c.req.param("key"));
+  const value = await kv.get(key);
+  return c.json({ value: value ?? null });
 });
 
-// Data store — PUT /make-server-a01f8da9/data/:key
-app.put("/make-server-a01f8da9/data/:key", async (c) => {
-  const key = c.req.param("key");
-  try {
-    const body = await c.req.json();
-    await kv.set(key, body.value);
-    return c.json({ ok: true });
-  } catch (e: any) {
-    return c.json({ error: e.message }, 500);
-  }
-});
-
-// Data store — DELETE /make-server-a01f8da9/data/:key
-app.delete("/make-server-a01f8da9/data/:key", async (c) => {
-  const key = c.req.param("key");
-  try {
-    await kv.del(key);
-    return c.json({ ok: true });
-  } catch (e: any) {
-    return c.json({ error: e.message }, 500);
-  }
+// Generic KV set
+app.put("/make-server-a01f8da9/kv/:key", async (c) => {
+  const key = decodeURIComponent(c.req.param("key"));
+  const body = await c.req.json();
+  await kv.set(key, body.value);
+  return c.json({ ok: true });
 });
 
 Deno.serve(app.fetch);
