@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { FileText, Link2, Plus, ExternalLink, Filter, FileSpreadsheet, Archive, FlaskConical } from 'lucide-react';
+import React, { useState, useRef } from 'react';
+import { FileText, Link2, Plus, ExternalLink, Filter, FileSpreadsheet, Archive, FlaskConical, Search, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
 import { resourcesByProject, RESOURCE_CATEGORIES, Resource } from '../data/resources';
@@ -17,7 +17,7 @@ const fileTypeConfig: Record<string, { color: string; bg: string; icon: React.Re
   SAV:  { color: 'text-purple-600', bg: 'bg-purple-50', icon: <FlaskConical className="w-4 h-4 text-purple-400" /> },
 };
 
-function ResourceRow({ resource }: { resource: Resource }) {
+function ResourceRow({ resource, query = '' }: { resource: Resource; query?: string }) {
   const isLink = resource.type === 'link';
   const ft = resource.fileType ? fileTypeConfig[resource.fileType] : null;
   const icon = isLink
@@ -37,11 +37,11 @@ function ResourceRow({ resource }: { resource: Resource }) {
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-sm font-semibold text-gray-800 leading-snug group-hover:text-blue-600 transition-colors">
-              {resource.title}
+              {highlight(resource.title, query)}
             </p>
             {resource.description && (
               <p className="text-xs text-gray-500 mt-0.5 leading-relaxed">
-                {resource.description}
+                {highlight(resource.description, query)}
               </p>
             )}
           </div>
@@ -79,14 +79,40 @@ function ResourceRow({ resource }: { resource: Resource }) {
   );
 }
 
+function highlight(text: string, query: string): React.ReactNode {
+  if (!query.trim()) return text;
+  const idx = text.toLowerCase().indexOf(query.toLowerCase());
+  if (idx === -1) return text;
+  return (
+    <>
+      {text.slice(0, idx)}
+      <mark className="bg-amber-100 text-amber-900 rounded px-0.5">{text.slice(idx, idx + query.length)}</mark>
+      {text.slice(idx + query.length)}
+    </>
+  );
+}
+
 export function ResourcesTab({ projectId }: ResourcesTabProps) {
   const all = resourcesByProject[projectId] ?? [];
   const [activeCategory, setActiveCategory] = useState('');
+  const [query, setQuery] = useState('');
+  const searchRef = useRef<HTMLInputElement>(null);
 
-  const filtered = activeCategory ? all.filter(r => r.category === activeCategory) : all;
+  const q = query.trim().toLowerCase();
+
+  const afterSearch = q
+    ? all.filter(r =>
+        r.title.toLowerCase().includes(q) ||
+        r.description?.toLowerCase().includes(q) ||
+        r.category.toLowerCase().includes(q) ||
+        r.addedBy.toLowerCase().includes(q)
+      )
+    : all;
+
+  const filtered = activeCategory ? afterSearch.filter(r => r.category === activeCategory) : afterSearch;
 
   const counts = RESOURCE_CATEGORIES.reduce<Record<string, number>>((acc, c) => {
-    acc[c] = all.filter(r => r.category === c).length;
+    acc[c] = afterSearch.filter(r => r.category === c).length;
     return acc;
   }, {});
 
@@ -94,11 +120,32 @@ export function ResourcesTab({ projectId }: ResourcesTabProps) {
   const grouped: Array<{ category: string; items: Resource[] }> = activeCategory
     ? [{ category: activeCategory, items: filtered }]
     : RESOURCE_CATEGORIES
-        .map(c => ({ category: c, items: all.filter(r => r.category === c) }))
+        .map(c => ({ category: c, items: afterSearch.filter(r => r.category === c) }))
         .filter(g => g.items.length > 0);
 
   return (
     <div className="space-y-4">
+      {/* Search bar */}
+      <div className="relative">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+        <input
+          ref={searchRef}
+          type="text"
+          value={query}
+          onChange={e => setQuery(e.target.value)}
+          placeholder="Search resources by title, description, or category…"
+          className="w-full pl-9 pr-8 py-2.5 text-sm bg-white border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent placeholder:text-gray-400 transition-all"
+        />
+        {query && (
+          <button
+            onClick={() => { setQuery(''); searchRef.current?.focus(); }}
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 text-gray-400 hover:text-gray-600 transition-colors"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        )}
+      </div>
+
       {/* Toolbar */}
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-2 flex-wrap">
@@ -146,8 +193,18 @@ export function ResourcesTab({ projectId }: ResourcesTabProps) {
           <div className="w-12 h-12 rounded-xl bg-gray-100 flex items-center justify-center mb-4">
             <Link2 className="w-5 h-5 text-gray-400" />
           </div>
-          <h3 className="font-medium text-gray-700 mb-1">No resources yet</h3>
-          <p className="text-sm text-gray-400 max-w-xs">Add uploaded files or external links your team is using for research.</p>
+          <h3 className="font-medium text-gray-700 mb-1">{q ? 'No results found' : 'No resources yet'}</h3>
+          <p className="text-sm text-gray-400 max-w-xs">
+            {q
+              ? `Nothing matched "${query}". Try different keywords.`
+              : 'Add uploaded files or external links your team is using for research.'
+            }
+          </p>
+          {q && (
+            <button onClick={() => setQuery('')} className="mt-3 text-xs text-blue-600 hover:underline">
+              Clear search
+            </button>
+          )}
         </div>
       ) : (
         <div className="space-y-4">
@@ -173,7 +230,7 @@ export function ResourcesTab({ projectId }: ResourcesTabProps) {
                 {/* Rows */}
                 <div className="divide-y divide-gray-50">
                   {group.items.map(r => (
-                    <ResourceRow key={r.id} resource={r} />
+                    <ResourceRow key={r.id} resource={r} query={query} />
                   ))}
                 </div>
               </motion.div>
