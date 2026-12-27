@@ -28,6 +28,12 @@ Open **Projects → Bring in existing research** to import one whole proposal, d
 
 The flow uses the existing Supabase project, paper, and private file routes. See the [import workflow and release checks](guidelines/Existing-Research-Import.md). Run the import flow tests with `node --experimental-strip-types --test tests/research-import.test.mjs` (Node 22+).
 
+## Research Commons
+
+Signed-in members can discover and cite opt-in research links, bookmark them in **Commons → Saved**, and publish, edit, or unpublish their own listings. Commons does not read private workspace records or upload copies of papers. It uses new Supabase tables and does not require a new Edge Function deployment.
+
+Apply the [Commons database migration and verification steps](guidelines/Research-Commons.md) before enabling this branch for real users.
+
 ## UI references
 
 ### Appearance and reference checks

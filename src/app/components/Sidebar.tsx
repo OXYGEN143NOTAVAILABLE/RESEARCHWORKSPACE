@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router';
-import { LayoutGrid, FolderOpen, Library, LogOut, X, ChevronsUpDown, ListChecks } from 'lucide-react';
+import { LayoutGrid, FolderOpen, Library, LogOut, X, ChevronsUpDown, ListChecks, BookOpen } from 'lucide-react';
 import { signOut } from '../utils/api';
 import { useCurrentUser } from '../context/CurrentUser';
 import { WorkspaceMark } from './WorkspaceIdentity';
@@ -8,6 +8,7 @@ const NAV = [
   { label: 'Overview', path: '/',         icon: LayoutGrid },
   { label: 'Projects', path: '/projects', icon: FolderOpen },
   { label: 'Library',  path: '/library',  icon: Library },
+  { label: 'Research Commons', path: '/commons', icon: BookOpen },
   { label: 'Reference Checker', path: '/reference-checker', icon: ListChecks },
 ] as const;
 
@@ -21,7 +22,7 @@ export function Sidebar({ onClose, onProfile }: SidebarProps) {
   const currentUser = useCurrentUser();
 
   const isActive = (path: string) =>
-    path === '/' ? pathname === '/' : pathname === path || (path === '/projects' && pathname.startsWith('/project/'));
+    path === '/' ? pathname === '/' : pathname === path || pathname.startsWith(`${path}/`) || (path === '/projects' && pathname.startsWith('/project/'));
 
   return (
       <div className="flex h-full min-h-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground">

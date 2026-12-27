@@ -18,7 +18,7 @@ export function RootLayout() {
   const { user, loading } = useAuth();
   const { pathname } = useLocation();
   const isReading = !!useMatch('/project/:id/paper/:sectionId');
-  const activeArea = pathname.startsWith('/project') ? 'Projects' : pathname === '/reference-checker' ? 'Reference Checker' : pathname.startsWith('/library') ? 'Library' : 'Overview';
+  const activeArea = pathname.startsWith('/project') ? 'Projects' : pathname.startsWith('/commons') ? 'Research Commons' : pathname === '/reference-checker' ? 'Reference Checker' : pathname.startsWith('/library') ? 'Library' : 'Overview';
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -62,7 +62,7 @@ export function RootLayout() {
           <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
           <Dialog.Content className="fixed inset-y-0 left-0 z-50 w-72 max-w-[calc(100%-2rem)]">
             <Dialog.Title className="sr-only">Workspace navigation</Dialog.Title>
-            <Dialog.Description className="sr-only">Go to the overview, projects, or library.</Dialog.Description>
+            <Dialog.Description className="sr-only">Open a workspace destination, including Projects and Research Commons.</Dialog.Description>
             <Sidebar onClose={() => setSidebarOpen(false)} onProfile={() => { setSidebarOpen(false); setProfileOpen(true); }} />
           </Dialog.Content>
         </Dialog.Portal>

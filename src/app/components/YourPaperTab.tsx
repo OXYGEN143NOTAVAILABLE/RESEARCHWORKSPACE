@@ -232,19 +232,22 @@ export function YourPaperTab({ projectId }: YourPaperTabProps) {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-gray-400">
           {filled} of {sections.length} sections have content
         </p>
-        <button
-          onClick={() => {
-            const first = sections.find(s => s.versions.length === 0) ?? sections[0];
-            if (first) openModal(first.id);
-          }}
-          className="flex items-center gap-1.5 text-xs text-blue-600 hover:text-blue-700 border border-blue-200 rounded-lg px-3 py-1.5 hover:bg-blue-50 transition-colors"
-        >
-          <Plus className="w-3 h-3" /> Add version
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <Link to="/commons/publish" className="inline-flex min-h-11 items-center rounded-lg border border-input px-3 text-sm font-semibold text-foreground hover:bg-muted">Publish a public link</Link>
+          <button
+            onClick={() => {
+              const first = sections.find(s => s.versions.length === 0) ?? sections[0];
+              if (first) openModal(first.id);
+            }}
+            className="flex min-h-11 items-center gap-1.5 rounded-lg border border-input px-3 text-sm font-semibold text-foreground hover:bg-muted"
+          >
+            <Plus className="w-3 h-3" /> Add version
+          </button>
+        </div>
       </div>
 
       <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
