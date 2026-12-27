@@ -48,7 +48,7 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
                 <h2 className="font-semibold text-gray-800">My Profile</h2>
                 <button
                   onClick={onClose}
-                  className="text-gray-400 hover:text-gray-600 transition-colors p-1 rounded-full hover:bg-gray-100"
+                  className="text-gray-400 hover:text-gray-600 transition-colors p-2 rounded-full hover:bg-gray-100"
                   aria-label="Close"
                 >
                   <X className="w-4 h-4" />
@@ -101,16 +101,16 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
               </div>
 
               {/* Footer actions */}
-              <div className="px-6 py-4 space-y-2">
+              <div className="px-6 py-5 space-y-2.5">
                 <button
                   disabled
-                  className="w-full py-2 text-sm text-gray-400 border border-gray-200 rounded-xl cursor-not-allowed opacity-60"
+                  className="w-full py-2.5 text-sm text-gray-400 border border-gray-200 rounded-xl cursor-not-allowed opacity-50"
                 >
                   Edit Profile (Coming Soon)
                 </button>
                 <button
                   onClick={onClose}
-                  className="w-full py-2 text-sm text-red-500 hover:bg-red-50 border border-red-100 rounded-xl flex items-center justify-center gap-2 transition-colors"
+                  className="w-full py-2.5 text-sm font-medium text-red-500 hover:bg-red-50 border border-red-100 rounded-xl flex items-center justify-center gap-2 transition-colors"
                 >
                   <LogOut className="w-4 h-4" />
                   Sign Out

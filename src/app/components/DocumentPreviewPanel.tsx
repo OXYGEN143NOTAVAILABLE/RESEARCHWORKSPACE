@@ -122,7 +122,7 @@ export function DocumentPreviewPanel({
               </div>
               <button
                 onClick={onClose}
-                className="text-gray-400 hover:text-gray-600 transition-colors p-1 flex-none"
+                className="text-gray-400 hover:text-gray-600 transition-colors p-2 rounded-full hover:bg-gray-100 flex-none"
                 aria-label="Close preview"
               >
                 <X className="w-4 h-4" />
@@ -280,7 +280,7 @@ export function DocumentPreviewPanel({
 
             {/* Footer */}
             <div
-              className="flex-none bg-white p-4"
+              className="flex-none bg-white px-4 py-4"
               style={{
                 borderTop: '1px solid rgba(0,0,0,0.06)',
                 borderBottomRightRadius: isMobile ? 0 : '12px',
@@ -288,7 +288,7 @@ export function DocumentPreviewPanel({
             >
               <Button
                 onClick={onViewDocument}
-                className="w-full bg-blue-600 hover:bg-blue-700 text-white"
+                className="w-full h-11 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium"
               >
                 <FileText className="w-4 h-4 mr-2" />
                 View Document

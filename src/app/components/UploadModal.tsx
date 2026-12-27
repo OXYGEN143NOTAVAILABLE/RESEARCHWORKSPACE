@@ -89,7 +89,7 @@ export function UploadModal({ isOpen, onClose, onUpload }: UploadModalProps) {
                 <h2 className="font-semibold text-gray-800">Upload Document</h2>
                 <button
                   onClick={handleClose}
-                  className="text-gray-400 hover:text-gray-600 transition-colors p-1 rounded-full hover:bg-gray-100"
+                  className="text-gray-400 hover:text-gray-600 transition-colors p-1.5 rounded-full hover:bg-gray-100"
                   aria-label="Close"
                 >
                   <X className="w-5 h-5" />
@@ -137,7 +137,7 @@ export function UploadModal({ isOpen, onClose, onUpload }: UploadModalProps) {
                         </div>
                         <button
                           onClick={() => setSelectedFiles((f) => f.filter((_, idx) => idx !== i))}
-                          className="text-gray-400 hover:text-red-500 transition-colors"
+                          className="text-gray-400 hover:text-red-500 transition-colors p-1.5 rounded-lg hover:bg-red-50 flex-none"
                           aria-label="Remove file"
                         >
                           <X className="w-4 h-4" />
@@ -221,17 +221,17 @@ export function UploadModal({ isOpen, onClose, onUpload }: UploadModalProps) {
                   {selectedFiles.length > 0 && !form.title.trim() && 'Add a document title'}
                   {canUpload && `${selectedFiles.length} file${selectedFiles.length > 1 ? 's' : ''} ready`}
                 </p>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-3">
                   <button
                     onClick={handleClose}
-                    className="px-4 py-2 text-sm text-gray-600 border border-gray-200 rounded-xl hover:bg-gray-50 transition-colors"
+                    className="px-4 py-2.5 text-sm text-gray-500 hover:text-gray-700 transition-colors"
                   >
                     Cancel
                   </button>
                   <button
                     onClick={handleUpload}
                     disabled={!canUpload}
-                    className="px-4 py-2 text-sm bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                    className="px-6 py-2.5 text-sm font-medium bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed shadow-sm"
                   >
                     Upload
                   </button>
