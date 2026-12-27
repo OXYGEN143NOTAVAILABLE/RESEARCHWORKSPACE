@@ -11,6 +11,7 @@ import { ResourcesTab } from './ResourcesTab';
 import { TasksTab } from './TasksTab';
 import { ActivityTab } from './ActivityTab';
 import { projects } from '../data/projects';
+import { paperByProject } from '../data/paper';
 
 const navTabs = [
   { key: 'overview',  label: 'Overview',   icon: LayoutGrid },
@@ -147,8 +148,13 @@ const overviewData: Record<number, {
 };
 
 function OverviewTab({ projectId }: { projectId: number }) {
+  const navigate = useNavigate();
   const data = overviewData[projectId];
   if (!data) return null;
+
+  // Find the most recently updated filled section for Continue Working
+  const sections = paperByProject[projectId] ?? [];
+  const continueSectionId = [...sections].reverse().find(s => s.versions.length > 0)?.id ?? sections[0]?.id;
 
   return (
     <div className="space-y-5">
@@ -164,7 +170,10 @@ function OverviewTab({ projectId }: { projectId: number }) {
             <p className="text-xs text-gray-400">{data.continueWorking.section} · last opened {data.continueWorking.lastOpened}</p>
           </div>
         </div>
-        <button className="flex-none px-3 py-1.5 text-xs font-medium text-blue-600 border border-blue-200 rounded-lg hover:bg-blue-50 transition-colors whitespace-nowrap">
+        <button
+          onClick={() => continueSectionId && navigate(`/project/${projectId}/paper/${continueSectionId}`)}
+          className="flex-none px-3 py-1.5 text-xs font-medium text-blue-600 border border-blue-200 rounded-lg hover:bg-blue-50 transition-colors whitespace-nowrap"
+        >
           Continue
         </button>
       </div>
@@ -260,7 +269,9 @@ export function ProjectWorkspace() {
   const { id } = useParams();
   const navigate = useNavigate();
   const [isProfileOpen, setIsProfileOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState('overview');
+  // Read initial tab from ?tab= query param
+  const initialTab = new URLSearchParams(window.location.search).get('tab') ?? 'overview';
+  const [activeTab, setActiveTab] = useState(initialTab);
 
   const project = projects.find(p => p.id === Number(id));
 

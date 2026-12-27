@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router';
 import { FileText, Link2, Plus, ChevronDown, RotateCcw, ExternalLink, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
@@ -37,7 +38,8 @@ interface SectionRowProps {
   onRestore: (sectionId: string, version: PaperVersion) => void;
 }
 
-function SectionRow({ section, onAddVersion, onRestore }: SectionRowProps) {
+function SectionRow({ section, onAddVersion, onRestore, projectId }: SectionRowProps & { projectId: number }) {
+  const navigate = useNavigate();
   const [expanded, setExpanded] = useState(false);
   const current = section.versions[0];
   const history = section.versions.slice(1);
@@ -45,7 +47,10 @@ function SectionRow({ section, onAddVersion, onRestore }: SectionRowProps) {
 
   return (
     <div className="border-b border-gray-100 last:border-0">
-      <div className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 transition-colors">
+      <div
+        className={`flex items-center gap-3 px-4 py-3 transition-colors ${isEmpty ? '' : 'cursor-pointer hover:bg-gray-50'}`}
+        onClick={() => !isEmpty && navigate(`/project/${projectId}/paper/${section.id}`)}
+      >
         <div className="flex-none">
           {isEmpty ? (
             <div className="w-8 h-8 rounded-lg border-2 border-dashed border-gray-200 flex items-center justify-center">
@@ -98,7 +103,7 @@ function SectionRow({ section, onAddVersion, onRestore }: SectionRowProps) {
 
           {!isEmpty && (
             <button
-              onClick={() => onAddVersion(section.id)}
+              onClick={e => { e.stopPropagation(); onAddVersion(section.id); }}
               className="p-1.5 rounded-lg text-gray-400 hover:text-blue-600 hover:bg-blue-50 transition-colors"
               title="Add new version"
             >
@@ -228,6 +233,7 @@ export function YourPaperTab({ projectId }: YourPaperTabProps) {
           <SectionRow
             key={section.id}
             section={section}
+            projectId={projectId}
             onAddVersion={openModal}
             onRestore={handleRestore}
           />

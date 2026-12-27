@@ -121,9 +121,17 @@ function ContinueWorking({ project }: { project: ResearchProject }) {
   const current = lastFilled?.versions[0];
   const grad = FIELD_GRAD[project.field] ?? 'from-gray-400 to-gray-600';
 
+  const handleContinue = () => {
+    if (lastFilled) {
+      navigate(`/project/${project.id}/paper/${lastFilled.id}`);
+    } else {
+      navigate(`/project/${project.id}?tab=paper`);
+    }
+  };
+
   return (
     <button
-      onClick={() => navigate(`/project/${project.id}?tab=paper`)}
+      onClick={handleContinue}
       className="w-full text-left bg-white border border-gray-200 rounded-2xl overflow-hidden hover:shadow-md hover:border-gray-300 transition-all group"
     >
       {/* Color band */}
