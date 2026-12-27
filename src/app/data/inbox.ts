@@ -16,6 +16,7 @@ export interface InboxItem {
 }
 
 export const inboxByProject: Record<number, InboxItem[]> = {
+  /*
   1: [
     {
       id: 'i1',
@@ -119,4 +120,5 @@ export const inboxByProject: Record<number, InboxItem[]> = {
     },
   ],
   4: [], 5: [], 6: [],
+  */
 };

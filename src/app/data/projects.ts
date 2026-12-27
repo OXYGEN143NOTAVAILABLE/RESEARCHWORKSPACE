@@ -22,7 +22,8 @@ export interface ResearchProject {
 export const MY_STUDENT = { name: 'Maria Santos', initials: 'MS' };
 
 export const projects: ResearchProject[] = [
-  {
+  // No seed projects — users create their own
+  /*{
     id: 1,
     title: 'Smart Parking Management Using IoT and Computer Vision',
     description: 'Developing a real-time parking occupancy detection system using low-cost camera nodes and a convolutional neural network classifier deployed on Raspberry Pi units.',
@@ -132,4 +133,5 @@ export const projects: ResearchProject[] = [
     currentMilestone: 'Chapter 2 — Review of Literature',
     taskStats: { total: 9, completed: 3 },
   },
+  */
 ];

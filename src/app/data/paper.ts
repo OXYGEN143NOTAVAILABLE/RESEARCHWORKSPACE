@@ -31,6 +31,7 @@ export const SECTION_TITLES = [
 const empty = (id: string, title: string): PaperSection => ({ id, title, versions: [] });
 
 export const paperByProject: Record<number, PaperSection[]> = {
+  /*
   1: [
     {
       id: 'proposal', title: 'Research Proposal',
@@ -210,4 +211,5 @@ export const paperByProject: Record<number, PaperSection[]> = {
     empty('appendices', 'Appendices'),
     empty('final', 'Final Manuscript'),
   ],
+  */
 };

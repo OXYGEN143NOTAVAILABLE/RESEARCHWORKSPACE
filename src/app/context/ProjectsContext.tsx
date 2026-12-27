@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { projects as initialProjects, ResearchProject, ProjectMember } from '../data/projects';
 import { CreateProjectData } from '../components/CreateProjectModal';
+import { SECTION_TITLES } from '../data/paper';
 import { userId } from '../lib/userState';
 
 // ── Supabase KV helpers (same endpoint as AppStore) ───────────────────────────
@@ -59,6 +60,15 @@ export function addProject(data: CreateProjectData, creator: ProjectMember): Res
   _projects = [newProject, ..._projects];
   notify();
   persistProjects();
+
+  // Initialize empty paper sections so YourPaperTab renders immediately
+  const defaultSections = SECTION_TITLES.map((title, i) => ({
+    id: `section-${i}`,
+    title,
+    versions: [],
+  }));
+  kvSet(`${userId}:paper:${newProject.id}`, defaultSections);
+
   return newProject;
 }
 

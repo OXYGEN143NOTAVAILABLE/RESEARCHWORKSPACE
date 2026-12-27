@@ -12,6 +12,7 @@ export interface ActivityEntry {
 }
 
 export const activityByProject: Record<number, ActivityEntry[]> = {
+  /*
   1: [
     { id: 1,  type: 'upload',   author: 'Maria Santos',  initials: 'MS', action: 'uploaded',          detail: 'Chapter 3 — Methodology v4',          time: '2 hours ago',   timestamp: 'Feb 28, 2026 · 10:14 AM' },
     { id: 2,  type: 'task',     author: 'David Park',    initials: 'DP', action: 'completed task',    detail: 'Set up Raspberry Pi nodes in parking lot', time: 'Yesterday',  timestamp: 'Feb 27, 2026 · 4:42 PM' },
@@ -71,4 +72,5 @@ export const activityByProject: Record<number, ActivityEntry[]> = {
     { id: 5, type: 'upload',   author: 'Rina dela Cruz', initials: 'RC', action: 'uploaded',         detail: 'Research Proposal v2',               time: '1 month ago',  timestamp: 'Dec 1, 2025 · 9:00 AM' },
     { id: 6, type: 'member',   author: 'Jolo Castillo', initials: 'JC', action: 'created the project', detail: undefined,                          time: '3 months ago', timestamp: 'Nov 10, 2025 · 9:00 AM' },
   ],
+  */
 };

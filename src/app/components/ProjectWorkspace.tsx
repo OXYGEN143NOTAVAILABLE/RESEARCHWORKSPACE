@@ -14,9 +14,8 @@ import { TasksTab } from './TasksTab';
 import { ActivityTab } from './ActivityTab';
 import { InboxTab } from './InboxTab';
 import { useProjects, updateProject, deleteProject } from '../context/ProjectsContext';
-import { paperByProject } from '../data/paper';
-import { tasksByProject } from '../data/tasks';
-import { activityByProject } from '../data/activity';
+import { usePaperSections, useTasks } from '../context/AppStore';
+import { getActivity } from '../utils/api';
 import { getComments } from '../data/comments';
 
 const navTabs = [
@@ -64,16 +63,21 @@ function OverviewTab({ projectId, onTabChange }: { projectId: number; onTabChang
   const navigate = useNavigate();
   const { projects } = useProjects();
 
-  const sections = paperByProject[projectId] ?? [];
+  const [sections] = usePaperSections(projectId);
+  const [allTasks] = useTasks(projectId);
+  const [activity, setActivity] = useState<any[]>([]);
+
+  useEffect(() => {
+    getActivity(projectId).then(entries => setActivity(entries.slice(0, 4)));
+  }, [projectId]);
+
   const filledSections = sections.filter(s => s.versions.length > 0);
   const continueSection = [...filledSections].reverse()[0] ?? null;
   const continueSectionId = continueSection?.id ?? sections[0]?.id;
 
-  const tasks = (tasksByProject[projectId] ?? []).slice(0, 3);
-  const activity = (activityByProject[projectId] ?? []).slice(0, 4);
-
-  const totalTasks = (tasksByProject[projectId] ?? []).length;
-  const doneTasks = (tasksByProject[projectId] ?? []).filter(t => t.status === 'Completed').length;
+  const tasks = allTasks.slice(0, 3);
+  const totalTasks = allTasks.length;
+  const doneTasks = allTasks.filter(t => t.status === 'Completed').length;
 
   // Count open (unresolved) comment threads across all paper sections
   const openComments = sections.reduce((sum, s) => {

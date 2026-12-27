@@ -6,7 +6,8 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useProjects } from '../context/ProjectsContext';
-import { paperByProject, PaperSection } from '../data/paper';
+import { PaperSection } from '../data/paper';
+import { usePaperSections } from '../context/AppStore';
 import { useCurrentUser } from '../context/CurrentUser';
 import { getDocContent, DocParagraph } from '../data/documentContent';
 import { getComments, CommentThread, CommentReply } from '../data/comments';
@@ -471,7 +472,7 @@ export function PaperWorkspace() {
   const currentUser = useCurrentUser();
 
   const project = projects.find(p => p.id === Number(id));
-  const sections = project ? (paperByProject[project.id] ?? []) : [];
+  const [sections] = usePaperSections(project?.id ?? 0);
   const section = sections.find(s => s.id === sectionId);
   const currentVersion = section?.versions[0];
   const isExternal = currentVersion?.type === 'link';

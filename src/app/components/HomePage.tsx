@@ -10,9 +10,9 @@ import { CreateProjectModal } from './CreateProjectModal';
 import { ResearchProject } from '../data/projects';
 import { useProjects } from '../context/ProjectsContext';
 import { useCurrentUser } from '../context/CurrentUser';
-import { tasksByProject, Task } from '../data/tasks';
-import { paperByProject } from '../data/paper';
-import { activityByProject, ActivityType } from '../data/activity';
+import { Task } from '../data/tasks';
+import { ActivityType } from '../data/activity';
+import { usePaperSections } from '../context/AppStore';
 import { toast } from 'sonner';
 
 // ─── helpers ────────────────────────────────────────────────────────────────
@@ -174,7 +174,7 @@ function StatsRow({
 
 function ContinueWorking({ project }: { project: ResearchProject }) {
   const navigate = useNavigate();
-  const sections = paperByProject[project.id] ?? [];
+  const [sections] = usePaperSections(project.id);
   const lastFilled = [...sections].reverse().find(s => s.versions.length > 0);
   const current = lastFilled?.versions[0];
   const grad = FIELD_GRAD[project.field] ?? 'from-gray-400 to-gray-600';
@@ -359,7 +359,7 @@ function OpenTasks({
 
 function SectionMap({ project }: { project: ResearchProject }) {
   const navigate = useNavigate();
-  const sections = paperByProject[project.id] ?? [];
+  const [sections] = usePaperSections(project.id);
   const grad = FIELD_GRAD[project.field] ?? 'from-gray-400 to-gray-600';
   const filledCount = sections.filter(s => s.versions.length > 0).length;
   const pct = sections.length > 0 ? Math.round((filledCount / sections.length) * 100) : 0;
@@ -497,14 +497,8 @@ function MyProjects({
 
 function TeamActivity({ myProjects, currentUserName }: { myProjects: ResearchProject[]; currentUserName: string }) {
   const navigate = useNavigate();
-  const feed = myProjects
-    .flatMap(p =>
-      (activityByProject[p.id] ?? [])
-        .filter(e => e.author !== currentUserName)
-        .slice(0, 4)
-        .map(e => ({ ...e, projectId: p.id, projectTitle: p.title }))
-    )
-    .slice(0, 8);
+  // Activity is per-project in KV; cross-project aggregation requires async fetch
+  const feed: any[] = [];
 
   return (
     <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden">
@@ -557,10 +551,8 @@ export function HomePage() {
   );
   const activeProject = myProjects.find(p => p.status === 'Active') ?? myProjects[0];
 
-  const allMyTasks = myProjects.flatMap(p =>
-    (tasksByProject[p.id] ?? []).map(t => ({ ...t, projectId: p.id }))
-  );
-  const taskMap = Object.fromEntries(myProjects.map(p => [p.id, tasksByProject[p.id] ?? []]));
+  const allMyTasks: Array<Task & { projectId: number }> = [];
+  const taskMap: Record<number, Task[]> = {};
   const projectMap = Object.fromEntries(myProjects.map(p => [p.id, p]));
 
   const openTaskCount = allMyTasks.filter(t => t.status !== 'Completed').length;
