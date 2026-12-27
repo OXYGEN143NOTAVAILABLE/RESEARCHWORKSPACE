@@ -1,8 +1,8 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router';
 import {
   ArrowLeft, ChevronRight, ChevronLeft, ExternalLink, MessageSquare,
-  CheckCircle2, Plus, Send, FileText, Link2, X,
+  CheckCircle2, Plus, Send, FileText, Link2, PanelLeft, Download,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useProjects } from '../context/ProjectsContext';
@@ -11,7 +11,7 @@ import { usePaperComments, usePaperSections } from '../context/AppStore';
 import { useCurrentUser } from '../context/CurrentUser';
 import type { DocParagraph } from '../data/documentContent';
 import type { CommentThread, CommentReply } from '../data/comments';
-import { getFileUrl, safeWebUrl } from '../utils/api';
+import { getFile, safeWebUrl } from '../utils/api';
 
 // ─── text highlight renderer ─────────────────────────────────────────────────
 
@@ -115,54 +115,40 @@ function SectionNav({
   sections,
   currentId,
   projectId,
-  onClose,
+  onNavigate,
 }: {
   sections: PaperSection[];
   currentId: string;
   projectId: number;
-  onClose: () => void;
+  onNavigate: () => void;
 }) {
   const navigate = useNavigate();
-  const SHORT: Record<string, string> = {
-    'Research Proposal': 'Proposal',
-    'Chapter 1 — Introduction': 'Ch. 1',
-    'Chapter 2 — Review of Literature': 'Ch. 2',
-    'Chapter 3 — Methodology': 'Ch. 3',
-    'Chapter 4 — Results & Discussion': 'Ch. 4',
-    'Chapter 5 — Conclusions': 'Ch. 5',
-    'References': 'References',
-    'Appendices': 'Appendices',
-    'Final Manuscript': 'Final',
-  };
-
   return (
-    <nav className="flex flex-col h-full">
-      <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
-        <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest">Sections</p>
-        <button onClick={onClose} className="p-1 text-gray-400 hover:text-gray-600 transition-colors lg:hidden">
-          <X className="w-3.5 h-3.5" />
-        </button>
+    <nav className="flex h-full flex-col" aria-label="Paper sections">
+      <div className="border-b border-border px-4 py-3">
+        <h2 className="text-sm font-semibold text-foreground">Sections</h2>
       </div>
       <div className="flex-1 overflow-y-auto py-2">
-        {sections.map((s, i) => {
+        {sections.map(s => {
           const isCurrent = s.id === currentId;
           const filled = s.versions.length > 0;
           return (
             <button
               key={s.id}
-              onClick={() => navigate(`/project/${projectId}/paper/${s.id}`)}
-              className={`w-full flex items-center gap-2.5 px-4 py-2.5 text-left transition-colors ${
-                isCurrent ? 'bg-blue-50 text-blue-700' : 'text-gray-600 hover:bg-gray-50'
+              onClick={() => { navigate(`/project/${projectId}/paper/${s.id}`); onNavigate(); }}
+              aria-current={isCurrent ? 'page' : undefined}
+              className={`flex min-h-11 w-full items-center gap-2 px-4 py-2.5 text-left focus-visible:-outline-offset-2 ${
+                isCurrent ? 'bg-accent text-accent-foreground' : 'text-foreground hover:bg-muted'
               }`}
             >
               <span className={`w-1.5 h-1.5 rounded-full flex-none ${
                 filled ? 'bg-blue-400' : 'bg-gray-200'
               }`} />
-              <span className={`text-xs ${isCurrent ? 'font-semibold' : 'font-medium'} truncate`}>
-                {SHORT[s.title] ?? s.title}
+              <span className={`min-w-0 text-sm ${isCurrent ? 'font-semibold' : 'font-medium'}`}>
+                {s.title}
               </span>
               {filled && (
-                <span className="ml-auto text-[9px] text-gray-400 flex-none">
+                <span className="ml-auto shrink-0 text-xs text-muted-foreground">
                   v{s.versions[0].versionNumber}
                 </span>
               )}
@@ -393,7 +379,7 @@ function CommentsPanel({
           <div className="flex flex-col items-center justify-center py-14 text-center">
             <MessageSquare className="w-8 h-8 text-gray-200 mb-3" />
             <p className="text-xs font-medium text-gray-400">No comments yet</p>
-            <p className="text-[10px] text-gray-300 mt-1">Click highlighted text or use Add to comment.</p>
+            <p className="mt-1 text-sm text-muted-foreground">Use Add to leave a comment on this section.</p>
           </div>
         )}
 
@@ -460,41 +446,45 @@ function ExternalSectionView({ url }: { url: string }) {
       >
         Open Original <ExternalLink className="w-3.5 h-3.5" />
       </a> : <p className="text-sm text-gray-700">This link is unavailable. Add a new version with a valid link.</p>}
-      <p className="text-[10px] text-gray-300 mt-3 font-mono truncate max-w-xs">{url}</p>
     </div>
   );
 }
 
 function UploadedSectionView({ version, title }: { version: PaperVersion; title: string }) {
-  const { storagePath, url, fileType } = version;
+  const { fileId, fileType } = version;
   const [result, setResult] = useState<{ url: string | null; failed: boolean }>({ url: null, failed: false });
   const [attempt, setAttempt] = useState(0);
-  const address = storagePath ? result.url : safeWebUrl(url);
+  const address = result.url;
   useEffect(() => {
-    if (!storagePath) return;
-    let active = true;
+    if (!fileId) return;
+    const controller = new AbortController();
+    let objectUrl: string | undefined;
     setResult({ url: null, failed: false });
-    getFileUrl(storagePath).then(
-      link => { if (active) setResult({ url: link, failed: false }); },
-      () => { if (active) setResult({ url: null, failed: true }); },
+    getFile(fileId, controller.signal).then(
+      blob => {
+        if (controller.signal.aborted) return;
+        objectUrl = URL.createObjectURL(blob);
+        setResult({ url: objectUrl, failed: false });
+      },
+      () => { if (!controller.signal.aborted) setResult({ url: null, failed: true }); },
     );
-    return () => { active = false; };
-  }, [storagePath, attempt]);
+    return () => {
+      controller.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [fileId, attempt]);
 
   return (
     <article className="rounded-xl border border-gray-200 bg-white shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 px-5 py-3">
-        <div>
-          <h1 className="font-serif text-xl font-semibold text-gray-900">{title}</h1>
-          <p className="text-sm text-gray-600">{fileType} · Version {version.versionNumber}</p>
-        </div>
-        {address && <a className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-blue-700 focus-visible:outline focus-visible:outline-2" href={address} target="_blank" rel="noopener noreferrer">Open file <ExternalLink className="size-4" /></a>}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-1.5">
+        <p className="text-sm text-muted-foreground">{fileType} · Version {version.versionNumber}</p>
+        {address && <a className="inline-flex min-h-11 items-center gap-2 rounded-md px-2 text-sm font-medium text-accent-foreground hover:bg-accent" href={address} download={`research-document.${fileType?.toLowerCase() || 'pdf'}`}>Download file <Download className="size-4" /></a>}
       </div>
       {address && fileType === 'PDF' ? (
-        <iframe title={`${title} PDF preview`} src={address} className="h-[68vh] min-h-80 w-full rounded-b-xl bg-gray-100" referrerPolicy="no-referrer" />
+        <iframe title={`${title} PDF preview`} src={address} className="h-[calc(100dvh-10rem)] min-h-80 w-full rounded-b-xl bg-muted" referrerPolicy="no-referrer" />
       ) : (
         <div className="p-5 text-sm text-gray-700" role="status">
-          {address ? 'Open the file in your document viewer. In-app preview is available for PDFs.' : result.failed ? 'This file could not be opened.' : storagePath ? 'Loading document…' : 'This version has no accessible file. Upload a replacement from the Paper tab.'}
+          {address ? 'Download this file to open it in your document viewer. In-app preview is available for PDFs.' : result.failed ? 'This file could not be opened.' : fileId ? 'Loading document…' : 'This version has no private file available. Upload a replacement from the Paper tab.'}
           {result.failed && <button className="ml-3 min-h-11 text-blue-700 underline" onClick={() => setAttempt(a => a + 1)}>Retry</button>}
         </div>
       )}
@@ -523,15 +513,28 @@ export function PaperWorkspace() {
     saveComments(previous => ({ ...previous, [threadKey]: update(previous[threadKey] ?? []) }));
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
   const [navOpen, setNavOpen] = useState(true);
+  const [commentsOpen, setCommentsOpen] = useState(true);
+  const [compactPane, setCompactPane] = useState<'document' | 'sections' | 'comments'>('document');
+  const [wide, setWide] = useState(() => window.matchMedia('(min-width: 72rem)').matches);
+
+  useEffect(() => {
+    const query = window.matchMedia('(min-width: 72rem)');
+    const sync = () => setWide(query.matches);
+    sync();
+    query.addEventListener('change', sync);
+    return () => query.removeEventListener('change', sync);
+  }, []);
+
+  const sectionsVisible = wide ? navOpen : compactPane === 'sections';
+  const commentsVisible = wide ? commentsOpen : compactPane === 'comments';
+  const documentVisible = wide || compactPane === 'document';
+  const unresolved = threads.filter(thread => !thread.resolved).length;
+  const toolClass = 'inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-lg px-2 text-sm font-medium text-foreground hover:bg-muted aria-expanded:bg-accent aria-expanded:text-accent-foreground';
 
   // Reset state when section changes
   useEffect(() => {
     setActiveThreadId(null);
   }, [id, sectionId]);
-
-  const handleQuoteClick = useCallback((id: string) => {
-    setActiveThreadId(prev => prev === id ? null : id);
-  }, []);
 
   const handleResolve = (threadId: string) => {
     void setThreads(prev => prev.map(t => t.id === threadId ? { ...t, resolved: true } : t))
@@ -547,9 +550,9 @@ export function PaperWorkspace() {
       text,
       timestamp: 'Just now',
     };
-    setThreads(prev => prev.map(t =>
+    void setThreads(prev => prev.map(t =>
       t.id === threadId ? { ...t, replies: [...t.replies, reply] } : t
-    ));
+    )).catch(() => {});
   };
 
   const handleAddComment = (text: string) => {
@@ -576,68 +579,44 @@ export function PaperWorkspace() {
 
   if (!project || !section || paperStatus !== 'ready') {
     return (
-      <div className="flex min-h-[calc(100dvh-3.5rem)] items-center justify-center bg-gray-50">
+      <div className="flex min-h-dvh items-center justify-center bg-background">
         <div className="text-center">
           <p role="status" className="text-gray-600 mb-4">{projectStatus === 'loading' || paperStatus === 'loading' ? 'Loading section…' : projectStatus === 'error' || paperStatus === 'error' ? 'Section could not be loaded.' : 'Section not found.'}</p>
-          <button onClick={() => navigate(-1)} className="text-sm text-blue-600 hover:underline">Go back</button>
+          <button onClick={() => navigate(project ? `/project/${project.id}?tab=paper` : '/projects')} className="min-h-11 rounded-md px-3 text-sm text-accent-foreground hover:bg-accent">Back to {project ? 'paper' : 'projects'}</button>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="flex h-[calc(100dvh-3.5rem)] flex-col overflow-hidden bg-gray-50">
-
-      {/* ── Top bar ── */}
-      <header className="flex-none bg-white border-b border-gray-200 px-4 py-2.5 flex items-center gap-3">
-        {/* Back */}
+    <div className="flex h-dvh flex-col overflow-hidden bg-background">
+      <header className="flex min-h-14 shrink-0 items-center gap-1 border-b border-border bg-card px-2 py-1 sm:gap-2 sm:px-4">
         <button
           onClick={() => navigate(`/project/${project.id}?tab=paper`)}
-          className="flex items-center gap-1.5 text-sm text-gray-400 hover:text-gray-600 transition-colors flex-none"
+          className={toolClass}
+          aria-label="Back to paper versions" title="Back to paper versions"
         >
-          <ArrowLeft className="w-4 h-4" />
-          <span className="hidden sm:inline">Paper</span>
+          <ArrowLeft className="size-4" />
         </button>
-
-        <span className="text-gray-200">/</span>
-
-        {/* Breadcrumb */}
-        <div className="flex items-center gap-1.5 min-w-0 flex-1">
-          <p className="text-sm text-gray-400 hidden sm:block truncate max-w-[120px]">{project.title.split(' ').slice(0, 3).join(' ')}</p>
-          <ChevronRight className="w-3.5 h-3.5 text-gray-300 hidden sm:block flex-none" />
-          <p className="text-sm font-semibold text-gray-800 truncate">{section.title}</p>
+        <div className="min-w-0 flex-1 px-1">
+          <p className="hidden truncate text-sm text-muted-foreground sm:block">{project.title}</p>
+          <h1 className="truncate text-base font-semibold leading-tight text-foreground">{section.title}</h1>
         </div>
-
-        {/* Version badge */}
-        {currentVersion && (
-          <div className="flex-none flex items-center gap-2">
-            <span className={`text-[10px] font-medium px-2 py-1 rounded-lg ${
-              currentVersion.type === 'file'
-                ? currentVersion.fileType === 'PDF' ? 'bg-red-50 text-red-600' : 'bg-blue-50 text-blue-600'
-                : 'bg-indigo-50 text-indigo-600'
-            }`}>
-              {currentVersion.type === 'link' ? 'Link' : currentVersion.fileType} · v{currentVersion.versionNumber}
-            </span>
-            <span className="text-[10px] text-gray-400 hidden md:block">{currentVersion.uploadedAt}</span>
-          </div>
-        )}
-
-        {/* Comment count */}
         <button
-          onClick={() => setActiveThreadId(threads.find(t => !t.resolved)?.id ?? null)}
-          className="flex-none flex items-center gap-1.5 text-xs text-gray-500 hover:text-gray-700 transition-colors"
+          onClick={() => wide ? setNavOpen(open => !open) : setCompactPane(pane => pane === 'sections' ? 'document' : 'sections')}
+          className={toolClass} aria-controls="paper-sections" aria-expanded={sectionsVisible}
+          aria-label={sectionsVisible ? 'Hide sections' : 'Show sections'} title="Sections"
         >
-          <MessageSquare className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline">{threads.filter(t => !t.resolved).length}</span>
+          <PanelLeft className="size-4" />
+          <span className="hidden sm:inline">Sections</span>
         </button>
-
-        {/* Nav toggle */}
         <button
-          onClick={() => setNavOpen(p => !p)}
-          className="flex-none p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
-          title="Toggle section navigator"
+          onClick={() => wide ? setCommentsOpen(open => !open) : setCompactPane(pane => pane === 'comments' ? 'document' : 'comments')}
+          className={toolClass} aria-controls="paper-comments" aria-expanded={commentsVisible}
+          aria-label={`${commentsVisible ? 'Hide' : 'Show'} comments (${unresolved} open)`} title="Comments"
         >
-          {navOpen ? <ChevronLeft className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+          <MessageSquare className="size-4" />
+          <span className="hidden sm:inline">Comments</span>
         </button>
       </header>
 
@@ -645,20 +624,18 @@ export function PaperWorkspace() {
       <div className="flex-1 flex overflow-hidden">
 
         {/* Left — Section navigator */}
-        {navOpen && (
-          <aside className="w-48 flex-none border-r border-gray-200 bg-white overflow-hidden flex flex-col hidden lg:flex">
+          <aside id="paper-sections" hidden={!sectionsVisible} className={`min-w-0 shrink-0 overflow-hidden border-r border-border bg-card ${wide ? 'w-56' : 'w-full'}`}>
             <SectionNav
               sections={sections}
               currentId={section.id}
               projectId={project.id}
-              onClose={() => setNavOpen(false)}
+              onNavigate={() => { if (!wide) setCompactPane('document'); }}
             />
           </aside>
-        )}
 
         {/* Center — Document */}
-        <main className="flex-1 overflow-y-auto">
-          <div className="max-w-2xl mx-auto py-10 px-4 sm:px-8">
+        <main hidden={!documentVisible} className="min-w-0 flex-1 overflow-y-auto">
+          <div className="mx-auto w-full max-w-6xl px-2 py-4 sm:px-6">
 
             {/* Empty section */}
             {!currentVersion && (
@@ -683,7 +660,7 @@ export function PaperWorkspace() {
             )}
 
             {currentVersion && !isExternal && (
-              <UploadedSectionView key={`${section.id}:${currentVersion.versionNumber}:${currentVersion.storagePath ?? currentVersion.url}`} version={currentVersion} title={section.title} />
+              <UploadedSectionView key={`${section.id}:${currentVersion.versionNumber}:${currentVersion.fileId ?? ''}`} version={currentVersion} title={section.title} />
             )}
 
             {/* Prev / Next nav */}
@@ -692,7 +669,7 @@ export function PaperWorkspace() {
                 {prevSection ? (
                   <button
                     onClick={() => navigate(`/project/${project.id}/paper/${prevSection.id}`)}
-                    className="flex items-center gap-2 text-sm text-gray-500 hover:text-blue-600 transition-colors group"
+                    className="flex min-h-11 items-center gap-2 rounded-md p-2 text-sm text-foreground hover:bg-muted"
                   >
                     <ChevronLeft className="w-4 h-4 group-hover:-translate-x-0.5 transition-transform" />
                     <span>{prevSection.title.length > 30 ? prevSection.title.slice(0, 28) + '…' : prevSection.title}</span>
@@ -701,7 +678,7 @@ export function PaperWorkspace() {
                 {nextSection ? (
                   <button
                     onClick={() => navigate(`/project/${project.id}/paper/${nextSection.id}`)}
-                    className="flex items-center gap-2 text-sm text-gray-500 hover:text-blue-600 transition-colors group"
+                    className="flex min-h-11 items-center gap-2 rounded-md p-2 text-sm text-foreground hover:bg-muted"
                   >
                     <span>{nextSection.title.length > 30 ? nextSection.title.slice(0, 28) + '…' : nextSection.title}</span>
                     <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
@@ -713,8 +690,9 @@ export function PaperWorkspace() {
         </main>
 
         {/* Right — Comments */}
-        <aside className="w-72 flex-none border-l border-gray-200 bg-white overflow-hidden hidden md:flex flex-col">
+        <aside id="paper-comments" aria-label="Section comments" hidden={!commentsVisible} className={`min-w-0 shrink-0 overflow-hidden border-l border-border bg-card ${wide ? 'w-72' : 'w-full'}`}>
           <CommentsPanel
+            key={threadKey}
             threads={threads}
             activeId={activeThreadId}
             onSelect={setActiveThreadId}

@@ -5,25 +5,37 @@ import { supabase, SUPABASE_ANON_KEY, SUPABASE_URL } from '../lib/supabase';
 
 const BASE = `${SUPABASE_URL}/functions/v1/server/make-server-a01f8da9`;
 
-async function request<T>(route: string, options: RequestInit = {}): Promise<T> {
+async function requestResponse(route: string, options: RequestInit = {}, expectedOwner?: string): Promise<Response> {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) throw new Error('Sign in to continue.');
+  if (expectedOwner && session.user.id !== expectedOwner) throw new Error('The active account changed. Try again.');
   const headers = new Headers(options.headers);
   headers.set('Authorization', `Bearer ${session.access_token}`);
   headers.set('apikey', SUPABASE_ANON_KEY);
   if (typeof options.body === 'string') headers.set('Content-Type', 'application/json');
   const res = await fetch(`${BASE}${route}`, { ...options, headers });
+  if (!res.ok) {
+    const json = await res.json().catch(() => null);
+    throw new Error(json?.error ?? 'Unable to reach the workspace. Try again.');
+  }
+  return res;
+}
+
+async function request<T>(route: string, options?: RequestInit, expectedOwner?: string): Promise<T> {
+  const res = await requestResponse(route, options, expectedOwner);
   const json = await res.json().catch(() => null);
-  if (!res.ok || json === null) throw new Error(json?.error ?? 'Unable to reach the workspace. Try again.');
+  if (json === null) throw new Error('The workspace returned an invalid response. Try again.');
   return json as T;
 }
 
 export async function readKV<T>(key: string): Promise<T | null> {
-  return (await request<{ value: T | null }>(`/kv/${encodeURIComponent(key)}`)).value;
+  const split = key.indexOf(':');
+  return (await request<{ value: T | null }>(`/kv/${encodeURIComponent(key.slice(split + 1))}`, {}, key.slice(0, split))).value;
 }
 
 export async function writeKV<T>(key: string, value: T): Promise<void> {
-  await request(`/kv/${encodeURIComponent(key)}`, { method: 'PUT', body: JSON.stringify({ value }) });
+  const split = key.indexOf(':');
+  await request(`/kv/${encodeURIComponent(key.slice(split + 1))}`, { method: 'PUT', body: JSON.stringify({ value }) }, key.slice(0, split));
 }
 
 // ── Files ─────────────────────────────────────────────────────────────────────
@@ -31,14 +43,14 @@ export async function writeKV<T>(key: string, value: T): Promise<void> {
 export async function uploadFile(file: File): Promise<string> {
   const form = new FormData();
   form.append("file", file);
-  const { path } = await request<{ path: string }>('/files', { method: 'POST', body: form });
-  if (!path) throw new Error('Storage did not return a file reference.');
-  return path;
+  const { id } = await request<{ id: string }>('/files', { method: 'POST', body: form });
+  if (!id) throw new Error('Storage did not return a file reference.');
+  return id;
 }
 
-export async function getFileUrl(path: string): Promise<string> {
-  const { url } = await request<{ url: string }>(`/file-url?${new URLSearchParams({ path })}`);
-  return url;
+export async function getFile(id: string, signal?: AbortSignal): Promise<Blob> {
+  const response = await requestResponse(`/files/${encodeURIComponent(id)}`, { signal, cache: 'no-store' });
+  return response.blob();
 }
 
 export function safeWebUrl(value: string): string | null {

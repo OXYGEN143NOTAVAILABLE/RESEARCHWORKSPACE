@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { X, Upload, Link2 } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
+import * as Dialog from '@radix-ui/react-dialog';
 import { PaperVersion } from '../data/paper';
 import { safeWebUrl, uploadFile } from '../utils/api';
 import { useCurrentUser } from '../context/CurrentUser';
@@ -27,7 +27,8 @@ export function AddVersionModal({ isOpen, sectionTitle, nextVersion, onClose, on
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
-  const [storedPath, setStoredPath] = useState<string>();
+  const [storedFileId, setStoredFileId] = useState<string>();
+  const returnFocus = useRef<HTMLElement | null>(null);
   const currentUser = useCurrentUser();
 
   useEffect(() => {
@@ -38,14 +39,14 @@ export function AddVersionModal({ isOpen, sectionTitle, nextVersion, onClose, on
       setSelectedFile(null);
       setUploading(false);
       setError('');
-      setStoredPath(undefined);
+      setStoredFileId(undefined);
     }
   }, [isOpen]);
 
   const linkUrl = safeWebUrl(link.url);
   const canSubmit = tab === 'file' ? !!selectedFile && selectedFile.name.toLowerCase().endsWith(`.${file.fileType.toLowerCase()}`) : !!linkUrl;
   const chooseFile = (picked: File | null) => {
-    setStoredPath(undefined);
+    setStoredFileId(undefined);
     setSelectedFile(picked);
     const type = FILE_TYPES.find(ft => picked?.name.toLowerCase().endsWith(`.${ft.toLowerCase()}`));
     if (type) setFile(previous => ({ ...previous, fileType: type }));
@@ -71,8 +72,8 @@ export function AddVersionModal({ isOpen, sectionTitle, nextVersion, onClose, on
     try {
       if (tab === 'file' && selectedFile) {
         base.fileType = file.fileType;
-        base.storagePath = storedPath ?? await uploadFile(selectedFile);
-        setStoredPath(base.storagePath);
+        base.fileId = storedFileId ?? await uploadFile(selectedFile);
+        setStoredFileId(base.fileId);
       }
       await onAdd(base);
       onClose();
@@ -84,35 +85,27 @@ export function AddVersionModal({ isOpen, sectionTitle, nextVersion, onClose, on
   };
 
   return (
-    <AnimatePresence>
-      {isOpen && (
-        <>
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={() => { if (!uploading) onClose(); }}
-            className="fixed inset-0 bg-black/50 z-50"
-          />
-
-          <motion.div
-            initial={{ opacity: 0, scale: 0.96 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.96 }}
-            transition={{ type: 'spring', damping: 26, stiffness: 320 }}
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none"
+    <Dialog.Root open={isOpen} onOpenChange={open => { if (!open && !uploading) onClose(); }}>
+      <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
+          <Dialog.Content
+            className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-xl"
+            onOpenAutoFocus={() => { returnFocus.current = document.activeElement as HTMLElement | null; }}
+            onCloseAutoFocus={event => { event.preventDefault(); if (returnFocus.current?.isConnected) returnFocus.current.focus(); }}
+            onEscapeKeyDown={event => { if (uploading) event.preventDefault(); }}
+            onPointerDownOutside={event => { if (uploading) event.preventDefault(); }}
           >
-            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md flex flex-col pointer-events-auto">
+            <div className="flex max-h-[calc(100dvh-2rem)] flex-col overflow-y-auto">
 
               {/* Header */}
               <div className="flex items-start justify-between px-6 py-5 border-b border-gray-100">
                 <div>
-                  <h2 className="font-semibold text-gray-800">Add Version</h2>
-                  <p className="text-xs text-gray-400 mt-0.5 truncate max-w-[280px]">{sectionTitle} · v{nextVersion}</p>
+                  <Dialog.Title className="font-serif text-2xl text-foreground">Add version</Dialog.Title>
+                  <Dialog.Description className="mt-1 text-sm text-muted-foreground">{sectionTitle} · v{nextVersion}</Dialog.Description>
                 </div>
                 <button
                   onClick={onClose} disabled={uploading} aria-label="Close version form"
-                  className="text-gray-400 hover:text-gray-600 transition-colors p-2 rounded-full hover:bg-gray-100 flex-none"
+                  className="grid size-11 shrink-0 place-items-center rounded-lg text-foreground hover:bg-muted"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -125,7 +118,7 @@ export function AddVersionModal({ isOpen, sectionTitle, nextVersion, onClose, on
                     <button
                       key={t}
                       onClick={() => { setError(''); setTab(t); }} disabled={uploading} aria-pressed={tab === t}
-                      className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-medium transition-all ${
+                      className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg text-sm font-medium ${
                         tab === t ? 'bg-white shadow-sm text-gray-800' : 'text-gray-500 hover:text-gray-700'
                       }`}
                     >
@@ -148,7 +141,7 @@ export function AddVersionModal({ isOpen, sectionTitle, nextVersion, onClose, on
                           <button
                             key={ft}
                             onClick={() => setFile(f => ({ ...f, fileType: ft }))} disabled={uploading} aria-pressed={file.fileType === ft}
-                            className={`flex-1 py-2.5 text-xs font-semibold rounded-xl border-2 transition-all ${
+                            className={`min-h-11 flex-1 rounded-lg border-2 text-sm font-semibold ${
                               file.fileType === ft
                                 ? 'border-blue-500 bg-blue-50 text-blue-600'
                                 : 'border-gray-200 text-gray-500 hover:border-gray-300'
@@ -182,11 +175,12 @@ export function AddVersionModal({ isOpen, sectionTitle, nextVersion, onClose, on
                           <span className="font-medium text-blue-600">Click to upload</span> or drag & drop
                         </p>
                       )}
-                      <p className="text-xs text-gray-400">{file.fileType} files only</p>
+                      <p className="text-sm text-muted-foreground">{file.fileType} · up to 20 MB</p>
                     </label>
 
-                    <Field label="Change Note">
+                    <Field label="Change note" htmlFor="version-file-note">
                       <textarea
+                        id="version-file-note"
                         value={file.changeNote}
                         onChange={e => setFile(f => ({ ...f, changeNote: e.target.value }))}
                         placeholder="What changed in this version? (optional)"
@@ -197,8 +191,9 @@ export function AddVersionModal({ isOpen, sectionTitle, nextVersion, onClose, on
                   </>
                 ) : (
                   <>
-                    <Field label="URL" required>
+                    <Field label="URL" htmlFor="version-url" required>
                       <input
+                        id="version-url"
                         type="url"
                         value={link.url}
                         onChange={e => setLink(l => ({ ...l, url: e.target.value }))}
@@ -221,15 +216,16 @@ export function AddVersionModal({ isOpen, sectionTitle, nextVersion, onClose, on
                             };
                             setLink(l => ({ ...l, url: urls[preset] ?? '' }));
                           }}
-                          className="px-2.5 py-1 text-xs text-gray-500 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
+                          className="min-h-11 rounded-lg border border-border px-2.5 text-sm text-muted-foreground hover:bg-muted"
                         >
                           {preset}
                         </button>
                       ))}
                     </div>
 
-                    <Field label="Change Note">
+                    <Field label="Change note" htmlFor="version-link-note">
                       <textarea
+                        id="version-link-note"
                         value={link.changeNote}
                         onChange={e => setLink(l => ({ ...l, changeNote: e.target.value }))}
                         placeholder="What changed in this version? (optional)"
@@ -243,40 +239,37 @@ export function AddVersionModal({ isOpen, sectionTitle, nextVersion, onClose, on
 
               {error && <p role="alert" className="px-6 pb-4 text-sm text-red-700">{error}</p>}
               {/* Footer */}
-              <div className="flex items-center justify-between px-6 py-4 border-t border-gray-100">
-                <p className="text-xs text-gray-400">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-6 py-4">
+                <p className="text-sm text-muted-foreground">
                   {canSubmit ? `Will save as v${nextVersion}` : tab === 'link' ? 'Enter a valid URL' : 'Choose a matching file'}
                 </p>
                 <div className="flex items-center gap-3">
                   <button
                     onClick={onClose} disabled={uploading}
-                    className="px-4 py-2.5 text-sm text-gray-500 hover:text-gray-700 transition-colors"
+                    className="min-h-11 rounded-lg px-4 text-sm text-foreground hover:bg-muted"
                   >
                     Cancel
                   </button>
                   <button
                     onClick={handleSubmit}
                     disabled={!canSubmit || uploading}
-                    className="px-5 py-2.5 text-sm font-medium bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed shadow-sm"
+                    className="min-h-11 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground hover:brightness-95 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
                   >
                     {uploading ? 'Saving…' : tab === 'file' ? 'Upload' : 'Add Link'}
                   </button>
                 </div>
               </div>
             </div>
-          </motion.div>
-        </>
-      )}
-    </AnimatePresence>
+          </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }
 
-function Field({ label, required, children }: { label: string; required?: boolean; children: React.ReactNode }) {
+function Field({ label, htmlFor, required, children }: { label: string; htmlFor?: string; required?: boolean; children: React.ReactNode }) {
   return (
     <div>
-      <label className="block text-[11px] font-semibold text-gray-400 uppercase tracking-wide mb-1.5">
-        {label}{required && <span className="text-blue-500 ml-0.5">*</span>}
-      </label>
+      {htmlFor ? <label htmlFor={htmlFor} className="mb-1.5 block text-sm font-semibold">{label}{required && ' *'}</label> : <p className="mb-1.5 text-sm font-semibold">{label}</p>}
       {children}
     </div>
   );

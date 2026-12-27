@@ -13,12 +13,14 @@ Deploy the updated Supabase Edge Function from Make settings before testing the 
 1. Create an account, confirm the workspace is empty, and create a project. Refresh the project URL and verify the project is still there.
 2. Open **Your Paper**, upload a test PDF to an empty section, and open its preview. Save a second version, expand the history, then restore the first version.
 3. Add a comment and a task. Refresh and check that the saved comment, version history, task status, and dashboard counts match.
-4. Sign in as a second account. It should not see the first account’s project or paper when opening the first account’s project URL.
+4. Sign in as a second account. It should not see the first account’s project or paper when opening the first account’s project URL. The first account’s opaque file ID should not retrieve a file for the second account.
+5. At desktop and narrow widths, open a paper and toggle Sections and Comments. Verify the preview and the Download action still work. Check all six project tabs in both system appearances.
 
-New paper uploads use private storage and expiring links. Previous files in the legacy `uploads` bucket were not migrated; review that bucket separately before using real research data. Old records under the shared `anon` KV namespace are not imported into private accounts. Team invitations, shared editing, text-anchored PDF annotations, and desktop packaging are not implemented.
+Paper versions use opaque file IDs. The authenticated file endpoint returns the bytes only from the active account’s private folder, and the reader creates a temporary browser preview rather than sharing a storage URL. Previously saved **private** paper uploads are resolved on read without returning their storage paths. Legacy **public** uploads weren’t migrated or revoked: re-upload any needed paper versions and review the old `uploads` bucket before using real research data. Old records under the shared `anon` KV namespace are not imported into private accounts. Team invitations, shared editing, text-anchored PDF annotations, and desktop packaging are not implemented.
 
 ## UI references
 
 - [Carbon Design System: Empty states](https://carbondesignsystem.com/patterns/empty-states-pattern/): distinguish first use from loading, errors, and filtered results. Give a first-time researcher a clear next step without adding sample data.
 - [Nielsen Norman Group: 10 usability heuristics](https://www.nngroup.com/articles/ten-usability-heuristics/): keep main destinations visible on desktop, make the current location clear, and show system feedback in context.
 - [WCAG 2.1](https://www.w3.org/TR/WCAG21/): use keyboard focus indicators, readable contrast, and programmatic labels. Redesigned controls aim for at least 44px targets.
+- [Apple HIG: Split views](https://developer.apple.com/design/human-interface-guidelines/split-views) and [Toolbars](https://developer.apple.com/design/human-interface-guidelines/toolbars): give the document its own toolbar, keep Sections and Comments optional, and show one pane at a time on narrow windows.

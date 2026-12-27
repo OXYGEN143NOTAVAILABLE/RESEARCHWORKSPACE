@@ -5,7 +5,7 @@ export interface PaperVersion {
   type: VersionType;
   fileType?: string;
   url: string;
-  storagePath?: string;
+  fileId?: string;
   uploadedBy: string;
   uploadedAt: string;
   changeNote?: string;

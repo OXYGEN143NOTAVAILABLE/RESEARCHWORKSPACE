@@ -8,7 +8,7 @@ const app = new Hono<{ Variables: { userId: string } }>();
 app.use('*', logger(console.log));
 app.use("/*", cors({
   origin: "*",
-  allowHeaders: ["Content-Type", "Authorization"],
+  allowHeaders: ["Content-Type", "Authorization", "apikey"],
   allowMethods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
   exposeHeaders: ["Content-Length"],
   maxAge: 600,
@@ -30,20 +30,49 @@ app.use("/make-server-a01f8da9/*", async (c, next) => {
   await next();
 });
 
-// KV get
+function workspaceKey(owner: string, key: string) {
+  // Accept old clients' account-prefixed keys only for the authenticated owner.
+  if (key.startsWith(`${owner}:`)) key = key.slice(owner.length + 1);
+  if (!/^(projects:user-created|library:(items|categories)|(tasks|resources|inbox|paper|comments):[0-9]+)$/.test(key)) return null;
+  return `${owner}:${key}`;
+}
+
+const fileIdPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const privateFilename = /^([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\.(pdf|docx|pptx)$/i;
+
+function cleanPaperRecord(value: unknown, owner: string) {
+  if (!Array.isArray(value)) return value;
+  return value.map(section => ({
+    ...section,
+    versions: Array.isArray(section?.versions) ? section.versions.map(version => {
+      if (!version || typeof version !== "object") return version;
+      const { storagePath, ...rest } = version;
+      if (rest.type !== "file") return rest;
+      const [folder, name, ...extra] = typeof storagePath === "string" ? storagePath.split("/") : [];
+      const previousId = folder === owner && extra.length === 0 ? name?.match(privateFilename)?.[1] : undefined;
+      // Internal file versions never expose a direct storage URL, even for older records.
+      return { ...rest, url: "", fileId: fileIdPattern.test(rest.fileId ?? "") ? rest.fileId : previousId };
+    }) : [],
+  }));
+}
+
 app.get("/make-server-a01f8da9/kv/:key", async (c) => {
-  const key = c.req.param("key");
-  if (!key.startsWith(`${c.get("userId")}:`)) return c.json({ error: "Access denied." }, 403);
+  const owner = c.get("userId");
+  const key = workspaceKey(owner, c.req.param("key"));
+  if (!key) return c.json({ error: "Workspace record unavailable." }, 404);
   const value = await kv.get(key);
-  return c.json({ value: value ?? null });
+  c.header("Cache-Control", "no-store");
+  return c.json({ value: key.startsWith(`${owner}:paper:`) ? cleanPaperRecord(value ?? null, owner) : value ?? null });
 });
 
 // KV set
 app.put("/make-server-a01f8da9/kv/:key", async (c) => {
-  const key = c.req.param("key");
-  if (!key.startsWith(`${c.get("userId")}:`)) return c.json({ error: "Access denied." }, 403);
+  const owner = c.get("userId");
+  const key = workspaceKey(owner, c.req.param("key"));
+  if (!key) return c.json({ error: "Workspace record unavailable." }, 404);
   const body = await c.req.json();
-  await kv.set(key, body.value);
+  if (!body || !Object.hasOwn(body, "value")) return c.json({ error: "Missing value." }, 400);
+  await kv.set(key, key.startsWith(`${owner}:paper:`) ? cleanPaperRecord(body.value, owner) : body.value);
   return c.json({ ok: true });
 });
 
@@ -73,30 +102,41 @@ app.post("/make-server-a01f8da9/files", async (c) => {
       ({ data: bucket } = await sb.storage.getBucket(uploadsBucket));
     }
     if (!bucket || bucket.public) return c.json({ error: "Private storage is not available." }, 503);
-    const path = `${c.get("userId")}/${crypto.randomUUID()}.${extension}`;
+    const id = crypto.randomUUID();
+    const path = `${c.get("userId")}/${id}.${extension}`;
 
-    const { data, error } = await sb.storage
+    const { error } = await sb.storage
       .from(uploadsBucket)
       .upload(path, file, { contentType: paperMime[extension], upsert: false });
 
-    if (error) return c.json({ error: error.message }, 500);
+    if (error) return c.json({ error: "The file could not be saved. Try again." }, 500);
 
-    return c.json({ path: data.path });
-  } catch (e: any) {
-    return c.json({ error: e.message }, 500);
+    return c.json({ id }, 201);
+  } catch {
+    return c.json({ error: "The upload could not be completed." }, 500);
   }
 });
 
-app.get("/make-server-a01f8da9/file-url", async (c) => {
-  const path = c.req.query("path") ?? "";
-  const [owner, name, ...rest] = path.split("/");
-  if (owner !== c.get("userId") || rest.length || !/^[0-9a-f-]{36}\.(pdf|docx|pptx)$/.test(name ?? "")) {
-    return c.json({ error: "Access denied." }, 403);
-  }
-  const { data, error } = await storage().storage.from(uploadsBucket).createSignedUrl(path, 1800);
-  if (error) return c.json({ error: "File unavailable." }, 404);
-  c.header("Cache-Control", "no-store");
-  return c.json({ url: data.signedUrl });
+app.get("/make-server-a01f8da9/files/:id", async (c) => {
+  const fileId = c.req.param("id");
+  if (!fileIdPattern.test(fileId)) return c.json({ error: "File unavailable." }, 404);
+  const owner = c.get("userId");
+  const bucket = storage().storage.from(uploadsBucket);
+  const { data: entries, error: listError } = await bucket.list(owner, { search: fileId, limit: 4 });
+  const name = entries?.find(entry => entry.id && entry.name.match(privateFilename)?.[1] === fileId)?.name;
+  if (listError || !name) return c.json({ error: "File unavailable." }, 404);
+
+  const { data: file, error } = await bucket.download(`${owner}/${name}`);
+  if (error || !file) return c.json({ error: "File unavailable." }, 404);
+  const extension = name.split(".").pop()!;
+  return new Response(file.stream(), {
+    headers: {
+      "Content-Type": paperMime[extension],
+      "Content-Disposition": `attachment; filename="research-document.${extension}"`,
+      "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
 });
 
 // Log activity entry for a project
