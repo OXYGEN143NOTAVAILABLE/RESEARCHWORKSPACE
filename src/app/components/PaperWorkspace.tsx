@@ -473,6 +473,18 @@ function UploadedSectionView({ version }: { version: PaperVersion }) {
 
   const format = fileType?.toUpperCase() || (result.blob?.type === 'application/pdf' ? 'PDF' : 'File');
   const extension = ['PDF', 'DOCX', 'PPTX'].includes(format) ? `.${format.toLowerCase()}` : '';
+  const download = result.url && <a className={readerControl} href={result.url} download={`research-document${extension}`}><Download className="size-4" aria-hidden="true" /> Download original</a>;
+
+  if (result.blob && format === 'PDF') {
+    return (
+      <article aria-label={`PDF reader, ${paperVersionLabel(version)}`} className="min-w-0 rounded-xl border border-border bg-card shadow-sm">
+        <PdfPreview blob={result.blob} actions={<>
+          <span className="rounded bg-accent px-2 py-1 text-xs font-semibold text-accent-foreground">{paperVersionLabel(version)}</span>
+          {download}
+        </>} />
+      </article>
+    );
+  }
 
   return (
     <article className="rounded-xl border border-border bg-card shadow-sm">
@@ -481,11 +493,10 @@ function UploadedSectionView({ version }: { version: PaperVersion }) {
           <span className="rounded bg-accent px-2 py-1 text-xs font-semibold text-accent-foreground">{format}</span>
           <p className="text-sm font-medium text-foreground">{paperVersionLabel(version)}</p>
         </div>
-        {result.url && <a className={readerControl} href={result.url} download={`research-document${extension}`}><Download className="size-4" aria-hidden="true" /> Download original</a>}
+        {download}
         {result.failed && <button type="button" className={readerControl} onClick={() => setAttempt(a => a + 1)}>Retry download</button>}
       </div>
-      {result.blob ? format === 'PDF' ? <PdfPreview blob={result.blob} />
-        : format === 'DOCX' ? <DocxPreview blob={result.blob} />
+      {result.blob ? format === 'DOCX' ? <DocxPreview blob={result.blob} />
         : format === 'PPTX' ? <PreviewMessage title="Slide deck" detail="Download the original to view the slides in PowerPoint or another presentation app." />
         : <PreviewMessage title="No in-app preview" detail="Download the original to open this file in a compatible app." />
         : result.failed ? <PreviewMessage title="File couldn’t be loaded" detail="Retry the download to open this document." state="alert" />

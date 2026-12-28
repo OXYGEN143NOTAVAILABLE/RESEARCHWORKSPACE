@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { ChevronLeft, ChevronRight, FileText, Presentation } from 'lucide-react';
+import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { ChevronDown, ChevronLeft, ChevronRight, FileText, Presentation } from 'lucide-react';
 import type { PDFDocumentProxy, PDFPageProxy, RenderTask, TextLayer as PdfTextLayer } from 'pdfjs-dist';
 import './paper-preview.css';
 
@@ -61,31 +61,194 @@ function PdfPage({ page, scale, lib }: { page: PDFPageProxy; scale: number; lib:
   if (failed) return <PreviewMessage title="Page preview unavailable" detail="Try changing the page or download the original PDF." state="alert" />;
 
   return (
-    <div className="relative m-auto shrink-0 bg-white shadow-md ring-1 ring-black/10" style={{ width, height, '--total-scale-factor': scale * viewport.userUnit } as CSSProperties}>
+    <div className="relative m-auto shrink-0 bg-white shadow-sm ring-1 ring-black/15" style={{ width, height, '--total-scale-factor': scale * viewport.userUnit } as CSSProperties}>
       <canvas ref={canvasRef} aria-hidden="true" className="block size-full" />
       <div ref={textRef} className="paper-pdf-text" role="region" aria-label={`Text on page ${page.pageNumber}`} />
     </div>
   );
 }
 
-export function PdfPreview({ blob }: { blob: Blob }) {
-  const [source, setSource] = useState<{ doc: PDFDocumentProxy; lib: PdfModule }>();
-  const [issue, setIssue] = useState('');
+type PdfSource = { doc: PDFDocumentProxy; lib: PdfModule };
+type PageRange = { first: number; last: number };
+const zoomOptions = [
+  { value: 'fit', label: 'Fit width' }, { value: '0.75', label: '75%' },
+  { value: '1', label: '100%' }, { value: '1.25', label: '125%' },
+  { value: '1.5', label: '150%' }, { value: '2', label: '200%' },
+];
+
+function pageScale(zoom: string, available: number, width: number) {
+  return zoom === 'fit' ? Math.min(1.25, Math.max(1, available - 32) / width) : Number(zoom);
+}
+
+const PdfSheet = memo(function PdfSheet({ source, number, active, defaultWidth, defaultHeight, available, zoom }: {
+  source: PdfSource; number: number; active: boolean; defaultWidth: number; defaultHeight: number; available: number; zoom: string;
+}) {
+  const [page, setPage] = useState<PDFPageProxy>();
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!active || page || failed) return;
+    let subscribed = true;
+    void source.doc.getPage(number).then(
+      value => { if (subscribed) setPage(value); },
+      () => { if (subscribed) setFailed(true); },
+    );
+    return () => { subscribed = false; };
+  }, [active, failed, number, page, source]);
+
+  const natural = page?.getViewport({ scale: 1 });
+  const width = natural?.width ?? defaultWidth;
+  const height = natural?.height ?? defaultHeight;
+  const scale = pageScale(zoom, available, width);
+  return (
+    <div data-pdf-page={number} className="mx-auto shrink-0" style={{ width: width * scale, height: height * scale }}>
+      {active && (failed ? <PreviewMessage title={`Page ${number} unavailable`} detail="Continue reading or download the original PDF." state="alert" />
+        : page ? <PdfPage key={scale} page={page} scale={scale} lib={source.lib} />
+        : <div className="grid h-full place-items-center bg-card px-4 text-center text-sm text-muted-foreground shadow-sm ring-1 ring-black/15">Loading page {number}…</div>)}
+    </div>
+  );
+});
+
+function PdfDesk({ source, actions }: { source: PdfSource; actions: ReactNode }) {
   const [page, setPage] = useState(1);
-  const [loadedPage, setLoadedPage] = useState<PDFPageProxy>();
-  const [failedPage, setFailedPage] = useState(0);
+  const [pageInput, setPageInput] = useState('1');
+  const [range, setRange] = useState<PageRange>({ first: 1, last: 2 });
   const [zoom, setZoom] = useState('fit');
   const [paneWidth, setPaneWidth] = useState(0);
-  const paneRef = useRef<HTMLDivElement>(null);
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const [pageSize, setPageSize] = useState({ width: 612, height: 792 });
+  const scroller = useRef<HTMLDivElement>(null);
+  const stack = useRef<HTMLDivElement>(null);
+  const zoomAnchor = useRef<number | null>(null);
+  const count = source.doc.numPages;
 
   useEffect(() => {
-    const pane = paneRef.current;
-    if (!pane) return;
-    const observer = new ResizeObserver(([entry]) => setPaneWidth(Math.floor(entry.contentRect.width)));
+    let active = true;
+    void source.doc.getPage(1).then(first => {
+      if (active) {
+        const { width, height } = first.getViewport({ scale: 1 });
+        setPageSize({ width, height });
+      }
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [source]);
+
+  function jumpTo(number: number) {
+    const target = stack.current?.children.item(number - 1) as HTMLElement | null | undefined;
+    if (target && scroller.current) scroller.current.scrollTop = Math.max(0, target.offsetTop - 16);
+    setPage(number);
+  }
+
+  useLayoutEffect(() => {
+    if (zoomAnchor.current != null) {
+      jumpTo(zoomAnchor.current);
+      zoomAnchor.current = null;
+    }
+  }, [zoom]);
+
+  useEffect(() => {
+    const viewport = scroller.current;
+    const paperStack = stack.current;
+    if (!viewport || !paperStack) return;
+    const pane = viewport;
+    const pages = paperStack;
+    let frame = 0;
+    // Find pages by position without walking the full document on every scroll.
+    function pageAt(y: number) {
+      let low = 0;
+      let high = pages.children.length - 1;
+      while (low < high) {
+        const mid = (low + high) >>> 1;
+        const node = pages.children[mid] as HTMLElement;
+        if (node.offsetTop + node.offsetHeight <= y) low = mid + 1;
+        else high = mid;
+      }
+      return low + 1;
+    }
+    function update() {
+      frame = 0;
+      const { scrollTop, clientHeight, clientWidth } = pane;
+      if (!clientWidth) return;
+      const lastSheet = pages.lastElementChild as HTMLElement | null;
+      // Leave enough room to align even a short last page to the top when jumping.
+      const padding = `${Math.max(16, clientHeight - (lastSheet?.offsetHeight ?? 0) - 16)}px`;
+      if (pages.style.paddingBottom !== padding) pages.style.paddingBottom = padding;
+      const first = pageAt(scrollTop);
+      const last = pageAt(scrollTop + clientHeight);
+      const readingPage = pageAt(scrollTop + 16);
+      setPaneWidth(clientWidth);
+      setPage(readingPage);
+      setRange(previous => {
+        const next = { first: Math.max(1, first - 1), last: Math.min(count, last + 1) };
+        return previous.first === next.first && previous.last === next.last ? previous : next;
+      });
+    }
+    function schedule() {
+      if (!frame) frame = requestAnimationFrame(update);
+    }
+    const observer = new ResizeObserver(schedule);
     observer.observe(pane);
-    return () => observer.disconnect();
-  }, []);
+    observer.observe(pages);
+    pane.addEventListener('scroll', schedule, { passive: true });
+    schedule();
+    return () => {
+      observer.disconnect();
+      pane.removeEventListener('scroll', schedule);
+      cancelAnimationFrame(frame);
+    };
+  }, [count]);
+
+  useEffect(() => setPageInput(String(page)), [page]);
+
+  return (
+    <div className="min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border bg-card px-2 py-1.5 sm:px-4">
+        <div role="group" aria-label="PDF page navigation" className="flex max-w-full items-center gap-1">
+          <button type="button" className={readerControl} aria-label="Previous PDF page" disabled={page <= 1} onClick={() => jumpTo(page - 1)}>
+            <ChevronLeft className="size-4" aria-hidden="true" />
+          </button>
+          <form className="flex min-w-0 items-center gap-2 text-sm tabular-nums text-muted-foreground" onSubmit={event => {
+            event.preventDefault();
+            const target = Number(pageInput);
+            if (!pageInput.trim() || !Number.isInteger(target)) {
+              setPageInput(String(page));
+              return;
+            }
+            const destination = Math.min(count, Math.max(1, target));
+            jumpTo(destination);
+            setPageInput(String(destination));
+          }}>
+            <input aria-label="Go to PDF page" inputMode="numeric" value={pageInput} onChange={event => setPageInput(event.target.value)} onBlur={() => setPageInput(String(page))} className="h-11 w-14 rounded-md border border-input bg-background px-1 text-center font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-ring" />
+            <span className="whitespace-nowrap">of {count}</span>
+          </form>
+          <button type="button" className={readerControl} aria-label="Next PDF page" disabled={page >= count} onClick={() => jumpTo(page + 1)}>
+            <ChevronRight className="size-4" aria-hidden="true" />
+          </button>
+        </div>
+        <div className="flex max-w-full flex-wrap items-center gap-1.5 sm:gap-2">
+          <label className="relative inline-flex items-center">
+            <span className="sr-only">PDF zoom</span>
+            <select value={zoom} onChange={event => { zoomAnchor.current = page; setZoom(event.target.value); }} className={`${readerControl} appearance-none border border-border bg-card pr-8`}>
+              {zoomOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+            </select>
+            <ChevronDown className="pointer-events-none absolute right-2.5 size-4 text-muted-foreground" aria-hidden="true" />
+          </label>
+          {actions}
+        </div>
+      </div>
+      <div ref={scroller} tabIndex={0} role="region" aria-label="PDF document pages" className="relative h-[66dvh] min-h-64 overflow-auto rounded-b-xl bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">
+        <div ref={stack} className="flex w-max min-w-full flex-col items-center gap-4 p-4 sm:gap-5">
+          {Array.from({ length: count }, (_, index) => (
+            <PdfSheet key={index} source={source} number={index + 1} active={paneWidth > 0 && index + 1 >= range.first && index + 1 <= range.last}
+              defaultWidth={pageSize.width} defaultHeight={pageSize.height} available={paneWidth || 360} zoom={zoom} />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function PdfPreview({ blob, actions }: { blob: Blob; actions: ReactNode }) {
+  const [source, setSource] = useState<PdfSource>();
+  const [issue, setIssue] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -109,59 +272,15 @@ export function PdfPreview({ blob }: { blob: Blob }) {
     };
   }, [blob]);
 
-  const doc = source?.doc;
-  useEffect(() => {
-    if (!doc) return;
-    let active = true;
-    scrollRef.current?.scrollTo(0, 0);
-    void doc.getPage(page).then(
-      value => { if (active) { setLoadedPage(value); setFailedPage(0); } },
-      () => { if (active) setFailedPage(page); },
-    );
-    return () => { active = false; };
-  }, [doc, page]);
-
-  const visiblePage = loadedPage?.pageNumber === page ? loadedPage : null;
-  const scale = visiblePage && paneWidth > 0
-    ? zoom === 'fit' ? Math.min(1.75, (Math.max(1, paneWidth - 32)) / visiblePage.getViewport({ scale: 1 }).width) : Number(zoom)
-    : 0;
+  if (source) return <PdfDesk source={source} actions={actions} />;
 
   return (
-    <div ref={paneRef}>
-      {!source ? issue ? (
+    <div>
+      <div className="flex justify-end border-b border-border px-2 py-1 sm:px-4">{actions}</div>
+      {issue ? (
         <PreviewMessage title="PDF preview unavailable" detail={issue} state="alert" />
       ) : (
         <PreviewMessage title="Preparing PDF" detail="Loading the document for reading…" state="status" />
-      ) : (
-        <>
-          <div role="group" aria-label="PDF reading controls" className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border px-2 py-1 sm:px-4">
-            <div className="flex items-center gap-1">
-              <button type="button" className={readerControl} aria-label="Previous PDF page" disabled={page <= 1} onClick={() => setPage(p => Math.max(1, p - 1))}>
-                <ChevronLeft className="size-4" aria-hidden="true" />
-              </button>
-              <p aria-live="polite" className="text-sm font-medium tabular-nums text-foreground">Page {page} of {source.doc.numPages}</p>
-              <button type="button" className={readerControl} aria-label="Next PDF page" disabled={page >= source.doc.numPages} onClick={() => setPage(p => Math.min(source.doc.numPages, p + 1))}>
-                <ChevronRight className="size-4" aria-hidden="true" />
-              </button>
-            </div>
-            <label className="flex flex-wrap items-center gap-2 text-sm font-medium text-muted-foreground">
-              Zoom
-              <select value={zoom} onChange={event => setZoom(event.target.value)} className={`${readerControl} border border-border bg-card`}>
-                <option value="fit">Fit width</option>
-                <option value="0.75">75%</option>
-                <option value="1">100%</option>
-                <option value="1.25">125%</option>
-                <option value="1.5">150%</option>
-                <option value="2">200%</option>
-              </select>
-            </label>
-          </div>
-          <div ref={scrollRef} tabIndex={0} role="region" aria-label="PDF page viewport" className="max-h-[70dvh] overflow-auto rounded-b-xl bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">
-            {failedPage === page ? <PreviewMessage title="Page preview unavailable" detail="Try another page or download the original PDF." state="alert" />
-              : visiblePage && scale > 0 ? <div className="flex min-w-max p-4"><PdfPage key={`${page}:${scale}`} lib={source.lib} page={visiblePage} scale={scale} /></div>
-              : <PreviewMessage title={`Loading page ${page}`} detail="Preparing the page for reading…" state="status" />}
-          </div>
-        </>
       )}
     </div>
   );
