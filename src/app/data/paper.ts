@@ -22,6 +22,15 @@ export interface PaperSection {
   versions: PaperVersion[]; // index 0 = current (newest)
 }
 
+export function listUpdatedPaperSections(sections: PaperSection[]) {
+  return sections.flatMap(section => {
+    const version = section.versions[0];
+    return version ? [{ section, version }] : [];
+  }).sort((a, b) =>
+    (Date.parse(b.version.uploadedAt) || 0) - (Date.parse(a.version.uploadedAt) || 0),
+  );
+}
+
 export const SECTION_TITLES = [
   'Research Proposal',
   'Chapter 1 — Introduction',
