@@ -3,7 +3,7 @@ type: process
 status: verified
 verified_at: 2026-12-28
 verified_commit: c17bb68
-description: Uploading PDF/DOCX/PPTX versions privately and previewing them via temporary blob URLs
+description: Uploading PDF/DOCX/PPTX versions privately and reading PDFs and DOCX files in the browser
 consumes:
   - ../objects/backend/edge-server.md
   - ../objects/workspace/auth-session.md
@@ -14,7 +14,7 @@ produces:
 
 # paper-upload-and-preview
 
-Uploads a paper file into the caller's private Storage folder, saves an opaque UUID `fileId` in `paper:${projectId}`, and streams bytes back into a temporary browser `blob:` URL for preview and download.
+Uploads a paper file into the caller's private Storage folder, saves an opaque UUID `fileId` in `paper:${projectId}`, and streams bytes back to the authenticated browser for local previews and downloads.
 
 ## Input → Movement → Output
 
@@ -31,7 +31,8 @@ No signed or public Storage URL ever leaves the server, preventing link-sharing 
 3. Edge Function ensures `research-private-uploads` exists with `public: false`, checks `%PDF-` header for PDFs, uploads to `${userId}/${crypto.randomUUID()}.${extension}`, and returns `201 { id }` (`supabase/functions/server/index.tsx:86-116`).
 4. Client caches `storedFileId` (or `draft.version`) so retrying a failed KV save does not re-upload (`src/app/components/AddVersionModal.tsx:74-75`).
 5. Client writes the updated `PaperSection[]` to `paper:${projectId}`; `cleanPaperRecord` keeps `url: ""` and `fileId` (`supabase/functions/server/index.tsx:43-57`).
-6. `PaperWorkspace` calls `getFile(fileId, controller.signal)` (`src/app/components/PaperWorkspace.tsx:463`), builds `URL.createObjectURL(blob)` (`:466`), and revokes it in cleanup (`:473`).
+6. `PaperWorkspace` retrieves the bytes with `getFile(fileId, controller.signal)` and creates a temporary object URL for downloading the original. It revokes the URL on cleanup.
+7. `PaperFilePreview` renders PDFs with a local PDF.js worker and DOCX previews with Mammoth and DOMPurify. The DOCX view reformats document content for reading rather than replicating Word pagination. PPTX versions are download-only. Linked documents open at their source.
 
 ## If you change this
 

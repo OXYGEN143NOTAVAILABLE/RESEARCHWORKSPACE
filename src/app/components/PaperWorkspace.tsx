@@ -12,6 +12,7 @@ import { useCurrentUser } from '../context/CurrentUser';
 import type { DocParagraph } from '../data/documentContent';
 import type { CommentThread, CommentReply } from '../data/comments';
 import { getFile, safeWebUrl } from '../utils/api';
+import { DocxPreview, PdfPreview, PreviewMessage, readerControl } from './PaperFilePreview';
 
 // ─── text highlight renderer ─────────────────────────────────────────────────
 
@@ -418,55 +419,51 @@ function CommentsPanel({
 
 // ─── external section card ───────────────────────────────────────────────────
 
-function ExternalSectionView({ url }: { url: string }) {
-  const destination = safeWebUrl(url);
-  const isGoogleDocs = url.includes('docs.google.com');
-  const isOverleaf = url.includes('overleaf.com');
-  const isNotion = url.includes('notion.so');
-
-  const label = isGoogleDocs ? 'Google Docs' : isOverleaf ? 'Overleaf' : isNotion ? 'Notion' : 'External document';
-  const desc = isGoogleDocs
-    ? 'This section is being drafted in Google Docs. Click to open and edit.'
-    : isOverleaf
-      ? 'This section is being written in LaTeX via Overleaf. Click to open the project.'
-      : 'This section is stored externally. Click to open the original.';
+function ExternalSectionView({ version }: { version: PaperVersion }) {
+  const destination = safeWebUrl(version.url);
+  const host = destination ? new URL(destination).hostname : '';
+  const label = host === 'docs.google.com' ? 'Google Docs'
+    : host === 'overleaf.com' || host.endsWith('.overleaf.com') ? 'Overleaf'
+    : host === 'notion.so' || host.endsWith('.notion.so') ? 'Notion' : 'Linked document';
 
   return (
-    <div className="flex flex-col items-center justify-center py-20 text-center">
-      <div className="w-16 h-16 rounded-2xl bg-indigo-50 flex items-center justify-center mb-5">
-        <Link2 className="w-7 h-7 text-indigo-400" />
+    <article className="rounded-xl border border-border bg-card shadow-sm">
+      <div className="border-b border-border px-4 py-3 text-sm font-medium text-muted-foreground">
+        External link · {paperVersionLabel(version)}
       </div>
-      <p className="font-semibold text-gray-800 mb-1">{label}</p>
-      <p className="text-sm text-gray-400 max-w-xs mb-6">{desc}</p>
-      {destination ? <a
-        href={destination}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="flex items-center gap-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-xl transition-colors"
-      >
-        Open Original <ExternalLink className="w-3.5 h-3.5" />
-      </a> : <p className="text-sm text-gray-700">This link is unavailable. Add a new version with a valid link.</p>}
-    </div>
+      <div className="flex flex-col items-center gap-3 rounded-b-xl bg-muted px-4 py-8 text-center">
+        <span className="grid size-11 place-items-center rounded-lg border border-border bg-card text-primary">
+          <Link2 className="size-5" aria-hidden="true" />
+        </span>
+        <h2 className="font-serif text-2xl text-foreground">{label}</h2>
+        <p className="max-w-sm text-sm text-muted-foreground">{destination
+          ? 'This version is hosted outside Research Workspace. Open it in a new tab to read or edit it there.'
+          : 'This link is unavailable. Add a new version with a valid link.'}</p>
+        {destination && <a href={destination} target="_blank" rel="noopener noreferrer"
+          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+          Open original <ExternalLink className="size-4" aria-hidden="true" />
+        </a>}
+      </div>
+    </article>
   );
 }
 
-function UploadedSectionView({ version, title }: { version: PaperVersion; title: string }) {
+function UploadedSectionView({ version }: { version: PaperVersion }) {
   const { fileId, fileType } = version;
-  const [result, setResult] = useState<{ url: string | null; failed: boolean }>({ url: null, failed: false });
+  const [result, setResult] = useState<{ blob?: Blob; url?: string; failed?: boolean }>({});
   const [attempt, setAttempt] = useState(0);
-  const address = result.url;
   useEffect(() => {
     if (!fileId) return;
     const controller = new AbortController();
     let objectUrl: string | undefined;
-    setResult({ url: null, failed: false });
+    setResult({});
     getFile(fileId, controller.signal).then(
       blob => {
         if (controller.signal.aborted) return;
         objectUrl = URL.createObjectURL(blob);
-        setResult({ url: objectUrl, failed: false });
+        setResult({ blob, url: objectUrl });
       },
-      () => { if (!controller.signal.aborted) setResult({ url: null, failed: true }); },
+      () => { if (!controller.signal.aborted) setResult({ failed: true }); },
     );
     return () => {
       controller.abort();
@@ -474,20 +471,26 @@ function UploadedSectionView({ version, title }: { version: PaperVersion; title:
     };
   }, [fileId, attempt]);
 
+  const format = fileType?.toUpperCase() || (result.blob?.type === 'application/pdf' ? 'PDF' : 'File');
+  const extension = ['PDF', 'DOCX', 'PPTX'].includes(format) ? `.${format.toLowerCase()}` : '';
+
   return (
-    <article className="rounded-xl border border-gray-200 bg-white shadow-sm">
+    <article className="rounded-xl border border-border bg-card shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-1.5">
-        <p className="text-sm text-muted-foreground">{fileType} · {paperVersionLabel(version)}</p>
-        {address && <a className="inline-flex min-h-11 items-center gap-2 rounded-md px-2 text-sm font-medium text-accent-foreground hover:bg-accent" href={address} download={`research-document.${fileType?.toLowerCase() || 'pdf'}`}>Download file <Download className="size-4" /></a>}
-      </div>
-      {address && fileType === 'PDF' ? (
-        <iframe title={`${title} PDF preview`} src={address} className="block h-[calc(100dvh-10rem)] min-h-80 w-full max-w-full rounded-b-xl bg-muted" referrerPolicy="no-referrer" />
-      ) : (
-        <div className="p-5 text-sm text-gray-700" role="status">
-          {address ? 'Download this file to open it in your document viewer. In-app preview is available for PDFs.' : result.failed ? 'This file could not be opened.' : fileId ? 'Loading document…' : 'This version has no private file available. Upload a replacement from the Paper tab.'}
-          {result.failed && <button className="ml-3 min-h-11 text-blue-700 underline" onClick={() => setAttempt(a => a + 1)}>Retry</button>}
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="rounded bg-accent px-2 py-1 text-xs font-semibold text-accent-foreground">{format}</span>
+          <p className="text-sm font-medium text-foreground">{paperVersionLabel(version)}</p>
         </div>
-      )}
+        {result.url && <a className={readerControl} href={result.url} download={`research-document${extension}`}><Download className="size-4" aria-hidden="true" /> Download original</a>}
+        {result.failed && <button type="button" className={readerControl} onClick={() => setAttempt(a => a + 1)}>Retry download</button>}
+      </div>
+      {result.blob ? format === 'PDF' ? <PdfPreview blob={result.blob} />
+        : format === 'DOCX' ? <DocxPreview blob={result.blob} />
+        : format === 'PPTX' ? <PreviewMessage title="Slide deck" detail="Download the original to view the slides in PowerPoint or another presentation app." />
+        : <PreviewMessage title="No in-app preview" detail="Download the original to open this file in a compatible app." />
+        : result.failed ? <PreviewMessage title="File couldn’t be loaded" detail="Retry the download to open this document." state="alert" />
+        : fileId ? <PreviewMessage title="Loading document" detail="Retrieving the private file…" state="status" />
+        : <PreviewMessage title="File unavailable" detail="This version has no private file attached. Add a replacement from the Paper tab." />}
     </article>
   );
 }
@@ -668,15 +671,10 @@ export function PaperWorkspace() {
             )}
 
             {/* External link */}
-            {currentVersion && isExternal && (
-              <div className="space-y-2">
-                <p className="text-sm font-medium text-muted-foreground">{paperVersionLabel(currentVersion)}</p>
-                <ExternalSectionView url={currentVersion.url} />
-              </div>
-            )}
+            {currentVersion && isExternal && <ExternalSectionView version={currentVersion} />}
 
             {currentVersion && !isExternal && (
-              <UploadedSectionView key={`${section.id}:${currentVersion.versionNumber}:${currentVersion.fileId ?? ''}`} version={currentVersion} title={section.title} />
+              <UploadedSectionView key={`${sectionKey}:${currentVersion.versionNumber}:${currentVersion.fileId ?? ''}`} version={currentVersion} />
             )}
 
             {/* Prev / Next nav */}
