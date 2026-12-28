@@ -2,17 +2,17 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Link, useParams, useNavigate, useSearchParams } from 'react-router';
 import {
   ArrowLeft, ChevronRight, ChevronLeft, ExternalLink, MessageSquare,
-  CheckCircle2, Plus, FileText, Link2, PanelLeft, Download, ListPlus,
+  CheckCircle2, Plus, FileText, FilePenLine, Link2, PanelLeft, Download, ListPlus,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useProjects } from '../context/ProjectsContext';
-import { PaperSection, PaperVersion, paperVersionLabel } from '../data/paper';
-import { usePaperComments, usePaperSections, useTasks } from '../context/AppStore';
+import { UNIFIED_MANUSCRIPT_SECTION_ID, PaperSection, PaperVersion, paperVersionLabel } from '../data/paper';
+import { useLibraryItems, usePaperComments, usePaperSections, useResources, useTasks } from '../context/AppStore';
 import { useCurrentUser } from '../context/CurrentUser';
-import type { DocParagraph } from '../data/documentContent';
 import type { CommentThread, CommentReply } from '../data/comments';
 import { getFile, recordActivity, safeWebUrl } from '../utils/api';
-import { DocxPreview, PdfPreview, PreviewMessage, readerControl } from './PaperFilePreview';
+import { UnifiedFileViewer, readerControl } from './PaperFilePreview';
+import { DocumentCanvasShell, DocumentPaperSheet, docToolbarButton } from './DocumentCanvasShell';
 import { MentionComposer, PaperTaskDialog, type PaperTaskDraft } from './PaperTeamActions';
 import type { ProjectMember } from '../data/projects';
 import type { Task } from '../data/tasks';
@@ -21,102 +21,6 @@ import { AskPaperAI, WorkspaceDraft, type PaperSelection } from './DraftTools';
 import { highlightQuote } from '../utils/paperAnchors';
 import { useProjectRoster } from './ProjectInvitations';
 import { useAuth } from '../context/AuthContext';
-
-// ─── text highlight renderer ─────────────────────────────────────────────────
-
-function renderWithHighlights(
-  text: string,
-  quotes: Array<{ id: string; quote: string; active: boolean }>,
-  onQuoteClick: (id: string) => void,
-): React.ReactNode {
-  if (quotes.length === 0) return text;
-
-  // Find first matching quote in this text
-  let result: React.ReactNode = text;
-  for (const { id, quote, active } of quotes) {
-    const idx = text.toLowerCase().indexOf(quote.toLowerCase());
-    if (idx === -1) continue;
-    const before = text.slice(0, idx);
-    const match = text.slice(idx, idx + quote.length);
-    const after = text.slice(idx + quote.length);
-    result = (
-      <>
-        {before}
-        <mark
-          onClick={() => onQuoteClick(id)}
-          className={`cursor-pointer rounded px-0.5 transition-colors ${
-            active
-              ? 'bg-amber-200 text-amber-900'
-              : 'bg-amber-100 text-amber-800 hover:bg-amber-200'
-          }`}
-        >
-          {match}
-        </mark>
-        {after}
-      </>
-    );
-    break;
-  }
-  return result;
-}
-
-// ─── document renderer ───────────────────────────────────────────────────────
-
-function DocumentBody({
-  paragraphs,
-  comments,
-  activeThreadId,
-  onQuoteClick,
-}: {
-  paragraphs: DocParagraph[];
-  comments: CommentThread[];
-  activeThreadId: string | null;
-  onQuoteClick: (id: string) => void;
-}) {
-  const quotes = comments
-    .filter(c => c.quote)
-    .map(c => ({ id: c.id, quote: c.quote!, active: c.id === activeThreadId }));
-
-  return (
-    <article className="prose prose-gray max-w-none">
-      {paragraphs.map(p => {
-        const q = quotes.filter(q => !p.id || true); // all quotes eligible per paragraph
-        const content = renderWithHighlights(p.text, q, onQuoteClick);
-
-        if (p.type === 'h1') return (
-          <h1 key={p.id} className="text-xl font-bold text-gray-900 leading-snug mb-2 mt-0">
-            {p.text}
-          </h1>
-        );
-        if (p.type === 'h2') return (
-          <h2 key={p.id} className="text-base font-semibold text-gray-800 mt-7 mb-2 border-b border-gray-100 pb-1">
-            {p.text}
-          </h2>
-        );
-        if (p.type === 'h3') return (
-          <h3 key={p.id} className="text-sm font-semibold text-gray-700 mt-5 mb-1.5">
-            {p.text}
-          </h3>
-        );
-        if (p.type === 'caption') return (
-          <p key={p.id} className="text-xs text-gray-400 italic mb-4 border-l-2 border-gray-200 pl-3">
-            {p.text}
-          </p>
-        );
-        if (p.type === 'figure') return (
-          <div key={p.id} className="my-4 bg-gray-50 border border-gray-200 rounded-lg p-6 flex items-center justify-center">
-            <span className="text-xs text-gray-400">{p.text}</span>
-          </div>
-        );
-        return (
-          <p key={p.id} className="text-sm text-gray-700 leading-7 mb-4">
-            {content}
-          </p>
-        );
-      })}
-    </article>
-  );
-}
 
 // ─── section navigator ───────────────────────────────────────────────────────
 
@@ -405,36 +309,154 @@ function CommentsPanel({
 
 // ─── external section card ───────────────────────────────────────────────────
 
-function ExternalSectionView({ version }: { version: PaperVersion }) {
+function ExternalSectionView({
+  version,
+  leading,
+  extraActions,
+  banner,
+}: {
+  version: PaperVersion;
+  leading?: React.ReactNode;
+  extraActions?: React.ReactNode;
+  banner?: React.ReactNode;
+}) {
+  const [zoom, setZoom] = useState('fit');
   const destination = safeWebUrl(version.url);
   const host = destination ? new URL(destination).hostname : '';
   const label = host === 'docs.google.com' ? 'Google Docs'
     : host === 'overleaf.com' || host.endsWith('.overleaf.com') ? 'Overleaf'
     : host === 'notion.so' || host.endsWith('.notion.so') ? 'Notion' : 'Linked document';
+  const ctaLabel = label === 'Google Docs' ? 'Open in Google Docs' : 'Open original';
 
   return (
-    <article className="rounded-xl border border-border bg-card shadow-sm">
-      <div className="border-b border-border px-4 py-3 text-sm font-medium text-muted-foreground">
-        External link · {paperVersionLabel(version)}
+    <DocumentCanvasShell
+      kind="LINK"
+      subtitle={paperVersionLabel(version)}
+      zoom={zoom}
+      onZoomChange={setZoom}
+      leading={leading}
+      banner={banner}
+      ariaLabel={`Linked document, ${paperVersionLabel(version)}`}
+      status={host ? <span className="truncate">{host}</span> : undefined}
+      actions={
+        <>
+          {extraActions}
+          {destination && (
+            <a href={destination} target="_blank" rel="noopener noreferrer" className={docToolbarButton}>
+              <ExternalLink className="size-4" aria-hidden="true" />
+              <span className="hidden sm:inline">{ctaLabel}</span>
+            </a>
+          )}
+        </>
+      }
+    >
+      <div className="px-3 py-6 sm:px-6 sm:py-8">
+        <DocumentPaperSheet zoom={zoom} className="flex min-h-[65dvh] flex-col items-center justify-center gap-4 px-6 py-12 text-center sm:px-14">
+          <span className="grid size-12 place-items-center rounded-lg border border-border bg-muted text-primary">
+            <Link2 className="size-5" aria-hidden="true" />
+          </span>
+          <div className="space-y-1.5">
+            <p className="text-xs font-medium text-muted-foreground">{label}{host ? ` · ${host}` : ''}</p>
+            <h2 className="wrap-anywhere font-serif text-2xl font-semibold text-foreground">{version.title || label}</h2>
+          </div>
+          {version.changeNote && (
+            <p className="max-w-lg whitespace-pre-wrap wrap-anywhere rounded-lg border border-border bg-muted/60 px-4 py-3 text-sm text-foreground">
+              {version.changeNote}
+            </p>
+          )}
+          <p className="max-w-md text-sm leading-relaxed text-muted-foreground">
+            {destination
+              ? 'This version is hosted outside Research Workspace. Open it in a new tab to read or edit it there, or create a workspace draft to co-author inline.'
+              : 'This link is unavailable. Add a new version with a valid link.'}
+          </p>
+          {destination && (
+            <a
+              href={destination}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-1 inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              {ctaLabel} <ExternalLink className="size-4" aria-hidden="true" />
+            </a>
+          )}
+        </DocumentPaperSheet>
       </div>
-      <div className="flex flex-col items-center gap-3 rounded-b-xl bg-muted px-4 py-8 text-center">
-        <span className="grid size-11 place-items-center rounded-lg border border-border bg-card text-primary">
-          <Link2 className="size-5" aria-hidden="true" />
-        </span>
-        <h2 className="wrap-anywhere font-serif text-2xl text-foreground">{version.title || label}</h2>
-        <p className="max-w-sm text-sm text-muted-foreground">{destination
-          ? 'This version is hosted outside Research Workspace. Open it in a new tab to read or edit it there.'
-          : 'This link is unavailable. Add a new version with a valid link.'}</p>
-        {destination && <a href={destination} target="_blank" rel="noopener noreferrer"
-          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-          {label === 'Google Docs' ? 'Open in Google Docs' : 'Open original'} <ExternalLink className="size-4" aria-hidden="true" />
-        </a>}
-      </div>
-    </article>
+    </DocumentCanvasShell>
   );
 }
 
-function UploadedSectionView({ version, projectId, focusPage }: { version: PaperVersion; projectId: number; focusPage?: { page: number; thread: string } }) {
+function EmptySectionView({
+  onUpload,
+  onStartDraft,
+  creatingDraft,
+}: {
+  onUpload: () => void;
+  onStartDraft: () => void;
+  creatingDraft: boolean;
+}) {
+  const [zoom, setZoom] = useState('fit');
+  return (
+    <DocumentCanvasShell
+      kind="FILE"
+      subtitle="No version yet"
+      zoom={zoom}
+      onZoomChange={setZoom}
+      ariaLabel="Empty section document"
+      actions={
+        <button type="button" className={docToolbarButton} disabled={creatingDraft} onClick={onStartDraft}>
+          <FilePenLine className="size-4" aria-hidden="true" />
+          <span>{creatingDraft ? 'Creating…' : 'Create workspace draft'}</span>
+        </button>
+      }
+    >
+      <div className="px-3 py-6 sm:px-6 sm:py-8">
+        <DocumentPaperSheet zoom={zoom} className="flex min-h-[65dvh] flex-col items-center justify-center gap-3 px-6 py-12 text-center sm:px-14">
+          <span className="grid size-12 place-items-center rounded-lg border border-border bg-muted text-muted-foreground">
+            <FileText className="size-5" aria-hidden="true" />
+          </span>
+          <h2 className="font-serif text-xl font-semibold text-foreground">No version yet</h2>
+          <p className="max-w-md text-sm leading-relaxed text-muted-foreground">
+            Start writing directly in a workspace draft, or upload a PDF, Word document, presentation, or link from the Paper tab.
+          </p>
+          <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+            <button
+              type="button"
+              disabled={creatingDraft}
+              onClick={onStartDraft}
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+            >
+              <FilePenLine className="size-4" aria-hidden="true" />
+              {creatingDraft ? 'Creating…' : 'Create workspace draft'}
+            </button>
+            <button
+              type="button"
+              onClick={onUpload}
+              className="min-h-11 rounded-lg border border-input bg-card px-4 text-sm font-medium text-foreground hover:bg-muted"
+            >
+              Go to Paper tab to upload
+            </button>
+          </div>
+        </DocumentPaperSheet>
+      </div>
+    </DocumentCanvasShell>
+  );
+}
+
+function UploadedSectionView({
+  version,
+  projectId,
+  focusPage,
+  leading,
+  extraActions,
+  banner,
+}: {
+  version: PaperVersion;
+  projectId: number;
+  focusPage?: { page: number; thread: string };
+  leading?: React.ReactNode;
+  extraActions?: React.ReactNode;
+  banner?: React.ReactNode;
+}) {
   const { fileId, fileType } = version;
   const [result, setResult] = useState<{ blob?: Blob; url?: string; failed?: boolean }>({});
   const [attempt, setAttempt] = useState(0);
@@ -459,36 +481,32 @@ function UploadedSectionView({ version, projectId, focusPage }: { version: Paper
 
   const format = fileType?.toUpperCase() || (result.blob?.type === 'application/pdf' ? 'PDF' : 'File');
   const extension = ['PDF', 'DOCX', 'PPTX'].includes(format) ? `.${format.toLowerCase()}` : '';
-  const download = result.url && <a className={readerControl} href={result.url} download={`research-document${extension}`}><Download className="size-4" aria-hidden="true" /> Download original</a>;
-
-  if (result.blob && format === 'PDF') {
-    return (
-      <article aria-label={`PDF reader, ${paperVersionLabel(version)}`} className="min-w-0 rounded-xl border border-border bg-card shadow-sm">
-        <PdfPreview blob={result.blob} focusPage={focusPage} actions={<>
-          <span className="rounded bg-accent px-2 py-1 text-xs font-semibold text-accent-foreground">{paperVersionLabel(version)}</span>
-          {download}
-        </>} />
-      </article>
-    );
-  }
+  const download = result.url && (
+    <a className={docToolbarButton} href={result.url} download={`research-document${extension}`}>
+      <Download className="size-4" aria-hidden="true" />
+      <span className="hidden xl:inline">Download original</span>
+    </a>
+  );
 
   return (
-    <article className="rounded-xl border border-border bg-card shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-1.5">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="rounded bg-accent px-2 py-1 text-xs font-semibold text-accent-foreground">{format}</span>
-          <p className="text-sm font-medium text-foreground">{paperVersionLabel(version)}</p>
-        </div>
-        {download}
-        {result.failed && <button type="button" className={readerControl} onClick={() => setAttempt(a => a + 1)}>Retry download</button>}
-      </div>
-      {result.blob ? format === 'DOCX' ? <DocxPreview blob={result.blob} />
-        : format === 'PPTX' ? <PreviewMessage title="Slide deck" detail="Download the original to view the slides in PowerPoint or another presentation app." />
-        : <PreviewMessage title="No in-app preview" detail="Download the original to open this file in a compatible app." />
-        : result.failed ? <PreviewMessage title="File couldn’t be loaded" detail="Retry the download to open this document." state="alert" />
-        : fileId ? <PreviewMessage title="Loading document" detail="Retrieving the private file…" state="status" />
-        : <PreviewMessage title="File unavailable" detail="This version has no private file attached. Add a replacement from the Paper tab." />}
-    </article>
+    <UnifiedFileViewer
+      blob={result.blob}
+      fileType={fileType}
+      subtitle={paperVersionLabel(version)}
+      leading={leading}
+      banner={banner}
+      focusPage={focusPage}
+      loading={!!fileId && !result.blob && !result.failed}
+      failed={result.failed}
+      missing={!fileId}
+      onRetry={() => setAttempt(a => a + 1)}
+      actions={
+        <>
+          {extraActions}
+          {download}
+        </>
+      }
+    />
   );
 }
 
@@ -517,6 +535,8 @@ export function PaperWorkspace() {
 
   const [commentsBySection, saveComments] = usePaperComments(project?.id ?? 0);
   const [tasks, saveTasks] = useTasks(project?.id ?? 0);
+  const [projectResources] = useResources(project && !project.shared ? project.id : 0);
+  const [libraryItems] = useLibraryItems();
   const [taskDraft, setTaskDraft] = useState<{ sectionKey: string; thread?: CommentThread }>();
   const threadKey = sectionId ?? '';
   const threads = commentsBySection[threadKey] ?? [];
@@ -664,10 +684,11 @@ export function PaperWorkspace() {
     toast.success('Comment added');
   };
 
-  // Prev / next section
-  const currentIdx = sections.findIndex(s => s.id === sectionId);
-  const prevSection = currentIdx > 0 ? sections[currentIdx - 1] : null;
-  const nextSection = currentIdx < sections.length - 1 ? sections[currentIdx + 1] : null;
+  // Prev / next section (skip internal unified-manuscript composition container)
+  const navSections = sections.filter(s => s.id !== UNIFIED_MANUSCRIPT_SECTION_ID);
+  const currentIdx = navSections.findIndex(s => s.id === sectionId);
+  const prevSection = currentIdx > 0 ? navSections[currentIdx - 1] : null;
+  const nextSection = currentIdx >= 0 && currentIdx < navSections.length - 1 ? navSections[currentIdx + 1] : null;
 
   if (!project || !section || paperStatus !== 'ready') {
     return (
@@ -776,97 +797,179 @@ export function PaperWorkspace() {
         {/* Left — Section navigator */}
           <aside id="paper-sections" hidden={!sectionsVisible} className={`min-w-0 shrink-0 overflow-hidden border-r border-border bg-card ${wide ? 'w-56' : 'w-full'}`}>
             <SectionNav
-              sections={sections}
+              sections={navSections}
               currentId={section.id}
               projectId={project.id}
               onNavigate={() => { if (!wide) setCompactPane('document'); }}
             />
           </aside>
 
-        {/* Center — Document */}
-        <main hidden={!documentVisible} className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
-          <div className="mx-auto w-full max-w-6xl px-2 py-4 sm:px-6">
-            <div className="mb-3 flex flex-wrap items-center gap-2">
-            {section.versions.length > 1 && currentVersion && <label className="flex flex-wrap items-center gap-2 text-sm font-semibold">
-              Paper version
-              <select disabled={draftDirty} value={currentVersion.versionNumber} onChange={event => { setSelection(undefined); setVersionChoice({ sectionKey, versionNumber: Number(event.target.value) }); }}
-                className="min-h-11 max-w-full rounded-lg border border-input bg-input-background px-3 text-sm">
-                {section.versions.map((version, index) => <option key={version.versionNumber} value={version.versionNumber}>{paperVersionLabel(version)}{index === 0 ? ' (current)' : ''}</option>)}
-              </select>
-            </label>}
-            {currentVersion?.type !== 'draft' && <button type="button" className={readerControl} disabled={creatingDraft} onClick={() => void startDraft()}>{creatingDraft ? 'Creating…' : 'Create workspace draft'}</button>}
-            </div>
-            {selection && selection.anchor.version === currentVersion?.versionNumber && <div className="mb-3 flex flex-wrap items-center gap-1 rounded-lg border border-border bg-card p-2">
-              <p className="min-w-0 flex-[1_1_12rem] truncate px-2 text-sm text-muted-foreground">{selection.quote}</p>
-              <button type="button" className={readerControl} onClick={() => { setInlineSelection(selection); setSelection(undefined); openReview('comments'); }}>Comment on selection</button>
-              <button type="button" className={readerControl} onClick={() => { setAIExcerpt(selection.quote); setSelection(undefined); openReview('ai'); }}>Ask AI about selection</button>
-              <button type="button" className={readerControl} onClick={() => setSelection(undefined)}>Dismiss</button>
-            </div>}
-            {visibleAnchor && documentVisible && anchorState === 'missing' && visibleAnchor.kind !== 'draft' && <p role="status" className="mb-3 text-sm text-muted-foreground">The original passage couldn’t be matched. Its quote is still in the comment.</p>}
-
-            {/* Empty section */}
-            {!currentVersion && (
-              <div className="text-center py-20">
-                <div className="w-12 h-12 rounded-xl bg-gray-100 flex items-center justify-center mx-auto mb-4">
-                  <FileText className="w-5 h-5 text-gray-300" />
-                </div>
-                <p className="font-medium text-gray-600 mb-1">No version yet</p>
-                <p className="text-sm text-gray-400 mb-6">Upload a file or add a link to start working on this section.</p>
-                <button
-                  onClick={() => navigate(`/project/${project.id}?tab=paper`)}
-                  className="min-h-11 rounded-xl border border-input px-4 py-2 text-sm font-medium text-accent-foreground hover:bg-accent"
+        {/* Center — Unified Google Docs-style document canvas */}
+        <main
+          hidden={!documentVisible}
+          className={`${documentVisible ? 'flex' : 'hidden'} min-w-0 flex-1 flex-col overflow-hidden`}
+        >
+          {(() => {
+            const versionControl = section.versions.length > 1 && currentVersion ? (
+              <label className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                <span className="sr-only">Paper version</span>
+                <select
+                  aria-label="Paper version"
+                  disabled={draftDirty}
+                  value={currentVersion.versionNumber}
+                  onChange={event => {
+                    setSelection(undefined);
+                    setVersionChoice({ sectionKey, versionNumber: Number(event.target.value) });
+                  }}
+                  className="h-9 max-w-[14rem] rounded-md border border-input bg-background px-2 text-xs font-medium text-foreground focus-visible:outline-2 focus-visible:outline-ring"
                 >
-                  Go to Paper tab to upload
+                  {section.versions.map((version, index) => (
+                    <option key={version.versionNumber} value={version.versionNumber}>
+                      {paperVersionLabel(version)}{index === 0 ? ' (current)' : ''}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : undefined;
+
+            const createDraftAction = currentVersion?.type !== 'draft' ? (
+              <button
+                type="button"
+                className={docToolbarButton}
+                disabled={creatingDraft}
+                onClick={() => void startDraft()}
+              >
+                <FilePenLine className="size-4" aria-hidden="true" />
+                <span className="hidden lg:inline">{creatingDraft ? 'Creating…' : 'Create draft'}</span>
+              </button>
+            ) : undefined;
+
+            const hasSelectionBanner = !!(selection && selection.anchor.version === currentVersion?.versionNumber);
+            const hasMissingAnchor = !!(visibleAnchor && documentVisible && anchorState === 'missing' && visibleAnchor.kind !== 'draft');
+            const documentBanner = (hasSelectionBanner || hasMissingAnchor) ? (
+              <div className="space-y-1.5">
+                {hasSelectionBanner && selection && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <p className="min-w-0 flex-[1_1_12rem] truncate border-l-2 border-primary pl-2 text-xs text-muted-foreground">
+                      “{selection.quote}”
+                    </p>
+                    <button
+                      type="button"
+                      className={docToolbarButton}
+                      onClick={() => { setInlineSelection(selection); setSelection(undefined); openReview('comments'); }}
+                    >
+                      Comment on selection
+                    </button>
+                    <button
+                      type="button"
+                      className={docToolbarButton}
+                      onClick={() => { setAIExcerpt(selection.quote); setSelection(undefined); openReview('ai'); }}
+                    >
+                      Ask AI
+                    </button>
+                    <button type="button" className={docToolbarButton} onClick={() => setSelection(undefined)}>
+                      Dismiss
+                    </button>
+                  </div>
+                )}
+                {hasMissingAnchor && (
+                  <p role="status" className="text-xs text-muted-foreground">
+                    The original passage couldn’t be matched. Its quote is still in the comment.
+                  </p>
+                )}
+              </div>
+            ) : undefined;
+
+            return (
+              <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+                {!currentVersion && (
+                  <EmptySectionView
+                    onUpload={() => navigate(`/project/${project.id}?tab=paper`)}
+                    onStartDraft={() => void startDraft()}
+                    creatingDraft={creatingDraft}
+                  />
+                )}
+
+                {currentVersion && isExternal && (
+                  <ExternalSectionView
+                    version={currentVersion}
+                    leading={versionControl}
+                    extraActions={createDraftAction}
+                    banner={documentBanner}
+                  />
+                )}
+
+                {currentVersion?.type === 'file' && (
+                  <div
+                    ref={previewRef}
+                    onPointerUp={captureSelection}
+                    onKeyUp={captureSelection}
+                    className="flex min-h-0 flex-1 flex-col overflow-hidden"
+                  >
+                    <UploadedSectionView
+                      key={`${sectionKey}:${currentVersion.versionNumber}:${currentVersion.fileId ?? ''}`}
+                      version={currentVersion}
+                      projectId={project.id}
+                      focusPage={focusPage}
+                      leading={versionControl}
+                      extraActions={createDraftAction}
+                      banner={documentBanner}
+                    />
+                  </div>
+                )}
+
+                {currentVersion?.type === 'draft' && (
+                  <WorkspaceDraft
+                    key={`${sectionKey}:${currentVersion.versionNumber}`}
+                    version={currentVersion}
+                    subtitle={paperVersionLabel(currentVersion)}
+                    leading={versionControl}
+                    banner={documentBanner}
+                    activeAnchor={activeThread}
+                    onDirty={setDraftDirty}
+                    onSelection={setSelection}
+                    onSave={async (text, expected) => {
+                      await saveSections(previous => previous.map(item => {
+                        if (item.id !== section.id) return item;
+                        const existing = item.versions.find(version => version.versionNumber === currentVersion.versionNumber);
+                        if (!existing || existing.type !== 'draft' || existing.draftSnapshot || (existing.draftText ?? '') !== expected) throw new Error('A newer edit exists. Copy your unsaved changes before reloading.');
+                        return { ...item, versions: item.versions.map(version => version.versionNumber === existing.versionNumber ? { ...version, draftText: text, uploadedAt: new Date().toISOString() } : version) };
+                      }));
+                    }}
+                    onCheckpoint={() => makeDraft(currentVersion, true)}
+                    onCopy={() => makeDraft(currentVersion)}
+                  />
+                )}
+              </div>
+            );
+          })()}
+
+          {/* Prev / Next nav */}
+          {(prevSection || nextSection) && (
+            <nav
+              aria-label="Adjacent paper sections"
+              className="doc-viewer-chrome flex shrink-0 items-center justify-between gap-2 border-t border-border bg-card px-3 py-1 sm:px-4"
+            >
+              {prevSection ? (
+                <button
+                  onClick={() => navigate(`/project/${project.id}/paper/${prevSection.id}`)}
+                  className="inline-flex min-h-10 min-w-0 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+                >
+                  <ChevronLeft className="size-4 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{prevSection.title}</span>
                 </button>
-              </div>
-            )}
-
-            {/* External link */}
-            {currentVersion && isExternal && <ExternalSectionView version={currentVersion} />}
-
-            {currentVersion?.type === 'file' && (
-              <div ref={previewRef} onPointerUp={captureSelection} onKeyUp={captureSelection}>
-                <UploadedSectionView key={`${sectionKey}:${currentVersion.versionNumber}:${currentVersion.fileId ?? ''}`} version={currentVersion} projectId={project.id} focusPage={focusPage} />
-              </div>
-            )}
-            {currentVersion?.type === 'draft' && (
-              <WorkspaceDraft key={`${sectionKey}:${currentVersion.versionNumber}`} version={currentVersion}
-                activeAnchor={activeThread} onDirty={setDraftDirty} onSelection={setSelection}
-                onSave={async (text, expected) => {
-                  await saveSections(previous => previous.map(item => {
-                    if (item.id !== section.id) return item;
-                    const existing = item.versions.find(version => version.versionNumber === currentVersion.versionNumber);
-                    if (!existing || existing.type !== 'draft' || existing.draftSnapshot || (existing.draftText ?? '') !== expected) throw new Error('A newer edit exists. Copy your unsaved changes before reloading.');
-                    return { ...item, versions: item.versions.map(version => version.versionNumber === existing.versionNumber ? { ...version, draftText: text, uploadedAt: new Date().toISOString() } : version) };
-                  }));
-                }}
-                onCheckpoint={() => makeDraft(currentVersion, true)} onCopy={() => makeDraft(currentVersion)} />
-            )}
-
-            {/* Prev / Next nav */}
-            {(prevSection || nextSection) && (
-              <nav aria-label="Adjacent paper sections" className="mt-8 grid grid-cols-1 gap-2 border-t border-border pt-6 sm:grid-cols-2">
-                {prevSection ? (
-                  <button
-                    onClick={() => navigate(`/project/${project.id}/paper/${prevSection.id}`)}
-                    className="flex min-h-11 items-center gap-2 rounded-md p-2 text-sm text-foreground hover:bg-muted"
-                  >
-                    <ChevronLeft className="size-4 shrink-0" aria-hidden="true" />
-                    <span className="min-w-0 wrap-anywhere text-left">{prevSection.title}</span>
-                  </button>
-                ) : <div className="hidden sm:block" />}
-                {nextSection ? (
-                  <button
-                    onClick={() => navigate(`/project/${project.id}/paper/${nextSection.id}`)}
-                    className="flex min-h-11 items-center justify-end gap-2 rounded-md p-2 text-sm text-foreground hover:bg-muted"
-                  >
-                    <span className="min-w-0 wrap-anywhere text-right">{nextSection.title}</span>
-                    <ChevronRight className="size-4 shrink-0" aria-hidden="true" />
-                  </button>
-                ) : <div />}
-              </nav>
-            )}
-          </div>
+              ) : <div />}
+              {nextSection ? (
+                <button
+                  onClick={() => navigate(`/project/${project.id}/paper/${nextSection.id}`)}
+                  className="inline-flex min-h-10 min-w-0 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+                >
+                  <span className="truncate">{nextSection.title}</span>
+                  <ChevronRight className="size-4 shrink-0" aria-hidden="true" />
+                </button>
+              ) : <div />}
+            </nav>
+          )}
         </main>
 
         {/* Right — Comments */}
@@ -896,7 +999,18 @@ export function PaperWorkspace() {
             }}
           />
           </div>
-          {reviewTab === 'ai' && <div className="min-h-0 flex-1 overflow-y-auto"><AskPaperAI key={sectionKey} projectId={project.id} selection={aiExcerpt} /></div>}
+          {reviewTab === 'ai' && (
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              <AskPaperAI
+                key={sectionKey}
+                projectId={project.id}
+                selection={aiExcerpt}
+                sections={navSections}
+                resources={project.shared ? [] : projectResources}
+                libraryItems={project.shared ? [] : libraryItems}
+              />
+            </div>
+          )}
           </div>
         </aside>
       </div>

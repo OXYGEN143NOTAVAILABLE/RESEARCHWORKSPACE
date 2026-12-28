@@ -1,140 +1,259 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router';
-import { FileText, Link2, Plus, ChevronDown, RotateCcw, ExternalLink, Upload } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  BookOpen,
+  ChevronDown,
+  Download,
+  ExternalLink,
+  FileText,
+  Link2,
+  Plus,
+  RotateCcw,
+  Upload,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
-import { PaperSection, PaperVersion, paperVersionLabel } from '../data/paper';
+import {
+  UNIFIED_MANUSCRIPT_SECTION_ID,
+  isCanonicalChapterSection,
+  paperVersionLabel,
+  type PaperSection,
+  type PaperVersion,
+} from '../data/paper';
 import { usePaperSections } from '../context/AppStore';
 import { AddVersionModal } from './AddVersionModal';
 import { useCurrentUser } from '../context/CurrentUser';
 import { recordActivity as logActivity, safeWebUrl } from '../utils/api';
+import {
+  exportChapterMarkdown,
+  getCanonicalChapters,
+  getManuscriptCompositions,
+  isCompositionStale,
+  triggerTextDownload,
+} from '../utils/manuscriptComposition';
+import { UnifiedManuscriptView } from './UnifiedManuscriptView';
 
 interface YourPaperTabProps {
   projectId: number;
+  projectTitle?: string;
   shared?: boolean;
+  initialView?: 'chapters' | 'manuscript';
 }
 
-const fileTypeColors: Record<string, string> = {
-  PDF:  'bg-red-50 text-red-600',
-  DOCX: 'bg-blue-50 text-blue-600',
-  PPTX: 'bg-orange-50 text-orange-600',
-};
-
-function VersionBadge({ version }: { version: PaperVersion }) {
-  if (version.type === 'draft') return <span className="rounded bg-accent px-2 py-0.5 text-xs font-semibold text-accent-foreground">Workspace draft</span>;
-  if (version.type === 'link') {
-    return (
-      <span className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-600 font-medium">
-        <Link2 className="w-2.5 h-2.5" /> Link
-      </span>
-    );
-  }
-  const colors = fileTypeColors[version.fileType ?? ''] ?? 'bg-gray-100 text-gray-500';
-  return (
-    <span className={`text-[10px] px-1.5 py-0.5 rounded font-medium ${colors}`}>
-      {version.fileType}
-    </span>
-  );
+function versionFormatLabel(version: PaperVersion): string {
+  if (version.type === 'draft') return 'Workspace draft';
+  if (version.type === 'link') return 'External link';
+  return version.fileType || 'File';
 }
 
 interface SectionRowProps {
   section: PaperSection;
+  projectId: number;
+  canonicalIndex: number;
+  canonicalCount: number;
   onAddVersion: (sectionId: string) => void;
   onRestore: (sectionId: string, version: PaperVersion) => void;
+  onMoveCanonical: (sectionId: string, direction: -1 | 1) => void;
+  onToggleInclude: (sectionId: string) => void;
 }
 
-function SectionRow({ section, onAddVersion, onRestore, projectId }: SectionRowProps & { projectId: number }) {
+function SectionRow({
+  section,
+  projectId,
+  canonicalIndex,
+  canonicalCount,
+  onAddVersion,
+  onRestore,
+  onMoveCanonical,
+  onToggleInclude,
+}: SectionRowProps) {
   const [expanded, setExpanded] = useState(false);
   const current = section.versions[0];
   const originalUrl = current?.type === 'link' ? safeWebUrl(current.url) : null;
   const history = section.versions.slice(1);
   const isEmpty = section.versions.length === 0;
+  const isCanonical = isCanonicalChapterSection(section);
+  const included = section.includeInManuscript !== false;
+  const mapping = current?.sourceMapping ?? section.sourceMapping;
+  const pageSpan =
+    mapping?.startPage && mapping?.endPage
+      ? mapping.startPage === mapping.endPage
+        ? `p. ${mapping.startPage}`
+        : `pp. ${mapping.startPage}–${mapping.endPage}`
+      : null;
+
+  const handleExportChapter = () => {
+    if (!current || current.type !== 'draft') return;
+    const slug =
+      section.title
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 50) || 'chapter';
+    triggerTextDownload(`${slug}-v${current.versionNumber}.md`, exportChapterMarkdown(section, current), 'text/markdown;charset=utf-8');
+    toast.success(`Exported ${section.title} as Markdown`);
+  };
 
   return (
-    <div className="border-b border-gray-100 last:border-0">
+    <div className="border-b border-border last:border-0">
       <div className="flex flex-wrap items-center gap-3 px-4 py-3">
         <div className="flex-none">
           {isEmpty ? (
-            <div className="w-8 h-8 rounded-lg border-2 border-dashed border-gray-200 flex items-center justify-center">
-              <Plus className="w-3.5 h-3.5 text-gray-300" />
+            <div className="flex size-8 items-center justify-center rounded-lg border-2 border-dashed border-border">
+              <Plus className="size-3.5 text-muted-foreground" aria-hidden="true" />
             </div>
           ) : current?.type === 'link' ? (
-            <div className="w-8 h-8 rounded-lg bg-indigo-50 flex items-center justify-center">
-              <Link2 className="w-4 h-4 text-indigo-400" />
+            <div className="flex size-8 items-center justify-center rounded-lg bg-accent text-primary">
+              <Link2 className="size-4" aria-hidden="true" />
             </div>
           ) : (
-            <div className="w-8 h-8 rounded-lg bg-gray-100 flex items-center justify-center">
-              <FileText className="w-4 h-4 text-gray-400" />
+            <div className="flex size-8 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+              <FileText className="size-4" aria-hidden="true" />
             </div>
           )}
         </div>
 
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 flex-wrap">
-            {isEmpty ? <span className="text-sm font-medium text-muted-foreground">{section.title}</span> :
-              <Link to={`/project/${projectId}/paper/${section.id}`} className="inline-flex min-h-11 items-center rounded-md text-sm font-semibold text-foreground underline-offset-4 hover:underline">{section.title}</Link>}
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+            {isEmpty ? (
+              <span className="text-sm font-medium text-muted-foreground">{section.title}</span>
+            ) : (
+              <Link
+                to={`/project/${projectId}/paper/${encodeURIComponent(section.id)}`}
+                className="inline-flex min-h-10 items-center rounded-md text-sm font-semibold text-foreground underline-offset-4 hover:text-primary hover:underline"
+              >
+                {section.title}
+              </Link>
+            )}
             {!isEmpty && (
-              <>
-                <VersionBadge version={current} />
-                <span className="text-sm text-muted-foreground">
-                  {paperVersionLabel(current)} · {current.uploadedAt}
-                </span>
-              </>
+              <span className="text-xs tabular-nums text-muted-foreground">
+                {versionFormatLabel(current)} · {paperVersionLabel(current)} · {current.uploadedAt}
+                {pageSpan ? ` · ${pageSpan}` : ''}
+                {isCanonical && !included ? ' · Excluded from manuscript' : ''}
+              </span>
             )}
           </div>
           {!isEmpty && current.changeNote && (
-            <p className="text-xs text-gray-400 mt-0.5 truncate">{current.changeNote}</p>
+            <p className="mt-0.5 truncate text-xs text-muted-foreground">{current.changeNote}</p>
           )}
-          {isEmpty && <p className="text-xs text-gray-400">No version yet</p>}
+          {isEmpty && <p className="text-xs text-muted-foreground">No version yet</p>}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1">
+          {isCanonical && canonicalCount > 1 && (
+            <div className="mr-1 flex items-center">
+              <button
+                type="button"
+                disabled={canonicalIndex <= 0}
+                onClick={() => onMoveCanonical(section.id, -1)}
+                aria-label={`Move ${section.title} up`}
+                title="Move up"
+                className="grid size-9 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-30"
+              >
+                <ArrowUp className="size-3.5" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                disabled={canonicalIndex >= canonicalCount - 1}
+                onClick={() => onMoveCanonical(section.id, 1)}
+                aria-label={`Move ${section.title} down`}
+                title="Move down"
+                className="grid size-9 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-30"
+              >
+                <ArrowDown className="size-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          )}
+
+          {isCanonical && !isEmpty && (
+            <button
+              type="button"
+              onClick={() => onToggleInclude(section.id)}
+              aria-pressed={included}
+              title={included ? 'Included in Unified Manuscript (click to exclude)' : 'Excluded from Unified Manuscript (click to include)'}
+              className={`inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-xs font-medium transition-colors hover:bg-muted ${
+                included ? 'text-foreground' : 'text-muted-foreground'
+              }`}
+            >
+              <BookOpen className="size-3.5" aria-hidden="true" />
+              <span className="hidden md:inline">{included ? 'In manuscript' : 'Excluded'}</span>
+            </button>
+          )}
+
+          {!isEmpty && current.type === 'draft' && (
+            <button
+              type="button"
+              onClick={handleExportChapter}
+              className="grid size-10 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
+              aria-label={`Export ${section.title} as Markdown`}
+              title="Export chapter (.md)"
+            >
+              <Download className="size-4" aria-hidden="true" />
+            </button>
+          )}
+
           {originalUrl && (
             <a
               href={originalUrl}
               target="_blank"
               rel="noopener noreferrer"
               onClick={e => e.stopPropagation()}
-              className="grid size-11 place-items-center rounded-lg text-accent-foreground hover:bg-accent"
+              className="grid size-10 place-items-center rounded-lg text-accent-foreground hover:bg-accent"
               aria-label={`Open original for ${section.title} in a new tab`}
               title="Open original"
             >
-              <ExternalLink className="w-3.5 h-3.5" />
+              <ExternalLink className="size-4" aria-hidden="true" />
             </a>
           )}
 
           {!isEmpty && (
             <button
-              onClick={e => { e.stopPropagation(); onAddVersion(section.id); }}
-              className="grid size-11 place-items-center rounded-lg text-accent-foreground hover:bg-accent"
+              type="button"
+              onClick={e => {
+                e.stopPropagation();
+                onAddVersion(section.id);
+              }}
+              className="grid size-10 place-items-center rounded-lg text-accent-foreground hover:bg-accent"
               aria-label={`Add version for ${section.title}`}
               title="Add new version"
             >
-              <Upload className="w-3.5 h-3.5" />
+              <Upload className="size-4" aria-hidden="true" />
             </button>
           )}
 
           {isEmpty && (
-            <Link to={`/project/${projectId}/paper/${encodeURIComponent(section.id)}`} className="inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring">Write draft</Link>
-          )}
-          {isEmpty && (
-            <button
-              onClick={() => onAddVersion(section.id)}
-              className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-blue-600 border border-blue-200 rounded-lg hover:bg-blue-50 transition-colors"
-            >
-              <Plus className="w-3 h-3" /> Add
-            </button>
+            <>
+              <Link
+                to={`/project/${projectId}/paper/${encodeURIComponent(section.id)}`}
+                className="inline-flex min-h-10 items-center whitespace-nowrap rounded-lg px-2.5 text-sm font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                Write draft
+              </Link>
+              <button
+                type="button"
+                onClick={() => onAddVersion(section.id)}
+                className="inline-flex min-h-10 items-center gap-1 whitespace-nowrap rounded-lg border border-input px-3 text-xs font-semibold text-foreground transition-colors hover:bg-muted"
+              >
+                <Plus className="size-3.5" aria-hidden="true" /> Add
+              </button>
+            </>
           )}
 
           {history.length > 0 && (
             <button
+              type="button"
               aria-expanded={expanded}
-              onClick={e => { e.stopPropagation(); setExpanded(p => !p); }}
-              className="flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm text-muted-foreground hover:bg-muted"
+              onClick={e => {
+                e.stopPropagation();
+                setExpanded(p => !p);
+              }}
+              className="inline-flex min-h-10 items-center gap-1 whitespace-nowrap rounded-lg px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
               aria-label={`Version history for ${section.title}`}
             >
-              <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`} />
-              <span className="hidden sm:inline">{history.length} older</span>
+              <ChevronDown className={`size-3.5 transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`} aria-hidden="true" />
+              <span className="hidden tabular-nums sm:inline">{history.length} older</span>
             </button>
           )}
         </div>
@@ -149,29 +268,30 @@ function SectionRow({ section, onAddVersion, onRestore, projectId }: SectionRowP
             transition={{ duration: 0.2 }}
             className="overflow-hidden"
           >
-            <div className="mx-4 mb-3 border border-gray-100 rounded-xl overflow-hidden">
+            <div className="mx-4 mb-3 overflow-hidden rounded-lg border border-border bg-muted/40">
               {history.map((v, i) => (
                 <div
                   key={v.versionNumber}
-                  className={`flex items-center gap-3 px-3 py-2.5 ${i < history.length - 1 ? 'border-b border-gray-100' : ''} bg-gray-50`}
+                  className={`flex items-center gap-3 px-3 py-2.5 ${i < history.length - 1 ? 'border-b border-border' : ''}`}
                 >
-                  <div className="flex-none w-6 h-6 rounded bg-white border border-gray-200 flex items-center justify-center">
-                    <span className="text-[9px] font-semibold text-gray-500">v{v.versionNumber}</span>
+                  <div className="flex size-7 flex-none items-center justify-center rounded border border-border bg-card">
+                    <span className="text-[10px] font-semibold tabular-nums text-muted-foreground">v{v.versionNumber}</span>
                   </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <VersionBadge version={v} />
-                      <span className="text-sm text-muted-foreground">{paperVersionLabel(v)} · {v.uploadedAt}</span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                      <span className="font-semibold text-foreground">{versionFormatLabel(v)}</span>
+                      <span>· {paperVersionLabel(v)} · {v.uploadedAt}</span>
                     </div>
                     {v.changeNote && (
-                      <p className="text-xs text-gray-400 mt-0.5 truncate">{v.changeNote}</p>
+                      <p className="mt-0.5 truncate text-xs text-muted-foreground">{v.changeNote}</p>
                     )}
                   </div>
                   <button
+                    type="button"
                     onClick={() => onRestore(section.id, v)}
-                    className="flex-none flex items-center gap-1 px-2 py-1 text-[11px] text-gray-500 hover:text-blue-600 border border-gray-200 hover:border-blue-200 rounded-lg bg-white hover:bg-blue-50 transition-colors"
+                    className="inline-flex min-h-9 flex-none items-center gap-1 whitespace-nowrap rounded-md border border-input bg-card px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
                   >
-                    <RotateCcw className="w-2.5 h-2.5" /> Restore
+                    <RotateCcw className="size-3" aria-hidden="true" /> Restore
                   </button>
                 </div>
               ))}
@@ -183,15 +303,38 @@ function SectionRow({ section, onAddVersion, onRestore, projectId }: SectionRowP
   );
 }
 
-export function YourPaperTab({ projectId, shared = false }: YourPaperTabProps) {
+export function YourPaperTab({
+  projectId,
+  projectTitle = 'Unified Manuscript',
+  shared = false,
+  initialView = 'chapters',
+}: YourPaperTabProps) {
   const [sections, setSections, status, reload] = usePaperSections(projectId);
+  const [viewMode, setViewMode] = useState<'chapters' | 'manuscript'>(initialView);
   const [modalOpen, setModalOpen] = useState(false);
   const [activeSectionId, setActiveSectionId] = useState<string | null>(null);
+  const [addingSection, setAddingSection] = useState(false);
+  const [newSectionTitle, setNewSectionTitle] = useState('');
   const currentUser = useCurrentUser();
 
-  const activeSection = sections.find(s => s.id === activeSectionId);
+  React.useEffect(() => {
+    setViewMode(initialView);
+  }, [initialView]);
+
+  const visibleSections = useMemo(
+    () => sections.filter(s => s.id !== UNIFIED_MANUSCRIPT_SECTION_ID),
+    [sections],
+  );
+  const canonicalChapters = useMemo(() => getCanonicalChapters(sections), [sections]);
+  const compositions = useMemo(() => getManuscriptCompositions(sections), [sections]);
+  const staleState = useMemo(
+    () => isCompositionStale(compositions[0]?.compositionMeta, sections),
+    [compositions, sections],
+  );
+
+  const activeSection = visibleSections.find(s => s.id === activeSectionId);
   const nextVersion = 1 + Math.max(0, ...(activeSection?.versions.map(v => v.versionNumber) ?? []));
-  const filled = sections.filter(s => s.versions.length > 0).length;
+  const filled = visibleSections.filter(s => s.versions.length > 0).length;
 
   const openModal = (sectionId: string) => {
     setActiveSectionId(sectionId);
@@ -203,9 +346,18 @@ export function YourPaperTab({ projectId, shared = false }: YourPaperTabProps) {
     await setSections(prev =>
       prev.map(s =>
         s.id === activeSectionId
-          ? { ...s, versions: [{ ...version, versionNumber: (versionNumber = 1 + Math.max(0, ...s.versions.map(v => v.versionNumber))) }, ...s.versions] }
-          : s
-      )
+          ? {
+              ...s,
+              versions: [
+                {
+                  ...version,
+                  versionNumber: (versionNumber = 1 + Math.max(0, ...s.versions.map(v => v.versionNumber))),
+                },
+                ...s.versions,
+              ],
+            }
+          : s,
+      ),
     );
     toast.success(`v${versionNumber} added to ${activeSection?.title ?? 'section'}`);
     void logActivity(projectId, {
@@ -225,49 +377,245 @@ export function YourPaperTab({ projectId, shared = false }: YourPaperTabProps) {
         if (!latest) throw new Error('This version is no longer available.');
         const others = s.versions.filter(v => v.versionNumber !== version.versionNumber);
         return { ...s, versions: [latest, ...others] };
-      })
-    ).then(() => toast.success(`Restored to v${version.versionNumber}`)).catch(() => {});
+      }),
+    )
+      .then(() => toast.success(`Restored to v${version.versionNumber}`))
+      .catch(() => {});
   };
 
-  if (status === 'loading') return <p role="status" className="text-sm text-gray-600">Loading paper sections…</p>;
-  if (status === 'error') return (
-    <div className="text-sm text-gray-700">
-      <p role="alert">Paper sections could not be loaded.</p>
-      <button className="min-h-11 text-blue-700 underline" onClick={() => void reload().catch(() => toast.error('Paper sections could not be loaded.'))}>Retry</button>
-    </div>
-  );
+  const handleMoveCanonical = (sectionId: string, direction: -1 | 1) => {
+    void setSections(prev => {
+      const canonicalIds = getCanonicalChapters(prev).map(s => s.id);
+      const fromPos = canonicalIds.indexOf(sectionId);
+      const toPos = fromPos + direction;
+      if (fromPos < 0 || toPos < 0 || toPos >= canonicalIds.length) return prev;
+      const targetId = canonicalIds[toPos];
+      const next = [...prev];
+      const idxA = next.findIndex(s => s.id === sectionId);
+      const idxB = next.findIndex(s => s.id === targetId);
+      if (idxA < 0 || idxB < 0) return prev;
+      [next[idxA], next[idxB]] = [next[idxB], next[idxA]];
+      return next;
+    }).catch(() => {});
+  };
+
+  const handleToggleInclude = (sectionId: string) => {
+    void setSections(prev =>
+      prev.map(s =>
+        s.id === sectionId ? { ...s, includeInManuscript: s.includeInManuscript === false } : s,
+      ),
+    ).catch(() => {});
+  };
+
+  const handleAddCustomSection = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const title = newSectionTitle.trim();
+    if (!title) return;
+    const slug = title
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 32);
+    const id = `custom-${slug || 'section'}-${Date.now().toString(36)}`;
+    try {
+      await setSections(prev => {
+        const unifiedIndex = prev.findIndex(s => s.id === UNIFIED_MANUSCRIPT_SECTION_ID);
+        const created: PaperSection = {
+          id,
+          title,
+          sectionType: 'custom',
+          includeInManuscript: true,
+          versions: [],
+        };
+        if (unifiedIndex >= 0) {
+          const copy = [...prev];
+          copy.splice(unifiedIndex, 0, created);
+          return copy;
+        }
+        return [...prev, created];
+      });
+      setNewSectionTitle('');
+      setAddingSection(false);
+      toast.success(`Added section "${title}"`);
+    } catch {
+      toast.error('Could not add section.');
+    }
+  };
+
+  if (status === 'loading') {
+    return (
+      <p role="status" className="text-sm text-muted-foreground">
+        Loading paper sections…
+      </p>
+    );
+  }
+  if (status === 'error') {
+    return (
+      <div className="text-sm text-foreground">
+        <p role="alert">Paper sections could not be loaded.</p>
+        <button
+          type="button"
+          className="min-h-11 font-semibold text-primary underline"
+          onClick={() => void reload().catch(() => toast.error('Paper sections could not be loaded.'))}
+        >
+          Retry
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-gray-400">
-          {filled} of {sections.length} sections have content
-        </p>
-        <div className="flex flex-wrap gap-2">
-          {!shared && <Link to="/commons/publish" className="inline-flex min-h-11 items-center rounded-lg border border-input px-3 text-sm font-semibold text-foreground hover:bg-muted">Publish a public link</Link>}
-          <button
-            onClick={() => {
-              const first = sections.find(s => s.versions.length === 0) ?? sections[0];
-              if (first) openModal(first.id);
-            }}
-            className="flex min-h-11 items-center gap-1.5 rounded-lg border border-input px-3 text-sm font-semibold text-foreground hover:bg-muted"
+      {/* Top toolbar: Chapters / Unified Manuscript switcher + actions */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <div
+            role="tablist"
+            aria-label="Paper view"
+            className="inline-flex items-center rounded-lg border border-border bg-card p-1"
           >
-            <Plus className="w-3 h-3" /> Add version
-          </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={viewMode === 'chapters'}
+              onClick={() => setViewMode('chapters')}
+              className={`inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-md px-3 text-sm font-semibold transition-colors ${
+                viewMode === 'chapters'
+                  ? 'bg-accent text-accent-foreground'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <FileText className="size-3.5" aria-hidden="true" />
+              Chapters
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={viewMode === 'manuscript'}
+              onClick={() => setViewMode('manuscript')}
+              className={`inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-md px-3 text-sm font-semibold transition-colors ${
+                viewMode === 'manuscript'
+                  ? 'bg-accent text-accent-foreground'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <BookOpen className="size-3.5" aria-hidden="true" />
+              Unified Manuscript
+              {staleState.stale && (
+                <span className="ml-1 text-[11px] font-semibold text-amber-600 dark:text-amber-400">
+                  · Out of date
+                </span>
+              )}
+            </button>
+          </div>
+
+          <p className="text-xs tabular-nums text-muted-foreground">
+            {filled} of {visibleSections.length} sections have content
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {!shared && (
+            <Link
+              to="/commons/publish"
+              className="inline-flex min-h-11 items-center whitespace-nowrap rounded-lg border border-input bg-card px-3 text-sm font-semibold text-foreground hover:bg-muted"
+            >
+              Publish a public link
+            </Link>
+          )}
+          {viewMode === 'chapters' && (
+            <>
+              <button
+                type="button"
+                onClick={() => setAddingSection(prev => !prev)}
+                className="inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-lg border border-input bg-card px-3 text-sm font-semibold text-foreground hover:bg-muted"
+              >
+                <Plus className="size-3.5" aria-hidden="true" /> Add section
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const first = visibleSections.find(s => s.versions.length === 0) ?? visibleSections[0];
+                  if (first) openModal(first.id);
+                }}
+                className="inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
+              >
+                <Upload className="size-3.5" aria-hidden="true" /> Add version
+              </button>
+            </>
+          )}
         </div>
       </div>
 
-      <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
-        {sections.map(section => (
-          <SectionRow
-            key={section.id}
-            section={section}
-            projectId={projectId}
-            onAddVersion={openModal}
-            onRestore={handleRestore}
-          />
-        ))}
-      </div>
+      {viewMode === 'chapters' ? (
+        <>
+          {addingSection && (
+            <form
+              onSubmit={handleAddCustomSection}
+              className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-3"
+            >
+              <label htmlFor="new-paper-section-title" className="sr-only">
+                New section title
+              </label>
+              <input
+                id="new-paper-section-title"
+                type="text"
+                value={newSectionTitle}
+                onChange={event => setNewSectionTitle(event.target.value)}
+                placeholder="e.g., Chapter 6: Recommendations or Appendix A"
+                className="h-10 min-w-[14rem] flex-1 rounded-md border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                autoFocus
+              />
+              <button
+                type="submit"
+                disabled={!newSectionTitle.trim()}
+                className="min-h-10 rounded-md bg-primary px-3.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-45"
+              >
+                Create section
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAddingSection(false);
+                  setNewSectionTitle('');
+                }}
+                className="min-h-10 rounded-md px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                Cancel
+              </button>
+            </form>
+          )}
+
+          <div className="overflow-hidden rounded-xl border border-border bg-card">
+            {visibleSections.map(section => {
+              const canonicalIndex = canonicalChapters.findIndex(c => c.id === section.id);
+              return (
+                <SectionRow
+                  key={section.id}
+                  section={section}
+                  projectId={projectId}
+                  canonicalIndex={canonicalIndex}
+                  canonicalCount={canonicalChapters.length}
+                  onAddVersion={openModal}
+                  onRestore={handleRestore}
+                  onMoveCanonical={handleMoveCanonical}
+                  onToggleInclude={handleToggleInclude}
+                />
+              );
+            })}
+          </div>
+        </>
+      ) : (
+        <UnifiedManuscriptView
+          projectId={projectId}
+          projectTitle={projectTitle}
+          sections={sections}
+          authorName={currentUser.name}
+          onSaveSections={setSections}
+          onMoveCanonicalChapter={handleMoveCanonical}
+          onToggleInclude={handleToggleInclude}
+        />
+      )}
 
       {activeSection && (
         <AddVersionModal

@@ -4,6 +4,7 @@ import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { PaperIllustration, WorkspaceMark } from './WorkspaceIdentity';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
+import { AppearanceSettings, useAppearance } from './AppearanceSettings';
 
 type Mode = 'signin' | 'signup' | 'forgot';
 const fieldClass = 'min-h-12 w-full rounded-lg border border-input bg-input-background px-3.5 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
@@ -16,6 +17,7 @@ export function LoginPage() {
   const requestedNext = search.get('next') ?? '';
   const next = /^\/join-project#[0-9a-f-]{36}$/i.test(requestedNext) ? requestedNext : '/';
   const { signIn, signUp } = useAuth();
+  const appearance = useAppearance();
 
   const [mode, setMode] = useState<Mode>('signin');
   const [name, setName] = useState('');
@@ -94,9 +96,12 @@ export function LoginPage() {
         </div>
         <div className="border-t border-sidebar-border pt-5 text-sm text-muted-foreground">Projects <span aria-hidden="true" className="px-1.5">/</span> Paper versions <span aria-hidden="true" className="px-1.5">/</span> Personal library</div>
       </aside>
-      <div className="flex min-w-0 items-center justify-center px-5 py-8 sm:p-10">
+      <div className="relative flex min-w-0 flex-col items-center justify-center px-5 py-8 sm:p-10">
+        <div className="mb-4 flex w-full max-w-[420px] items-center justify-between lg:absolute lg:right-6 lg:top-6 lg:mb-0 lg:w-auto lg:max-w-none lg:justify-end">
+          <div className="flex items-center gap-3 text-sm font-semibold lg:hidden"><WorkspaceMark /> Research Workspace</div>
+          <AppearanceSettings {...appearance} />
+        </div>
         <div className="w-full max-w-[420px]">
-          <div className="mb-8 flex items-center gap-3 text-sm font-semibold lg:hidden"><WorkspaceMark /> Research Workspace</div>
           <div className="mb-6">
             <p className="mb-2 text-sm font-semibold text-accent-foreground">Your research workspace</p>
             <h1 className="font-serif text-4xl leading-tight tracking-tight">{signupSuccess || resetSent ? 'Check your inbox' : mode === 'signup' ? 'Create your account' : mode === 'forgot' ? 'Reset your password' : 'Welcome back'}</h1>

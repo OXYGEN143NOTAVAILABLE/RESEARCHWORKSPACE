@@ -1,5 +1,38 @@
 export type VersionType = 'file' | 'link' | 'draft';
 
+export type PaperSectionType =
+  | 'front-matter'
+  | 'proposal'
+  | 'chapter'
+  | 'imrad'
+  | 'references'
+  | 'appendix'
+  | 'custom';
+
+export interface PaperSourceMapping {
+  sourceFileId?: string;
+  sourceFileName?: string;
+  sourceFingerprint?: string;
+  startPage?: number;
+  endPage?: number;
+  extractedAt?: string;
+}
+
+export interface ManuscriptCompositionMember {
+  sectionId: string;
+  title: string;
+  versionNumber: number;
+}
+
+export interface ManuscriptCompositionMeta {
+  compositionVersion: number;
+  assembledAt: string;
+  includedSections: ManuscriptCompositionMember[];
+  note?: string;
+}
+
+export const UNIFIED_MANUSCRIPT_SECTION_ID = 'unified-manuscript';
+
 export interface PaperVersion {
   versionNumber: number;
   type: VersionType;
@@ -13,9 +46,13 @@ export interface PaperVersion {
   title?: string;
   draftText?: string;
   draftSnapshot?: boolean;
+  sourceFingerprint?: string;
+  sourceMapping?: PaperSourceMapping;
+  compositionMeta?: ManuscriptCompositionMeta;
 }
 
 export function paperVersionLabel(version: PaperVersion) {
+  if (version.compositionMeta) return `Composition v${version.compositionMeta.compositionVersion}`;
   if (version.type === 'draft') return version.draftSnapshot ? `Draft snapshot ${version.versionNumber}` : `Workspace draft ${version.versionNumber}`;
   return version.importedBaseline ? 'Imported baseline' : `Version ${version.versionNumber}`;
 }
@@ -24,10 +61,18 @@ export interface PaperSection {
   id: string;
   title: string;
   versions: PaperVersion[]; // index 0 = current (newest)
+  sectionType?: PaperSectionType;
+  includeInManuscript?: boolean;
+  sourceMapping?: PaperSourceMapping;
+}
+
+export function isCanonicalChapterSection(section: PaperSection): boolean {
+  return section.id !== UNIFIED_MANUSCRIPT_SECTION_ID && section.id !== 'imported-research';
 }
 
 export function listUpdatedPaperSections(sections: PaperSection[]) {
   return sections.flatMap(section => {
+    if (section.id === UNIFIED_MANUSCRIPT_SECTION_ID) return [];
     const version = section.versions[0];
     return version ? [{ section, version }] : [];
   }).sort((a, b) =>

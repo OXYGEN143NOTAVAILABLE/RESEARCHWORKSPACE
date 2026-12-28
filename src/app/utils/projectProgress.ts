@@ -3,6 +3,7 @@ import type { ResearchProject } from '../data/projects';
 import type { Task } from '../data/tasks';
 
 const BASELINE_SECTION = 'imported-research';
+const UNIFIED_MANUSCRIPT_SECTION = 'unified-manuscript';
 
 export interface ProjectProgressSummary {
   progress: number | null;
@@ -20,7 +21,9 @@ export function computeProjectProgress(input: {
   sections: PaperSection[];
   tasks: Task[];
 }): ProjectProgressSummary {
-  const standardSections = input.sections.filter(section => section.id !== BASELINE_SECTION);
+  const standardSections = input.sections.filter(
+    section => section.id !== BASELINE_SECTION && section.id !== UNIFIED_MANUSCRIPT_SECTION,
+  );
   const totalSections = standardSections.length;
   const filledSections = standardSections.filter(section => section.versions.length > 0).length;
   const totalTasks = input.tasks.length;

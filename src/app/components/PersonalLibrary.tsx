@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router';
 import {
   FileText, Link2, Paperclip, Bookmark, BookmarkCheck,
   Search, X, ExternalLink, Trash2, MoreHorizontal, Library,
-  Folder, Plus, Check, Download,
+  Folder, Plus, Check, Download, Eye, Scissors,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
@@ -18,6 +18,8 @@ import { useAuth } from '../context/AuthContext';
 import { downloadPrivateFile, safeWebUrl, uploadFile } from '../utils/api';
 import { resourceFileType } from '../utils/resourceUpload';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuLabel, DropdownMenuItem, DropdownMenuCheckboxItem, DropdownMenuSeparator } from './ui/dropdown-menu';
+import { FilePreviewModal, type PreviewableFile } from './FilePreviewModal';
+import { PaperScraperModal, type ScraperSource } from './PaperScraperModal';
 
 // ─── color styles ─────────────────────────────────────────────────────────────
 
@@ -218,6 +220,8 @@ function LibraryRow({
   onDelete,
   onCategoryChange,
   onProjectToggle,
+  onPreview,
+  onExtract,
 }: {
   item: LibraryItem;
   query: string;
@@ -227,6 +231,8 @@ function LibraryRow({
   onDelete: (id: string) => void;
   onCategoryChange: (id: string, categoryId: string | undefined) => void;
   onProjectToggle: (id: string, projectId: number) => void;
+  onPreview: (item: LibraryItem) => void;
+  onExtract: (item: LibraryItem) => void;
 }) {
   const [downloading, setDownloading] = useState(false);
   const navigate = useNavigate();
@@ -266,12 +272,36 @@ function LibraryRow({
               <ExternalLink className="w-3.5 h-3.5" />
             </a>
           )}
-          {item.fileId && <button type="button" disabled={downloading} onClick={async () => {
-            setDownloading(true);
-            try { await downloadPrivateFile(item.fileId!, item.fileName ?? item.title); }
-            catch { toast.error('Couldn’t download the file. Try again.'); }
-            finally { setDownloading(false); }
-          }} aria-label={`Download ${item.title}`} className="grid size-11 shrink-0 place-items-center rounded-lg hover:bg-accent"><Download className="size-4" aria-hidden="true" /></button>}
+          {item.fileId && (
+            <div className="flex shrink-0 items-center gap-0.5">
+              {(!item.fileType || ['PDF', 'DOCX'].includes(item.fileType.toUpperCase())) && (
+                <button
+                  type="button"
+                  onClick={() => onExtract(item)}
+                  aria-label={`Extract chapters from ${item.title}`}
+                  title="Extract chapters (Paper Scraper)"
+                  className="grid size-11 shrink-0 place-items-center rounded-lg text-accent-foreground hover:bg-accent"
+                >
+                  <Scissors className="size-4" aria-hidden="true" />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => onPreview(item)}
+                aria-label={`View ${item.title}`}
+                title="View document"
+                className="grid size-11 shrink-0 place-items-center rounded-lg text-accent-foreground hover:bg-accent"
+              >
+                <Eye className="size-4" aria-hidden="true" />
+              </button>
+              <button type="button" disabled={downloading} onClick={async () => {
+                setDownloading(true);
+                try { await downloadPrivateFile(item.fileId!, item.fileName ?? item.title); }
+                catch { toast.error('Couldn’t download the file. Try again.'); }
+                finally { setDownloading(false); }
+              }} aria-label={`Download ${item.title}`} title="Download original" className="grid size-11 shrink-0 place-items-center rounded-lg hover:bg-accent"><Download className="size-4" aria-hidden="true" /></button>
+            </div>
+          )}
         </div>
 
         <div className="flex items-center gap-2 mt-1.5 flex-wrap">
@@ -525,6 +555,8 @@ export function PersonalLibrary() {
   const [showNewCat, setShowNewCat] = useState(false);
   const [newCatName, setNewCatName] = useState('');
   const [newCatColor, setNewCatColor] = useState<CatColorKey>('blue');
+  const [previewFile, setPreviewFile] = useState<PreviewableFile | null>(null);
+  const [scraperSource, setScraperSource] = useState<ScraperSource | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
   const q = query.trim().toLowerCase();
@@ -737,6 +769,27 @@ export function PersonalLibrary() {
                             onDelete={handleDelete}
                             onCategoryChange={handleCategoryChange}
                             onProjectToggle={handleProjectToggle}
+                            onPreview={selected => {
+                              if (!selected.fileId) return;
+                              setPreviewFile({
+                                fileId: selected.fileId,
+                                title: selected.title,
+                                fileType: selected.fileType,
+                                fileName: selected.fileName,
+                                subtitle: selected.savedAt ? `Saved ${selected.savedAt}` : undefined,
+                              });
+                            }}
+                            onExtract={selected => {
+                              if (!selected.fileId) return;
+                              setScraperSource({
+                                kind: 'library',
+                                fileId: selected.fileId,
+                                title: selected.title,
+                                fileName: selected.fileName || selected.title,
+                                fileType: selected.fileType || 'PDF',
+                                libraryItemId: selected.id,
+                              });
+                            }}
                           />
                         </motion.div>
                       ))}
@@ -769,6 +822,28 @@ export function PersonalLibrary() {
           </div>
         </div>
       </main>
+      <FilePreviewModal file={previewFile} onClose={() => setPreviewFile(null)} />
+      <PaperScraperModal
+        source={scraperSource}
+        onClose={() => setScraperSource(null)}
+        onImported={(projectId, fingerprint) => {
+          if (scraperSource?.kind === 'library' && scraperSource.libraryItemId) {
+            void setItems(prev =>
+              prev.map(item =>
+                item.id === scraperSource.libraryItemId
+                  ? {
+                      ...item,
+                      sourceFingerprint: fingerprint,
+                      linkedProjectIds: item.linkedProjectIds.includes(projectId)
+                        ? item.linkedProjectIds
+                        : [...item.linkedProjectIds, projectId],
+                    }
+                  : item,
+              ),
+            );
+          }
+        }}
+      />
     </div>
   );
 }

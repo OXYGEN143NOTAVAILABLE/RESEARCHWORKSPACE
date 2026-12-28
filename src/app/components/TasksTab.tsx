@@ -86,7 +86,7 @@ const TaskRow = React.forwardRef<HTMLDivElement, { task: Task; projectId: number
         </span>
         <div
           title={task.assignee}
-          className="w-6 h-6 rounded-full bg-indigo-100 border border-white flex items-center justify-center flex-none"
+          className="w-6 h-6 rounded-full bg-indigo-100 border border-card flex items-center justify-center flex-none"
         >
           <span className="text-[8px] font-semibold text-indigo-700">{task.initials}</span>
         </div>

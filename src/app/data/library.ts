@@ -24,6 +24,7 @@ export interface LibraryItem {
   bookmarked: boolean;
   linkedProjectIds: number[];
   savedAt: string;
+  sourceFingerprint?: string;
 }
 
 export const defaultCategories: LibraryCategory[] = [

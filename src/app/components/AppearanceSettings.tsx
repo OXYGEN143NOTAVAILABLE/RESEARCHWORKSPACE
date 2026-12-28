@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from 'react';
+import { createContext, useContext, useLayoutEffect, useState, type ReactNode } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Settings, X } from 'lucide-react';
 import { APPEARANCE_KEY } from '../utils/appearance';
@@ -10,6 +10,12 @@ const palettes = [
   ['contrast', 'High Contrast', 'Stronger text, borders, and focus rings', 'bg-black text-white'],
 ] as const;
 type Appearance = { mode: typeof modes[number][0]; palette: typeof palettes[number][0] };
+type AppearanceContextValue = {
+  appearance: Appearance;
+  setAppearance: React.Dispatch<React.SetStateAction<Appearance>>;
+};
+
+const AppearanceContext = createContext<AppearanceContextValue | null>(null);
 
 function readAppearance(): Appearance {
   try {
@@ -23,7 +29,7 @@ function readAppearance(): Appearance {
   }
 }
 
-export function useAppearance() {
+function useAppearanceState(): AppearanceContextValue {
   const [appearance, setAppearance] = useState(readAppearance);
   useLayoutEffect(() => {
     const system = window.matchMedia('(prefers-color-scheme: dark)');
@@ -35,12 +41,21 @@ export function useAppearance() {
     system.addEventListener('change', sync);
     return () => {
       system.removeEventListener('change', sync);
-      root.classList.remove('dark');
-      delete root.dataset.workspacePalette;
     };
   }, [appearance]);
 
   return { appearance, setAppearance };
+}
+
+export function AppearanceProvider({ children }: { children: ReactNode }) {
+  const value = useAppearanceState();
+  return <AppearanceContext.Provider value={value}>{children}</AppearanceContext.Provider>;
+}
+
+export function useAppearance(): AppearanceContextValue {
+  const ctx = useContext(AppearanceContext);
+  if (!ctx) throw new Error('useAppearance must be used within AppearanceProvider');
+  return ctx;
 }
 
 export function AppearanceSettings({ appearance, setAppearance, placement = 'header' }: ReturnType<typeof useAppearance> & { placement?: 'header' | 'sidebar' }) {

@@ -1,6 +1,6 @@
 import React, { useId, useState, useRef } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
-import { FileText, Link2, ExternalLink, Filter, FileSpreadsheet, Archive, FlaskConical, Search, X, Upload, Download } from 'lucide-react';
+import { FileText, Link2, ExternalLink, Filter, FileSpreadsheet, Archive, FlaskConical, Search, X, Upload, Download, Eye } from 'lucide-react';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
 import { RESOURCE_CATEGORIES, Resource } from '../data/resources';
@@ -10,6 +10,7 @@ import { useAuth } from '../context/AuthContext';
 import { downloadPrivateFile, recordActivity as logActivity, safeWebUrl, uploadFile } from '../utils/api';
 import { saveResourceFile, type ResourceUploadDraft } from '../utils/resourceUpload';
 import { ReferenceChecker, type ReviewedLink } from './ReferenceChecker';
+import { FilePreviewModal, type PreviewableFile } from './FilePreviewModal';
 
 interface ResourcesTabProps {
   projectId: number;
@@ -24,7 +25,7 @@ const fileTypeConfig: Record<string, { color: string; bg: string; icon: React.Re
   SAV:  { color: 'text-purple-600', bg: 'bg-purple-50', icon: <FlaskConical className="w-4 h-4 text-purple-400" /> },
 };
 
-function ResourceRow({ resource, query = '' }: { resource: Resource; query?: string }) {
+function ResourceRow({ resource, query = '', onPreview }: { resource: Resource; query?: string; onPreview: (resource: Resource) => void }) {
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState('');
   const isLink = resource.type === 'link';
@@ -83,11 +84,18 @@ function ResourceRow({ resource, query = '' }: { resource: Resource; query?: str
           )}
           {isLink && !href && <span className="text-sm text-muted-foreground">Link unavailable</span>}
           {!isLink && (resource.fileId
-            ? <button type="button" disabled={downloading} onClick={() => void downloadFile()}
-                aria-label={`${downloading ? 'Downloading' : 'Download'} ${resource.title}`}
-                className="grid size-11 shrink-0 place-items-center rounded-lg text-accent-foreground hover:bg-accent disabled:text-muted-foreground">
-                <Download className="size-4" aria-hidden="true" />
-              </button>
+            ? <div className="flex shrink-0 items-center gap-0.5">
+                <button type="button" onClick={() => onPreview(resource)}
+                  aria-label={`View ${resource.title}`} title="View document"
+                  className="grid size-11 shrink-0 place-items-center rounded-lg text-accent-foreground hover:bg-accent">
+                  <Eye className="size-4" aria-hidden="true" />
+                </button>
+                <button type="button" disabled={downloading} onClick={() => void downloadFile()}
+                  aria-label={`${downloading ? 'Downloading' : 'Download'} ${resource.title}`} title="Download original"
+                  className="grid size-11 shrink-0 place-items-center rounded-lg text-accent-foreground hover:bg-accent disabled:text-muted-foreground">
+                  <Download className="size-4" aria-hidden="true" />
+                </button>
+              </div>
             : <span className="text-sm text-muted-foreground">File not stored</span>)}
         </div>
         {downloadError && <p role="alert" className="text-sm text-foreground">{downloadError}</p>}
@@ -133,6 +141,7 @@ export function ResourcesTab({ projectId }: ResourcesTabProps) {
   const [activeCategory, setActiveCategory] = useState('');
   const [query, setQuery] = useState('');
   const [checkerOpen, setCheckerOpen] = useState(false);
+  const [previewFile, setPreviewFile] = useState<PreviewableFile | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const currentUser = useCurrentUser();
 
@@ -330,7 +339,7 @@ export function ResourcesTab({ projectId }: ResourcesTabProps) {
         </div>
       </div>
 
-      {checkerOpen && <ReferenceChecker key={projectId} onSave={status === 'ready' ? saveCheckedLinks : undefined} />}
+      {checkerOpen && <ReferenceChecker key={projectId} projectId={projectId} onSave={status === 'ready' ? saveCheckedLinks : undefined} />}
 
       {/* Grouped resource list */}
       {status === 'loading' ? (
@@ -382,7 +391,22 @@ export function ResourcesTab({ projectId }: ResourcesTabProps) {
                 {/* Rows */}
                 <div className="divide-y divide-gray-50">
                   {group.items.map(r => (
-                    <ResourceRow key={r.id} resource={r} query={query} />
+                    <ResourceRow
+                      key={r.id}
+                      resource={r}
+                      query={query}
+                      onPreview={item => {
+                        if (!item.fileId) return;
+                        setPreviewFile({
+                          fileId: item.fileId,
+                          title: item.title,
+                          fileType: item.fileType,
+                          fileName: item.fileName,
+                          subtitle: [item.category, item.addedBy].filter(Boolean).join(' · '),
+                          projectId,
+                        });
+                      }}
+                    />
                   ))}
                 </div>
               </motion.div>
@@ -483,6 +507,7 @@ export function ResourcesTab({ projectId }: ResourcesTabProps) {
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
+    <FilePreviewModal file={previewFile} onClose={() => setPreviewFile(null)} />
     </>
   );
 }

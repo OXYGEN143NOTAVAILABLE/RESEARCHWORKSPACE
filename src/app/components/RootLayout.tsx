@@ -57,8 +57,16 @@ export function RootLayout() {
           <button type="button" onClick={() => setDesktopSidebar(shown => !shown)} aria-expanded={desktopSidebar} aria-controls={desktopSidebar ? 'desktop-workspace-sidebar' : undefined} aria-label={desktopSidebar ? 'Hide workspace sidebar' : 'Show workspace sidebar'} title={desktopSidebar ? 'Hide sidebar' : 'Show sidebar'} className="hidden size-11 shrink-0 place-items-center rounded-lg text-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring lg:grid">
             <PanelLeft className="size-5" />
           </button>
-          <span className="mr-auto truncate text-sm font-semibold text-foreground">{pathname === '/mentions' ? 'Mentions' : activeArea}</span>
-          <Link to="/mentions" aria-label="Mentions" title="Mentions" className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-md px-2 text-sm font-semibold text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
+          <span className="mr-auto truncate text-sm font-semibold text-foreground">{activeArea}</span>
+          <Link
+            to="/mentions"
+            aria-label="Mentions"
+            aria-current={pathname === '/mentions' ? 'page' : undefined}
+            title="Mentions"
+            className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-md px-2.5 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-ring ${
+              pathname === '/mentions' ? 'bg-accent text-accent-foreground' : 'text-foreground hover:bg-muted'
+            }`}
+          >
             <AtSign className="size-4" aria-hidden="true" /><span className="hidden sm:inline">Mentions</span>
           </Link>
           {!desktopSidebar && <div className="hidden lg:block"><AppearanceSettings {...appearance} /></div>}

@@ -4,22 +4,16 @@ cluster: legacy
 universe: leftover
 status: verified
 verified_at: 2026-12-28
-verified_commit: c17bb68
-description: Verified unreferenced components, data files, and starter artifacts not reachable from src/main.tsx
-entity: src/app/components/HomePage.v1.tsx
+verified_commit: fc9e89d
+description: Historical record of unreferenced legacy Figma Make prototype files removed from src/app/ and src/styles/
+entity: src/main.tsx
 ---
 
-# Leftover UI and Prototypes
+# Leftover UI and Prototypes (Removed)
 
-Files still present under `src/app/` that are **not reachable** from `src/main.tsx` (verified via static import trace at commit `c17bb68`).
+Unreferenced files previously left under `src/app/`, `src/styles/`, and the repo root were verified unreachable from `src/main.tsx` and deleted during the collaboration & dark-mode polish cleanup.
 
-## Why this shape
-
-As the Figma Make prototype evolved into Research Workspace, earlier UI shells, mock document viewers, and a static HTML/JS starter were left on disk rather than deleted. Grouping them on one `leftover` card prevents agents from editing dead code when they meant to edit the live equivalent.
-
-## Shape
-
-Unreferenced files verified at commit `c17bb68`:
+## Removed files
 
 - **Superseded starter & shell:**
   - `src/app/index.html`, `src/app/script.js`, `src/app/styles.css` (live Vite entry is root `index.html` → `src/main.tsx`)
@@ -31,34 +25,29 @@ Unreferenced files verified at commit `c17bb68`:
   - `src/app/components/DocumentCard.tsx`, `DocumentLibrary.tsx`, `DocumentPreviewPanel.tsx`, `DocumentViewer.tsx`
   - `src/app/components/EmptyState.tsx`, `ImageModal.tsx`, `ImageViewer.tsx`
   - `src/app/components/ProjectCard.tsx`, `ProjectSkeletonCard.tsx`, `SearchPanel.tsx`, `SkeletonCard.tsx`, `StatsBar.tsx`
-  - `src/app/components/UploadModal.tsx` (`ResourcesTab.tsx:121` uses a local `uploadModalOpen` boolean, not this file)
-- **Unreferenced data & doc files:**
-  - `src/app/data/documents.ts` (not imported by live app; check before deleting in case referenced by docs/tests)
-  - `src/app/Attributions.md` (root also holds `ATTRIBUTIONS.md`)
+  - `src/app/components/UploadModal.tsx`, `src/app/components/figma/ImageWithFallback.tsx`
+- **Unreferenced data, stylesheet & doc files:**
+  - `src/app/data/activity.ts`, `src/app/data/documentContent.ts`, `src/app/data/documents.ts`
+  - `default_shadcn_theme.css`, `src/styles/fonts.css`, `src/styles/tailwind.css`, `src/styles/theme.css`
+  - `src/app/Attributions.md` (root still holds `ATTRIBUTIONS.md`)
 
-Citations: `src/main.tsx:1-10`, `src/app/routes.ts:1-37`, `src/app/components/ResourcesTab.tsx:121`, `src/app/lib/userState.ts:1-20`
+Citations: `src/main.tsx:1-10`, `src/app/routes.ts:1-42`, `src/app/components/ResourcesTab.tsx`
 
 ## Connected to
 
 - **owns:** nothing in the running app
-- **owned-by:** historical Figma Make iterations
+- **owned-by:** historical Figma Make iterations (cleaned up)
 - **joins:** none at runtime
 - **looks-like-but-is-not:** `src/app/components/PersonalLibrary.tsx` (live `/library`), `src/app/components/HomePage.tsx` (live `/`), `index.html` (live Vite entry)
-
-## If you change this
-
-- **Hits:** nothing reachable from `src/main.tsx` (check `pnpm exec tsc --noEmit` because TypeScript may still type-check unused files)
-- **Does not hit:** live runtime behavior or deployed `make-server-a01f8da9`
 
 ## Surfaces
 
 | Surface | Role |
 | --- | --- |
-| TypeScript compiler | may still include these files during `tsc --noEmit` |
-| Runtime bundle (`vite build`) | excluded via module graph from `src/main.tsx` |
+| Live UI primitives (`src/app/components/ui/`) | Retained intentionally as the shared shadcn/Radix primitive library |
+| Runtime bundle (`vite build`) | Only live modules reachable from `src/main.tsx` |
 
 ## See
 
 - Entry point: [src/main.tsx](../../../src/main.tsx)
 - Router: [src/app/routes.ts](../../../src/app/routes.ts)
-- Leftover helper: [src/app/lib/userState.ts](../../../src/app/lib/userState.ts)

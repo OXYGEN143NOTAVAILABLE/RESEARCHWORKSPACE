@@ -86,12 +86,10 @@
 /* ═══════════════════════════════════════════════════════════════════════════
    DARK MODE TOKENS
    Two-track strategy:
-   1. CSS variable remapping → fixes bg-gray-50/100/200 & all blue/status
-      utilities automatically (no per-class overrides needed for surfaces)
+   1. CSS variable remapping → fixes bg-gray-50/100/200 & all status/category
+      utilities automatically across Warm Paper, Neutral, and High Contrast
    2. Class overrides (.dark .text-gray-X) → fixes text that inverts direction
       (gray-800 text = near-black in light, near-white in dark)
-   ImageViewer is already dark and uses gray-800/900 as backgrounds —
-   those are intentionally NOT remapped so ImageViewer stays correct.
    ═══════════════════════════════════════════════════════════════════════════ */
 .dark {
   /* Semantic surface tokens */
@@ -103,60 +101,59 @@
   --popover-foreground: var(--foreground);
 
   --primary: #c4d3e5;
-  --primary-foreground: #253347;
+  --primary-foreground: #1b2636;
 
   /* Secondary / muted */
   --secondary: #37312c;
-  --secondary-foreground: #f1ece5;
+  --secondary-foreground: #e6dfd7;
   --muted: #322e2a;
-  --muted-foreground: #c9bfb4;
+  --muted-foreground: #cdc3b8;
   --accent: #354252;
-  --accent-foreground: #d6e3f2;
+  --accent-foreground: #dce8f6;
 
   /* Utility */
-  --destructive: oklch(0.62 0.22 25);
-  --destructive-foreground: oklch(0.95 0 0);
-  --border: #514943;
-  --input: #8f8378;
+  --destructive: #f28b92;
+  --destructive-foreground: #1f0d10;
+  --border: #5a514a;
+  --input: #998c80;
   --input-background: #322e2a;
-  --switch-background: #8f8378;
+  --switch-background: #998c80;
   --ring: #a7bbd4;
   --font-weight-medium: 500;
   --font-weight-normal: 400;
 
   /* Charts */
   --chart-1: #a7bbd4;
-  --chart-2: oklch(0.70 0.17 162);
-  --chart-3: oklch(0.77 0.19 70);
-  --chart-4: oklch(0.63 0.27 304);
-  --chart-5: oklch(0.65 0.25 16);
+  --chart-2: oklch(0.74 0.17 162);
+  --chart-3: oklch(0.80 0.17 80);
+  --chart-4: oklch(0.75 0.18 304);
+  --chart-5: oklch(0.74 0.18 16);
 
   /* Sidebar */
   --sidebar: #282420;
   --sidebar-foreground: #f1ece5;
   --sidebar-primary: #354252;
-  --sidebar-primary-foreground: #d6e3f2;
+  --sidebar-primary-foreground: #dce8f6;
   --sidebar-accent: #38322d;
   --sidebar-accent-foreground: var(--sidebar-foreground);
-  --sidebar-border: #514943;
+  --sidebar-border: #5a514a;
   --sidebar-ring: var(--ring);
-  /* ── Gray surface remapping (50/100/200 only) ──────────────────────────
-     bg-gray-50/100/200 utilities auto-use these. gray-800/900 NOT remapped
-     because ImageViewer uses them as actual dark backgrounds.              */
-  --color-gray-50: #201e1c;
-  --color-gray-100: #322e2a;
-  --color-gray-200: #514943;
-  --color-gray-300: #b7ab9f;
+
+  /* ── Gray & ink-blue surface remapping ───────────────────────────────── */
+  --color-gray-50: var(--background);
+  --color-gray-100: var(--muted);
+  --color-gray-200: var(--border);
+  --color-gray-300: var(--muted-foreground);
   --color-blue-50: #2b3542;
   --color-blue-100: #354252;
-  --color-blue-200: #45566a;
-  --color-blue-300: #687e97;
+  --color-blue-200: #495b70;
+  --color-blue-300: #6f86a0;
   --color-blue-400: #a7bbd4;
   --color-blue-500: #b6c9df;
   --color-blue-600: #c4d3e5;
-  --color-blue-700: #d6e3f2;
-  --color-blue-800: #e0ebf7;
-  --color-blue-900: #eff4fa;
+  --color-blue-700: #dce8f6;
+  --color-blue-800: #e7f0fa;
+  --color-blue-900: #f2f7fc;
   --color-indigo-50: var(--color-blue-50);
   --color-indigo-100: var(--color-blue-100);
   --color-indigo-200: var(--color-blue-200);
@@ -166,25 +163,85 @@
   --color-indigo-600: var(--color-blue-600);
   --color-indigo-700: var(--color-blue-700);
 
-  /* ── Status color surfaces for dark bg ─────────────────────────────── */
-  --color-green-50:  #101C14;
-  --color-green-100: #162A1C;
-  --color-green-500: oklch(0.66 0.18 150);
-  --color-green-600: oklch(0.62 0.18 150);
-  --color-green-700: oklch(0.68 0.18 150);
+  /* ── Status & category color surfaces/text for dark bg (WCAG AA+) ──── */
+  --color-green-50:  #132319;
+  --color-green-100: #1b3123;
+  --color-green-200: #2c4f39;
+  --color-green-400: #6ee7a8;
+  --color-green-500: #6ee7a8;
+  --color-green-600: #86efac;
+  --color-green-700: #a7f3c5;
+  --color-green-800: #c6f7d9;
 
-  --color-amber-50:  #1C1700;
-  --color-amber-100: #282200;
-  --color-amber-400: oklch(0.80 0.16 85);
-  --color-amber-500: oklch(0.75 0.18 85);
-  --color-amber-600: oklch(0.70 0.18 85);
-  --color-amber-700: oklch(0.66 0.18 85);
+  --color-amber-50:  #29200d;
+  --color-amber-100: #3a2d12;
+  --color-amber-200: #59451b;
+  --color-amber-400: #f7c95c;
+  --color-amber-500: #f7c95c;
+  --color-amber-600: #fbd478;
+  --color-amber-700: #fde29b;
+  --color-amber-800: #fef0c2;
+  --color-amber-900: #fff7db;
 
-  --color-red-50:  #1C1010;
-  --color-red-100: #281818;
-  --color-red-400: oklch(0.70 0.22 25);
-  --color-red-500: oklch(0.66 0.22 25);
-  --color-red-600: oklch(0.62 0.22 25);
+  --color-red-50:  #2a1517;
+  --color-red-100: #381b1e;
+  --color-red-200: #5c2b30;
+  --color-red-400: #f28b92;
+  --color-red-500: #f28b92;
+  --color-red-600: #f8a4aa;
+  --color-red-700: #fec4c8;
+
+  --color-orange-50:  #2b1a10;
+  --color-orange-100: #3d2415;
+  --color-orange-200: #5c3720;
+  --color-orange-400: #fba870;
+  --color-orange-500: #fba870;
+  --color-orange-600: #fdba8c;
+  --color-orange-700: #fed3b4;
+
+  --color-purple-50:  #251b31;
+  --color-purple-100: #322443;
+  --color-purple-200: #4c3766;
+  --color-purple-400: #cfa8fb;
+  --color-purple-500: #cfa8fb;
+  --color-purple-600: #dcc0fd;
+  --color-purple-700: #ead8fe;
+
+  --color-violet-50:  #221b33;
+  --color-violet-100: #2f2546;
+  --color-violet-200: #49396b;
+  --color-violet-400: #c4b5fd;
+  --color-violet-500: #c4b5fd;
+  --color-violet-600: #d5cafe;
+  --color-violet-700: #e4ddfe;
+  --color-violet-800: #f0ecff;
+
+  --color-teal-50:  #112625;
+  --color-teal-100: #183634;
+  --color-teal-200: #265451;
+  --color-teal-400: #5eead4;
+  --color-teal-500: #5eead4;
+  --color-teal-600: #81f0de;
+  --color-teal-700: #aaf5e9;
+  --color-teal-800: #ccf9f1;
+
+  --color-rose-50:  #2b161d;
+  --color-rose-100: #3c1e28;
+  --color-rose-200: #5e2f3f;
+  --color-rose-400: #fda4af;
+  --color-rose-500: #fda4af;
+  --color-rose-600: #feb8c1;
+  --color-rose-700: #fecdd3;
+  --color-rose-800: #ffe1e5;
+
+  --color-slate-50:  #232830;
+  --color-slate-100: #2e343f;
+  --color-slate-200: #464f5f;
+  --color-slate-400: #cbd5e1;
+  --color-slate-500: #cbd5e1;
+  --color-slate-600: #dce3ec;
+  --color-slate-700: #e7ecf2;
+  --color-slate-800: #f1f5f9;
 }
 
 :root[data-workspace-palette="neutral"] {
@@ -212,16 +269,20 @@
   --foreground: #eef2f7;
   --card: #232a35;
   --secondary: #2d3644;
-  --secondary-foreground: #eef2f7;
+  --secondary-foreground: #dce4ee;
   --muted: #2b3442;
-  --muted-foreground: #c0ccd9;
+  --muted-foreground: #c4d0dd;
   --sidebar: #202732;
   --sidebar-foreground: #eef2f7;
   --sidebar-accent: #313c4a;
-  --sidebar-border: #465367;
-  --border: #465367;
-  --input: #8798ad;
+  --sidebar-border: #4d5b70;
+  --border: #4d5b70;
+  --input: #8fa0b5;
   --input-background: #222a35;
+  --color-gray-50: var(--background);
+  --color-gray-100: var(--muted);
+  --color-gray-200: var(--border);
+  --color-gray-300: var(--muted-foreground);
 }
 
 :root[data-workspace-palette="contrast"] {
@@ -236,6 +297,7 @@
   --muted-foreground: #303030;
   --accent: #dce9ff;
   --accent-foreground: #112c55;
+  --destructive: #a30f2d;
   --border: #646464;
   --input: #454545;
   --input-background: var(--card);
@@ -256,21 +318,40 @@
 }
 
 :root.dark[data-workspace-palette="contrast"] {
-  --background: #101010;
+  --background: #0d0d0d;
   --foreground: #ffffff;
-  --card: #191919;
+  --card: #171717;
   --primary: #bfd8ff;
-  --primary-foreground: #101010;
-  --secondary: #292929;
+  --primary-foreground: #0d0d0d;
+  --secondary: #262626;
   --secondary-foreground: #ffffff;
-  --muted: #292929;
-  --muted-foreground: #eeeeee;
-  --accent: #24384f;
-  --accent-foreground: #e5efff;
-  --border: #a8a8a8;
-  --input: #dedede;
+  --muted: #262626;
+  --muted-foreground: #ececec;
+  --accent: #1d3452;
+  --accent-foreground: #eef5ff;
+  --destructive: #ff9ea6;
+  --border: #b3b3b3;
+  --input: #e0e0e0;
+  --input-background: #171717;
   --ring: #c1daff;
-  --sidebar: #191919;
+  --sidebar: #171717;
+  --sidebar-foreground: #ffffff;
+  --sidebar-primary: var(--accent);
+  --sidebar-primary-foreground: var(--accent-foreground);
+  --sidebar-accent: var(--muted);
+  --sidebar-border: var(--border);
+  --color-gray-50: var(--background);
+  --color-gray-100: var(--muted);
+  --color-gray-200: var(--border);
+  --color-gray-300: var(--muted-foreground);
+  --color-blue-50: #1a2d45;
+  --color-blue-100: #1d3452;
+  --color-blue-600: #bfd8ff;
+  --color-blue-700: #e5efff;
+  --color-red-50: #331115;
+  --color-red-100: #45171c;
+  --color-red-600: #ffb4ba;
+  --color-red-700: #ffd6da;
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -363,28 +444,25 @@ html {
 
 /* ═══════════════════════════════════════════════════════════════════════════
    DARK MODE TARGETED OVERRIDES
-   These handle cases not covered by variable remapping above:
-   1. bg-white → dark surface  (--color-white is deliberately NOT remapped)
-   2. text-gray-X → inverted   (gray-800 is dark in light mode, near-white in dark)
-   3. border-gray-300           (not in the remapped surface range)
-   4. Active chips              (bg-gray-800 stays dark; text-white needs dark text)
-   5. Misc adjustments
+   These handle legacy utility classes not covered by variable remapping:
+   1. bg-white → paper card surface
+   2. text-gray-X → inverted dark→light
+   3. border-gray-300 / active chips / status hover surfaces
    ═══════════════════════════════════════════════════════════════════════════ */
 
 /* Legacy bg-white cards and panels use paper in both appearances. */
 .bg-white { background-color: var(--card); }
 .dark .hover\:bg-white:hover { background-color: var(--secondary); }
 
-/* ── Text — flip dark→light ─────────────────────────────────────────────── */
-/* Note: gray-300 is NOT overridden — ImageViewer uses it as light text on dark bg */
+/* ── Text — flip dark→light using palette-aware semantic tokens ─────────── */
 .dark .text-gray-900, .dark .text-gray-800 { color: var(--foreground); }
-.dark .text-gray-700, .dark .text-gray-600 { color: #ded4ca; }
+.dark .text-gray-700, .dark .text-gray-600 { color: var(--secondary-foreground); }
 .dark .text-gray-500, .dark .text-gray-400,
 .dark .placeholder\:text-gray-400::placeholder { color: var(--muted-foreground); }
 
 /* ── Borders not covered by surface variable remapping ──────────────────── */
-.dark .border-gray-300 { border-color: #38383E; }
-.dark .border-gray-800 { border-color: #3A3A40; }
+.dark .border-gray-300 { border-color: var(--border); }
+.dark .border-gray-800 { border-color: var(--border); }
 
 /* ── Hover text ─────────────────────────────────────────────────────────── */
 .dark .hover\:text-gray-800:hover,
@@ -397,30 +475,28 @@ html {
 }
 
 /* ── Active-state chips (bg-gray-800 text-white) ────────────────────────── */
-/* bg-gray-800 stays at its original dark value (not remapped via variable)  */
-/* to avoid breaking ImageViewer. Active chips therefore get a subtle         */
-/* elevation treatment rather than full inversion.                            */
 .dark .bg-gray-800.text-white {
-  background-color: var(--secondary);
-  color: var(--foreground);
-  border-color: var(--border);
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+  border-color: var(--primary);
 }
-/* Standalone bg-gray-800 (ImageViewer hovers) — keep close to original dark */
-.dark .bg-gray-800 { background-color: #2A2A2E; }
+.dark .bg-gray-800 { background-color: var(--secondary); }
 
 /* ── Hover surfaces not covered by variable remapping ───────────────────── */
 .dark .hover\:bg-gray-50:hover,
 .dark .hover\:bg-gray-100:hover { background-color: var(--muted); }
 .dark .hover\:bg-gray-200:hover { background-color: var(--accent); }
-.dark .hover\:bg-red-50:hover   { background-color: #281818; }
+.dark .hover\:bg-red-50:hover   { background-color: var(--color-red-100); }
 .dark .hover\:bg-blue-50:hover { background-color: var(--accent); }
 
-/* ── Red text (class overrides because red-* not remapped for text) ─────── */
-.dark .text-red-400  { color: oklch(0.70 0.22 25); }
-.dark .text-red-500  { color: oklch(0.66 0.22 25); }
-.dark .text-red-600  { color: oklch(0.62 0.22 25); }
-.dark .hover\:text-red-500:hover { color: oklch(0.66 0.22 25); }
-.dark .hover\:text-red-600:hover { color: oklch(0.62 0.22 25); }
+/* ── Red text overrides (palette-aware, WCAG AA+) ───────────────────────── */
+.dark .text-red-400 { color: var(--color-red-400); }
+.dark .text-red-500 { color: var(--color-red-500); }
+.dark .text-red-600 { color: var(--color-red-600); }
+.dark .text-red-700 { color: var(--color-red-700); }
+.dark .hover\:text-red-500:hover { color: var(--color-red-500); }
+.dark .hover\:text-red-600:hover { color: var(--color-red-600); }
+.dark .hover\:text-red-700:hover { color: var(--color-red-700); }
 
 /* ── Shadows ────────────────────────────────────────────────────────────── */
 .dark .shadow-sm  { box-shadow: 0 1px 3px oklch(0 0 0 / 0.50); }
@@ -432,5 +508,5 @@ html {
 .dark .bg-black\/20 { background-color: oklch(0 0 0 / 0.45); }
 
 /* ── Scrollbars ─────────────────────────────────────────────────────────── */
-.dark .overflow-y-auto::-webkit-scrollbar-thumb       { background-color: #3A3A42; }
-.dark .overflow-y-auto::-webkit-scrollbar-thumb:hover { background-color: #4A4A52; }
+.dark .overflow-y-auto::-webkit-scrollbar-thumb       { background-color: var(--border); }
+.dark .overflow-y-auto::-webkit-scrollbar-thumb:hover { background-color: var(--muted-foreground); }

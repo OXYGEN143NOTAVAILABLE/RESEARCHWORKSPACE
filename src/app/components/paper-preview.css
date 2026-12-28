@@ -54,3 +54,31 @@
 ::highlight(paper-comment-anchor) {
   background-color: rgb(230 171 47 / 50%);
 }
+
+.dark ::highlight(paper-comment-anchor) {
+  background-color: rgb(247 201 92 / 32%);
+}
+
+/* Clean print formatting for the unified Google Docs-style viewer */
+@media print {
+  .doc-viewer-chrome,
+  header,
+  aside,
+  nav {
+    display: none !important;
+  }
+
+  .doc-viewer-canvas {
+    overflow: visible !important;
+    height: auto !important;
+    background: transparent !important;
+  }
+
+  .doc-paper-sheet {
+    border: none !important;
+    box-shadow: none !important;
+    max-width: none !important;
+    width: 100% !important;
+    margin: 0 !important;
+  }
+}

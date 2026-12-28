@@ -1,12 +1,13 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { ArrowLeft, ArrowRight, FileText, Link2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, FileText, Link2, Scissors } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useCurrentUser } from '../context/CurrentUser';
 import { useProjects } from '../context/ProjectsContext';
 import { SECTION_TITLES } from '../data/paper';
 import { safeWebUrl, uploadFile, writeKV } from '../utils/api';
 import { completeResearchImport, importStages, type ImportDraft, type ImportSource, type ImportStage } from '../utils/researchImport';
+import { PaperScraperModal, type ScraperSource } from './PaperScraperModal';
 
 const input = 'mt-1.5 block min-h-11 w-full rounded-lg border border-input bg-input-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground';
 const secondary = 'inline-flex min-h-11 items-center gap-2 rounded-lg border border-input px-4 text-sm font-semibold hover:bg-muted';
@@ -26,6 +27,8 @@ export function ImportResearchPage() {
   const [kind, setKind] = useState<'file' | 'link'>('file');
   const [url, setUrl] = useState('');
   const [file, setFile] = useState<File | null>(null);
+  const [extractChapters, setExtractChapters] = useState(true);
+  const [scraperSource, setScraperSource] = useState<ScraperSource | null>(null);
   const [phase, setPhase] = useState('');
   const [prepared, setPrepared] = useState(false);
   const [error, setError] = useState('');
@@ -44,6 +47,18 @@ export function ImportResearchPage() {
       const fileType = file?.name.split('.').pop()?.toUpperCase();
       if (!file?.size || file.size > 20 * 1024 * 1024 || !fileType || !['PDF', 'DOCX', 'PPTX'].includes(fileType)) {
         return showError('Choose a non-empty PDF, DOCX, or PPTX up to 20 MB.');
+      }
+      if (extractChapters && ['PDF', 'DOCX'].includes(fileType)) {
+        setError('');
+        setScraperSource({
+          kind: 'local',
+          file,
+          title: title.trim(),
+          stage: status,
+          completedOn,
+          nextStep: nextStep.trim(),
+        });
+        return;
       }
       source = { kind, file, fileType };
     } else {
@@ -113,10 +128,24 @@ export function ImportResearchPage() {
                 <button key={option.id} type="button" aria-pressed={kind === option.id} onClick={() => { setKind(option.id); setError(''); }} className={`${secondary} ${kind === option.id ? 'border-ring bg-accent text-accent-foreground' : ''}`}><option.Icon className="size-4" aria-hidden="true" />{option.label}</button>
               ))}
             </div>
-            {kind === 'file' ? <label key="file" className="block text-sm font-medium">Existing document
-              <input type="file" accept=".pdf,.docx,.pptx" className={`${input} file:mr-3 file:rounded file:border-0 file:bg-accent file:px-2 file:py-1 file:text-accent-foreground`} onChange={event => setFile(event.target.files?.[0] ?? null)} />
-              <span className="mt-1 block wrap-anywhere font-normal text-muted-foreground">{file ? file.name : 'PDF, DOCX, or PPTX up to 20 MB. Files are stored privately.'}</span>
-            </label> : <label key="link" className="block text-sm font-medium">Existing document URL
+            {kind === 'file' ? <div key="file" className="space-y-3">
+              <label className="block text-sm font-medium">Existing document
+                <input type="file" accept=".pdf,.docx,.pptx" className={`${input} file:mr-3 file:rounded file:border-0 file:bg-accent file:px-2 file:py-1 file:text-accent-foreground`} onChange={event => setFile(event.target.files?.[0] ?? null)} />
+                <span className="mt-1 block wrap-anywhere font-normal text-muted-foreground">{file ? file.name : 'PDF, DOCX, or PPTX up to 20 MB. Files are stored privately.'}</span>
+              </label>
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-border bg-muted/50 px-3 py-2.5 text-sm">
+                <input
+                  type="checkbox"
+                  checked={extractChapters}
+                  onChange={event => setExtractChapters(event.target.checked)}
+                  className="mt-0.5 size-4 accent-primary"
+                />
+                <span className="space-y-0.5">
+                  <span className="block font-semibold text-foreground">Detect and review chapters before importing (PDF &amp; DOCX)</span>
+                  <span className="block text-xs text-muted-foreground">Automatically identifies chapters, IMRaD sections, and references so you can review, rename, merge, or split them while keeping the original file intact.</span>
+                </span>
+              </label>
+            </div> : <label key="link" className="block text-sm font-medium">Existing document URL
               <input type="url" className={input} required value={url} onChange={event => setUrl(event.target.value)} placeholder="https://…" />
               <span className="mt-1 block font-normal text-muted-foreground">The document stays where it is and keeps its original permissions.</span>
             </label>}
@@ -130,10 +159,13 @@ export function ImportResearchPage() {
         <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-4">
           {!phase && <Link to="/projects" className={secondary}>Cancel</Link>}
           <button type="submit" disabled={!!phase} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:bg-muted disabled:text-muted-foreground">
-            {phase ? 'Importing…' : error && attempt.current ? 'Retry import' : 'Import research'}<ArrowRight className="size-4" aria-hidden="true" />
+            {phase ? 'Importing…' : kind === 'file' && extractChapters && file && /\.(?:pdf|docx)$/i.test(file.name) ? (
+              <><Scissors className="size-4" aria-hidden="true" />Extract &amp; review chapters</>
+            ) : error && attempt.current ? 'Retry import' : 'Import research'}<ArrowRight className="size-4" aria-hidden="true" />
           </button>
         </div>
       </form>
+      <PaperScraperModal source={scraperSource} onClose={() => setScraperSource(null)} />
     </main>
   );
 }

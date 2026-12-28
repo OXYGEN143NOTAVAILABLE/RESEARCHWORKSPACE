@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
-import { LayoutGrid, FolderOpen, Library, LogOut, X, ChevronsUpDown, ListChecks, BookOpen } from 'lucide-react';
+import { LayoutGrid, FolderOpen, Library, LogOut, X, ChevronsUpDown, ListChecks, BookOpen, AtSign } from 'lucide-react';
 import { signOut } from '../utils/api';
 import { useCurrentUser } from '../context/CurrentUser';
 import { WorkspaceMark } from './WorkspaceIdentity';
@@ -9,6 +9,7 @@ const NAV_GROUPS = [
   { label: 'Workspace', links: [
     { label: 'Overview', path: '/', icon: LayoutGrid },
     { label: 'Projects', path: '/projects', icon: FolderOpen },
+    { label: 'Mentions', path: '/mentions', icon: AtSign },
     { label: 'Personal Library', path: '/library', icon: Library },
   ] },
   { label: 'Community', links: [

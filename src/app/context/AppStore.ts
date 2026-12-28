@@ -23,7 +23,7 @@ const defaultPaperSections: PaperSection[] = SECTION_TITLES.map((title, index) =
 }));
 
 export const useTasks = (id: number) => useWorkspaceRecord<Task[]>(id ? `tasks:${id}` : null, []);
-export const useResources = (id: number) => useWorkspaceRecord<Resource[]>(`resources:${id}`, []);
+export const useResources = (id: number) => useWorkspaceRecord<Resource[]>(id ? `resources:${id}` : null, []);
 export const useInboxItems = (id: number) => useWorkspaceRecord<InboxItem[]>(`inbox:${id}`, []);
 export const usePaperSections = (id: number) => useWorkspaceRecord<PaperSection[]>(id ? `paper:${id}` : null, defaultPaperSections);
 export const useLibraryItems = () => useWorkspaceRecord<LibraryItem[]>('library:items', []);

@@ -5,6 +5,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2.49.8";
 import * as kv from "./kv_store.tsx";
 import { askResearchAssistant, availableProviders } from "./assistant.ts";
 import { mergeProjectComments } from "./paper-comments.ts";
+import { initialsFromName, matchesMention } from "./collaboration-helpers.ts";
 
 const app = new Hono<{ Variables: { userId: string; email: string; name: string } }>();
 app.use('*', logger(console.log));
@@ -113,7 +114,7 @@ app.get("/make-server-a01f8da9/shared-projects", async c => {
     const members = [...(Array.isArray(project.members) ? project.members : [])];
     for (const person of roster.data ?? []) {
       const name = person.member_name;
-      if (typeof name === "string" && name && !members.some(member => member.name === name)) members.push({ name, initials: name.split(/\s+/).slice(0, 2).map(word => word[0]).join("").toUpperCase() });
+      if (typeof name === "string" && name && !members.some(member => member.name === name)) members.push({ name, initials: initialsFromName(name) });
     }
     return { ...project, members, shared: true };
   }));
@@ -133,16 +134,15 @@ app.get("/make-server-a01f8da9/mentions", async c => {
   ];
   const results = await Promise.all(candidates.map(async candidate => {
     const project = await ownedProject(candidate.owner, candidate.id);
-    if (!project || typeof candidate.name !== "string" || !candidate.name.trim()) return [];
-    const escaped = candidate.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const mention = new RegExp(`(^|\\s)@${escaped}(?=$|[\\s.,!?;:)])`, "iu");
+    const mentionNames = [candidate.name, c.get("name")];
+    if (!project || !mentionNames.some(name => typeof name === "string" && name.trim())) return [];
     const record = await kv.get(`${candidate.owner}:comments:${candidate.id}`);
     if (!record || typeof record !== "object") return [];
     return Object.entries(record).flatMap(([sectionId, threads]) => !Array.isArray(threads) ? [] : threads.flatMap(thread => {
       if (typeof thread?.id !== "string") return [];
       const posts = [thread, ...(Array.isArray(thread.replies) ? thread.replies : [])];
       return posts.flatMap(post =>
-        typeof post?.text === "string" && typeof post.id === "string" && post.authorAccountId && post.authorAccountId !== user && mention.test(post.text)
+        typeof post?.text === "string" && typeof post.id === "string" && post.authorAccountId && post.authorAccountId !== user && matchesMention(post.text, mentionNames)
           ? [{ id: post.id, projectId: Number(candidate.id), title: project.title, sectionId, threadId: thread.id, author: post.author, text: post.text.slice(0, 250), timestamp: post.createdAt || "" }]
           : [],
       );
@@ -362,10 +362,9 @@ app.post("/make-server-a01f8da9/activity/:projectId", async (c) => {
     const access = await projectAccess(c.get("userId"), projectId);
     if (!access) return c.json({ error: "Project unavailable." }, 404);
     const key = `${access.owner}:activity:${projectId}`;
-    const existing: any[] = (await kv.get(key)) ?? [];
     const newEntry = {
       ...entry,
-      ...(access.owner !== c.get("userId") ? { author: c.get("name"), initials: c.get("name").slice(0, 2).toUpperCase() } : {}),
+      ...(access.owner !== c.get("userId") ? { author: c.get("name"), initials: initialsFromName(c.get("name")) } : {}),
       id: Date.now(),
       time: "Just now",
       timestamp: new Date().toLocaleString("en-US", {
@@ -373,7 +372,15 @@ app.post("/make-server-a01f8da9/activity/:projectId", async (c) => {
         hour: "numeric", minute: "2-digit",
       }),
     };
-    await kv.set(key, [newEntry, ...existing].slice(0, 200));
+    const { error } = await storage().rpc("workspace_append_activity", { record_key: key, entry: newEntry, max_entries: 200 });
+    if (error) {
+      if (error.code === "PGRST202" || error.code === "42883") {
+        const existing: unknown[] = (await kv.get(key)) ?? [];
+        await kv.set(key, [newEntry, ...existing].slice(0, 200));
+      } else {
+        return c.json({ error: "Activity could not be recorded." }, 503);
+      }
+    }
     return c.json({ ok: true });
   } catch (e: any) {
     return c.json({ error: e.message }, 500);
@@ -387,6 +394,7 @@ app.get("/make-server-a01f8da9/activity/:projectId", async (c) => {
     const access = await projectAccess(c.get("userId"), projectId);
     if (!access) return c.json({ error: "Project unavailable." }, 404);
     const entries = (await kv.get(`${access.owner}:activity:${projectId}`)) ?? [];
+    c.header("Cache-Control", "no-store");
     return c.json({ entries });
   } catch (e: any) {
     return c.json({ error: e.message }, 500);
