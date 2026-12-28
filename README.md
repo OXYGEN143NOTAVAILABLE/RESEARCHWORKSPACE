@@ -6,15 +6,17 @@ React/Vite frontend (`src/app`), with Supabase Auth and a Supabase Edge Function
 
 Install dependencies with `pnpm install`, then use `pnpm dev` for local development or open the Make preview. Run `pnpm exec tsc --noEmit && pnpm build` before publishing.
 
-Deploy `supabase/functions/server/index.tsx` from Make settings as the `make-server-a01f8da9` Edge Function. The public invocation path is `/functions/v1/make-server-a01f8da9`, matching the app’s internal route prefix; `server` is the source directory, not an extra URL segment. Browser requests send the signed-in user’s bearer token and, for JSON writes, `Content-Type: application/json`. The function must allow preflight for those headers and for `GET` and `PUT`.
+Deploy `supabase/functions/server/index.tsx` from Make settings as the `make-server-a01f8da9` Edge Function, or use `supabase functions deploy make-server-a01f8da9 --project-ref <test-project-ref>` with the checked-in [config](supabase/config.toml). The public invocation path is `/functions/v1/make-server-a01f8da9`, matching the app’s internal route prefix; `server` is the source directory, not an extra URL segment. Browser requests send the signed-in user’s bearer token and, for JSON writes, `Content-Type: application/json`. The function must allow preflight for those headers and for `GET` and `PUT`. With gateway JWT verification enabled, unauthenticated `/health` returning `401` is expected.
 
 There is no seeded account: use **Create account** with a test email and confirm it if required. A successful `/health` response checks routing only; use the signed-in browser smoke test to verify project reads and writes.
 
 The workspace is not a public marketing site. Its built HTML includes `noindex, nofollow`, and the generated `robots.txt` disallows crawling. Neither replaces authentication. If a public landing page is added later, scope indexing, its canonical URL, sitemap, and Search Console to the public site only.
 
-## Explore the sample projects
+## Non-production QA fixtures
 
-Open `/demo/projects` or choose **Explore sample projects** from sign-in or Projects. The demo uses the real workspace screens with fictional projects in planning, active, and completed stages. Open **Your Paper** for sample PDFs and version history, or **Resources** to try the sample file download and link filters. Demo project edits and uploads live in memory until refresh, and do not touch Supabase or the signed-in workspace. Live account settings and Commons publishing are not available in the demo. Test live authentication and storage separately.
+Create and confirm a dedicated account with a `research-qa+` email prefix. In the **non-production** Supabase SQL Editor, open [`supabase/qa/seed_workspace.sql`](supabase/qa/seed_workspace.sql), replace its placeholder with that exact account email, and run it manually. It appends three `[QA]` projects with paper links, tasks, resources, inbox notes, and activity under that account only; it neither resets projects nor grants anyone additional access. This is not a migration or an app feature. Upload your own synthetic PDF through the signed-in UI to verify private files. Existing metadata-only library entries must be re-uploaded if you need the file contents.
+
+For local policy and seed checks, use the PGlite setup in the [Commons guide](guidelines/Research-Commons.md) and run `node --test tests/research-commons-db.test.mjs tests/qa-seed-db.test.mjs` with `COMMONS_TEST_PGLITE` set. Check the live test database separately and use a second account for the isolation checks below.
 
 ## Smoke test
 

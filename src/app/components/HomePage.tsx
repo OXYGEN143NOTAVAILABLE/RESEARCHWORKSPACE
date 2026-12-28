@@ -11,15 +11,14 @@ import { ResearchProject } from '../data/projects';
 import { useProjects } from '../context/ProjectsContext';
 import { useCurrentUser } from '../context/CurrentUser';
 import { Task } from '../data/tasks';
-import { ActivityType } from '../data/activity';
 import { usePaperSections } from '../context/AppStore';
 import { toast } from 'sonner';
-import { getActivity, readKV, type ActivityEntry } from '../utils/api';
+import { getActivity, readKV, type ActivityEntry, type ActivityType } from '../utils/api';
 import { useAuth } from '../context/AuthContext';
 import { PaperIllustration } from './WorkspaceIdentity';
 import { paperVersionLabel } from '../data/paper';
 import { ProjectLoadState } from './ProjectLoadState';
-import { formatProjectProgress } from '../utils/projectProgress';
+import { displayProjectProgress, formatProjectProgress } from '../utils/projectProgress';
 
 // ─── helpers ────────────────────────────────────────────────────────────────
 
@@ -53,7 +52,7 @@ const PRIORITY_DOT: Record<string, string> = {
   Low:    'bg-gray-300',
 };
 
-const ACTIVITY_ICON: Record<ActivityType, { bg: string; icon: React.ReactNode }> = {
+const ACTIVITY_ICON: Partial<Record<ActivityType, { bg: string; icon: React.ReactNode }>> & { comment: { bg: string; icon: React.ReactNode } } = {
   upload:   { bg: 'bg-blue-50',   icon: <Upload className="w-3 h-3 text-blue-500" /> },
   task:     { bg: 'bg-green-50',  icon: <CheckCircle2 className="w-3 h-3 text-green-500" /> },
   resource: { bg: 'bg-indigo-50', icon: <BookOpen className="w-3 h-3 text-indigo-500" /> },
@@ -385,6 +384,7 @@ function MyProjects({
         {myProjects.map(proj => {
           const tasks = taskMap[proj.id] ?? [];
           const done = tasks.filter(t => t.status === 'Completed').length;
+          const progress = displayProjectProgress(proj);
 
           return (
             <button
@@ -402,8 +402,8 @@ function MyProjects({
                   </span>
                 </div>
                 <div className="flex items-center gap-2 mt-1">
-                  {proj.progress != null && <div className="h-1 max-w-[80px] flex-1 overflow-hidden rounded-full bg-muted">
-                    <div className="h-full rounded-full bg-primary" style={{ width: `${proj.progress}%` }} />
+                  {progress != null && <div className="h-1 max-w-[80px] flex-1 overflow-hidden rounded-full bg-muted">
+                    <div className="h-full rounded-full bg-primary" style={{ width: `${progress}%` }} />
                   </div>}
                   <span className="text-sm text-muted-foreground">{formatProjectProgress(proj)}</span>
                   {tasks.length > 0 && (
@@ -424,26 +424,35 @@ function MyProjects({
 function TeamActivity({ myProjects }: { myProjects: ResearchProject[]; currentUserName: string }) {
   const navigate = useNavigate();
   const [feed, setFeed] = useState<(ActivityEntry & { projectId: number })[]>([]);
+  const [feedState, setFeedState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
+    const { signal } = controller;
     setFeed([]);
-    void Promise.all(myProjects.map(async project =>
-      (await getActivity(project.id)).map(entry => ({ ...entry, projectId: project.id })),
+    setFeedState('loading');
+    void Promise.allSettled(myProjects.map(async project =>
+      (await getActivity(project.id, signal)).map(entry => ({ ...entry, projectId: project.id })),
     )).then(result => {
-      if (active) setFeed(result.flat().sort((a, b) => b.id - a.id).slice(0, 6));
+      if (signal.aborted) return;
+      setFeed(result.flatMap(entry => entry.status === 'fulfilled' ? entry.value : []).sort((a, b) => b.id - a.id).slice(0, 6));
+      setFeedState(result.some(entry => entry.status === 'rejected') ? 'error' : 'ready');
     });
-    return () => { active = false; };
-  }, [myProjects]);
+    return () => controller.abort();
+  }, [myProjects, attempt]);
 
   return (
     <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden">
       <PanelHeader icon={Activity} title="Recent Project Activity" />
 
-      {feed.length === 0 ? (
+      {feedState === 'error' && <div className="space-y-1 p-4 text-sm"><p role="alert">Some project activity couldn’t be loaded.</p><button type="button" className="min-h-11 rounded-lg border border-input px-3 hover:bg-muted" onClick={() => setAttempt(value => value + 1)}>Retry</button></div>}
+      {feedState === 'loading' && <p role="status" className="p-4 text-sm text-muted-foreground">Loading recent activity…</p>}
+      {feedState === 'ready' && feed.length === 0 && (
         <div className="py-8 text-center">
           <p className="text-sm text-gray-600">No recent project activity.</p>
         </div>
-      ) : (
+      )}
+      {feed.length > 0 && (
         <div className="divide-y divide-gray-50">
           {feed.map((entry, i) => {
             const cfg = ACTIVITY_ICON[entry.type] ?? ACTIVITY_ICON.comment;
@@ -462,7 +471,7 @@ function TeamActivity({ myProjects }: { myProjects: ResearchProject[]; currentUs
                     {' '}{entry.action}
                     {entry.detail && <span className="text-gray-500"> · {entry.detail}</span>}
                   </p>
-                  <time dateTime={new Date(entry.id).toISOString()} className="text-xs text-gray-600 mt-0.5">{new Date(entry.id).toLocaleString()}</time>
+                  <p className="mt-0.5 text-sm text-muted-foreground">{entry.timestamp}</p>
                 </div>
               </button>
             );

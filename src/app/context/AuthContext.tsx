@@ -1,7 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import type { User, Session } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
-import { demoOwner, isDemoWorkspace } from '../features/demo/mode';
 
 interface AuthContextValue {
   user: User | null;
@@ -15,24 +14,6 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  if (isDemoWorkspace) {
-    return <AuthContext.Provider value={demoAuth}>{children}</AuthContext.Provider>;
-  }
-  return <LiveAuthProvider>{children}</LiveAuthProvider>;
-}
-
-const demoAuth: AuthContextValue = {
-  user: {
-    id: demoOwner.id, aud: 'demo', app_metadata: {}, user_metadata: { full_name: demoOwner.name },
-    created_at: '2026-01-01T00:00:00Z',
-  },
-  session: null, loading: false,
-  signIn: async () => ({ error: 'Sign-in is disabled in the demo.' }),
-  signUp: async () => ({ error: 'Account creation is disabled in the demo.', confirmed: false }),
-  signOut: async () => { window.location.assign('/'); },
-};
-
-function LiveAuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);

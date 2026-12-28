@@ -42,46 +42,14 @@ export function computeProjectProgress(input: {
   const taskRatio = totalTasks > 0 ? completedTasks / totalTasks : 0;
 
   if (input.imported) {
-    if (filledSections > 0 && totalTasks > 0) {
-      const progress = Math.round((sectionRatio * 0.5 + taskRatio * 0.5) * 100);
-      return {
-        progress,
-        label: `${progress}%`,
-        detail: `${filledSections}/${totalSections} sections · ${completedTasks}/${totalTasks} tasks`,
-        filledSections,
-        totalSections,
-        completedTasks,
-        totalTasks,
-      };
-    }
-    if (totalTasks > 0) {
-      const progress = Math.round(taskRatio * 100);
-      return {
-        progress,
-        label: `${progress}%`,
-        detail: `${completedTasks}/${totalTasks} tasks`,
-        filledSections,
-        totalSections,
-        completedTasks,
-        totalTasks,
-      };
-    }
-    if (filledSections > 0) {
-      const progress = Math.round(sectionRatio * 100);
-      return {
-        progress,
-        label: `${progress}%`,
-        detail: `${filledSections}/${totalSections} sections`,
-        filledSections,
-        totalSections,
-        completedTasks,
-        totalTasks,
-      };
-    }
+    const tracked = [
+      filledSections > 0 && `${filledSections}/${totalSections} tracked sections`,
+      totalTasks > 0 && `${completedTasks}/${totalTasks} tasks complete`,
+    ].filter(Boolean);
     return {
       progress: null,
       label: 'Imported baseline',
-      detail: 'Imported baseline',
+      detail: tracked.join(' · '),
       filledSections,
       totalSections,
       completedTasks,
@@ -136,7 +104,14 @@ export function computeProjectProgress(input: {
   };
 }
 
-export function formatProjectProgress(project: { progress: number | null; imported?: unknown }): string {
-  if (project.progress != null) return `${project.progress}%`;
-  return project.imported ? 'Imported baseline' : '0%';
+type ProgressDisplayProject = { progress: number | null; imported?: unknown; status?: ResearchProject['status'] };
+
+export function displayProjectProgress(project: ProgressDisplayProject): number | null {
+  if (project.status === 'Completed') return 100;
+  return project.imported ? null : project.progress;
+}
+
+export function formatProjectProgress(project: ProgressDisplayProject): string {
+  const progress = displayProjectProgress(project);
+  return progress == null ? (project.imported ? 'Imported baseline' : '0%') : `${progress}%`;
 }

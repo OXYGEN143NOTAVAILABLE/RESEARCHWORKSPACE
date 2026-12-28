@@ -4,7 +4,6 @@ import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { PaperIllustration, WorkspaceMark } from './WorkspaceIdentity';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
-import { demoPath } from '../features/demo/mode';
 
 type Mode = 'signin' | 'signup' | 'forgot';
 const fieldClass = 'min-h-12 w-full rounded-lg border border-input bg-input-background px-3.5 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
@@ -99,7 +98,6 @@ export function LoginPage() {
             <p className="mb-2 text-sm font-semibold text-accent-foreground">Your research workspace</p>
             <h1 className="font-serif text-4xl leading-tight tracking-tight">{signupSuccess || resetSent ? 'Check your inbox' : mode === 'signup' ? 'Create your account' : mode === 'forgot' ? 'Reset your password' : 'Welcome back'}</h1>
             {mode === 'signin' && <p className="mt-2 text-sm text-muted-foreground">Sign in to pick up where you left off.</p>}
-            {mode === 'signin' && <a href={`${demoPath}/projects`} className={`${linkClass} -ml-2 mt-1 underline`}>Explore sample projects without an account</a>}
           </div>
         <div className="rounded-2xl border border-border bg-card p-5 sm:p-7">
           {/* Tab switcher — hidden on forgot */}
@@ -263,7 +261,7 @@ export function LoginPage() {
                     type="button"
                     onClick={() => setShowPassword(v => !v)}
                     className="absolute right-0.5 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-md text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
-                    aria-label="Show password" aria-pressed={showPassword}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>

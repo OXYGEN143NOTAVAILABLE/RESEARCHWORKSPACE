@@ -16,6 +16,7 @@ export interface LibraryItem {
   url?: string;
   domain?: string;
   fileName?: string;
+  fileId?: string;
   fileType?: string;
   why?: string;
   tags: string[];

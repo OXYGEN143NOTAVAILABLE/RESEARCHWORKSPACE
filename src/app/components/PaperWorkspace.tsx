@@ -481,7 +481,7 @@ function UploadedSectionView({ version, title }: { version: PaperVersion; title:
         {address && <a className="inline-flex min-h-11 items-center gap-2 rounded-md px-2 text-sm font-medium text-accent-foreground hover:bg-accent" href={address} download={`research-document.${fileType?.toLowerCase() || 'pdf'}`}>Download file <Download className="size-4" /></a>}
       </div>
       {address && fileType === 'PDF' ? (
-        <iframe title={`${title} PDF preview`} src={address} className="h-[calc(100dvh-10rem)] min-h-80 w-full rounded-b-xl bg-muted" referrerPolicy="no-referrer" />
+        <iframe title={`${title} PDF preview`} src={address} className="block h-[calc(100dvh-10rem)] min-h-80 w-full max-w-full rounded-b-xl bg-muted" referrerPolicy="no-referrer" />
       ) : (
         <div className="p-5 text-sm text-gray-700" role="status">
           {address ? 'Download this file to open it in your document viewer. In-app preview is available for PDFs.' : result.failed ? 'This file could not be opened.' : fileId ? 'Loading document…' : 'This version has no private file available. Upload a replacement from the Paper tab.'}
@@ -503,7 +503,12 @@ export function PaperWorkspace() {
   const project = projects.find(p => p.id === Number(id));
   const [sections, , paperStatus] = usePaperSections(project?.id ?? 0);
   const section = sections.find(s => s.id === sectionId);
-  const currentVersion = section?.versions[0];
+  const [versionChoice, setVersionChoice] = useState<{ sectionKey: string; versionNumber: number }>();
+  const sectionKey = `${id}:${sectionId}`;
+  const latestVersion = section?.versions[0];
+  const currentVersion = (versionChoice?.sectionKey === sectionKey
+    ? section?.versions.find(version => version.versionNumber === versionChoice.versionNumber)
+    : undefined) ?? latestVersion;
   const isExternal = currentVersion?.type === 'link';
 
   const [commentsBySection, saveComments] = usePaperComments(id ?? '');
@@ -534,6 +539,7 @@ export function PaperWorkspace() {
   // Reset state when section changes
   useEffect(() => {
     setActiveThreadId(null);
+    setVersionChoice(undefined);
   }, [id, sectionId]);
 
   const handleResolve = (threadId: string) => {
@@ -634,8 +640,15 @@ export function PaperWorkspace() {
           </aside>
 
         {/* Center — Document */}
-        <main hidden={!documentVisible} className="min-w-0 flex-1 overflow-y-auto">
+        <main hidden={!documentVisible} className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
           <div className="mx-auto w-full max-w-6xl px-2 py-4 sm:px-6">
+            {section.versions.length > 1 && currentVersion && <label className="mb-4 flex flex-wrap items-center gap-2 text-sm font-semibold">
+              Paper version
+              <select value={currentVersion.versionNumber} onChange={event => setVersionChoice({ sectionKey, versionNumber: Number(event.target.value) })}
+                className="min-h-11 max-w-full rounded-lg border border-input bg-input-background px-3 text-sm">
+                {section.versions.map((version, index) => <option key={version.versionNumber} value={version.versionNumber}>{paperVersionLabel(version)}{index === 0 ? ' (current)' : ''}</option>)}
+              </select>
+            </label>}
 
             {/* Empty section */}
             {!currentVersion && (

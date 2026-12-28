@@ -59,7 +59,7 @@ test('regular project calculates progress from sections, tasks, or both', () => 
   assert.equal(done.label, '100%');
 });
 
-test('imported project stays honest until chapters or tasks exist', () => {
+test('imported project shows tracked work without inferring manuscript completion', () => {
   const baselineOnly = computeProjectProgress({
     status: 'Active',
     imported: importedMeta,
@@ -68,16 +68,16 @@ test('imported project stays honest until chapters or tasks exist', () => {
   });
   assert.equal(baselineOnly.progress, null);
   assert.equal(baselineOnly.label, 'Imported baseline');
-  assert.equal(baselineOnly.detail, 'Imported baseline');
+  assert.equal(baselineOnly.detail, '');
 
   const withTasks = computeProjectProgress({
     status: 'Active',
     imported: importedMeta,
     sections: makeSections(0, 9, true),
-    tasks: makeTasks(1, 2),
+    tasks: makeTasks(1, 1),
   });
-  assert.equal(withTasks.progress, 50);
-  assert.equal(withTasks.detail, '1/2 tasks');
+  assert.equal(withTasks.progress, null);
+  assert.equal(withTasks.detail, '1/1 tasks complete');
 
   const withChapters = computeProjectProgress({
     status: 'Active',
@@ -85,8 +85,8 @@ test('imported project stays honest until chapters or tasks exist', () => {
     sections: makeSections(3, 9, true),
     tasks: [],
   });
-  assert.equal(withChapters.progress, 33);
-  assert.equal(withChapters.detail, '3/9 sections');
+  assert.equal(withChapters.progress, null);
+  assert.equal(withChapters.detail, '3/9 tracked sections');
 
   const withBoth = computeProjectProgress({
     status: 'Active',
@@ -94,8 +94,8 @@ test('imported project stays honest until chapters or tasks exist', () => {
     sections: makeSections(3, 9, true),
     tasks: makeTasks(1, 2),
   });
-  assert.equal(withBoth.progress, 42);
-  assert.equal(withBoth.detail, '3/9 sections · 1/2 tasks');
+  assert.equal(withBoth.progress, null);
+  assert.equal(withBoth.detail, '3/9 tracked sections · 1/2 tasks complete');
 
   const completed = computeProjectProgress({
     status: 'Completed',
@@ -110,5 +110,7 @@ test('imported project stays honest until chapters or tasks exist', () => {
 test('formatProjectProgress labels null progress clearly', () => {
   assert.equal(formatProjectProgress({ progress: 42 }), '42%');
   assert.equal(formatProjectProgress({ progress: null, imported: importedMeta }), 'Imported baseline');
+  assert.equal(formatProjectProgress({ progress: 100, imported: importedMeta, status: 'Active' }), 'Imported baseline');
+  assert.equal(formatProjectProgress({ progress: null, imported: importedMeta, status: 'Completed' }), '100%');
   assert.equal(formatProjectProgress({ progress: null }), '0%');
 });

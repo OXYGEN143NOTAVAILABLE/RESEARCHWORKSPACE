@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Task, TaskStatus } from '../data/tasks';
 import { useTasks } from '../context/AppStore';
 import { useCurrentUser } from '../context/CurrentUser';
-import { logActivity } from '../utils/api';
+import { recordActivity as logActivity } from '../utils/api';
 
 const STATUS_FILTERS: Array<{ key: TaskStatus | ''; label: string }> = [
   { key: '',           label: 'All' },
@@ -226,6 +226,7 @@ export function TasksTab({ projectId }: { projectId: number }) {
                 <label className="text-[11px] text-gray-400 font-medium">Due</label>
                 <input
                   type="date"
+                  aria-label="Task due date"
                   value={newTask.due}
                   onChange={e => setNewTask(p => ({ ...p, due: e.target.value }))}
                   className="text-xs px-2 py-1 border border-gray-200 rounded-lg bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-700"

@@ -21,7 +21,7 @@ Library items are scoped to the account rather than a single project so research
 
 - Lazy route `/library` → `PersonalLibrary` (`src/app/routes.ts:31`).
 - State hooks: `useLibraryItems()` (`library:items`, default `[]`) and `useLibraryCategories()` (`library:categories`, default `defaultCategories`) (`src/app/context/AppStore.ts:29-30`).
-- `QuickSaveBar` supports `link` and `file` entries (`src/app/components/PersonalLibrary.tsx:73-120`); file entries capture metadata (`fileName`, `fileType`) locally rather than calling `/files`.
+- `QuickSaveBar` saves links or uploads PDF, DOCX, and PPTX through the private `/files` endpoint. New file records store an opaque `fileId`; legacy metadata-only entries remain visible but cannot download. The item menu links or unlinks the item from account-owned projects without copying it.
 - Color styles map over `CatColorKey` (`blue`, `violet`, `green`, `teal`, `amber`, `rose`, `slate`) (`src/app/components/PersonalLibrary.tsx:21-35`).
 
 Citations: `src/app/routes.ts:31`, `src/app/context/AppStore.ts:29-30`, `src/app/components/PersonalLibrary.tsx:21-120`
@@ -36,7 +36,7 @@ Citations: `src/app/routes.ts:31`, `src/app/context/AppStore.ts:29-30`, `src/app
 ## If you change this
 
 - **Hits:** `PersonalLibrary`, `src/app/data/library.ts`, and `workspaceKey()` allowlist if the `library:*` key pattern changes
-- **Does not hit:** `paper:${id}` versions or `research-private-uploads` private file downloads
+- **Also check:** the shared private `/files` routes if changing upload or download behavior. Linking a library item does not modify `paper:${id}` or `resources:${id}`.
 
 ## Surfaces
 

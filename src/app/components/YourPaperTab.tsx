@@ -7,8 +7,7 @@ import { PaperSection, PaperVersion, paperVersionLabel } from '../data/paper';
 import { usePaperSections } from '../context/AppStore';
 import { AddVersionModal } from './AddVersionModal';
 import { useCurrentUser } from '../context/CurrentUser';
-import { logActivity, safeWebUrl } from '../utils/api';
-import { isDemoWorkspace } from '../features/demo/mode';
+import { recordActivity as logActivity, safeWebUrl } from '../utils/api';
 
 interface YourPaperTabProps {
   projectId: number;
@@ -238,7 +237,7 @@ export function YourPaperTab({ projectId }: YourPaperTabProps) {
           {filled} of {sections.length} sections have content
         </p>
         <div className="flex flex-wrap gap-2">
-          {!isDemoWorkspace && <Link to="/commons/publish" className="inline-flex min-h-11 items-center rounded-lg border border-input px-3 text-sm font-semibold text-foreground hover:bg-muted">Publish a public link</Link>}
+          <Link to="/commons/publish" className="inline-flex min-h-11 items-center rounded-lg border border-input px-3 text-sm font-semibold text-foreground hover:bg-muted">Publish a public link</Link>
           <button
             onClick={() => {
               const first = sections.find(s => s.versions.length === 0) ?? sections[0];

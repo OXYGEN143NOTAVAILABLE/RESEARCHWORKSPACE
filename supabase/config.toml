@@ -1,0 +1,5 @@
+project_id = "research-workspace"
+
+[functions.make-server-a01f8da9]
+verify_jwt = true
+entrypoint = "./functions/server/index.tsx"

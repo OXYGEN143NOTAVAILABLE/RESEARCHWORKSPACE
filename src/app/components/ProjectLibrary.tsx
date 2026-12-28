@@ -8,8 +8,7 @@ import { ProjectLoadState } from './ProjectLoadState';
 import { ResearchProject } from '../data/projects';
 import { useProjects } from '../context/ProjectsContext';
 import { useCurrentUser } from '../context/CurrentUser';
-import { demoPath, isDemoWorkspace } from '../features/demo/mode';
-import { formatProjectProgress } from '../utils/projectProgress';
+import { displayProjectProgress, formatProjectProgress } from '../utils/projectProgress';
 
 const statusFilters = [
   { key: '', label: 'All' },
@@ -27,6 +26,7 @@ const statusColors: Record<string, string> = {
 };
 
 function ProjectRow({ project }: { project: ResearchProject }) {
+  const progress = displayProjectProgress(project);
   return (
     <Link
       to={`/project/${project.id}`}
@@ -46,9 +46,9 @@ function ProjectRow({ project }: { project: ResearchProject }) {
       </div>
 
       {/* Progress */}
-      {project.progress == null ? <span className="hidden text-sm text-muted-foreground sm:block">{formatProjectProgress(project)}</span> : <div className="hidden sm:flex flex-col items-end gap-1 flex-none w-20">
+      {progress == null ? <span className="hidden text-sm text-muted-foreground sm:block">{formatProjectProgress(project)}</span> : <div className="hidden sm:flex flex-col items-end gap-1 flex-none w-20">
         <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-          <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${project.progress}%` }} />
+          <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${progress}%` }} />
         </div>
         <span className="text-sm text-muted-foreground">{formatProjectProgress(project)}</span>
       </div>}
@@ -132,7 +132,7 @@ export function ProjectLibrary() {
       if (sortBy === 'oldest') return a.id - b.id;
       if (sortBy === 'az') return a.title.localeCompare(b.title);
       if (sortBy === 'za') return b.title.localeCompare(a.title);
-      if (sortBy === 'progress') return (b.progress ?? -1) - (a.progress ?? -1);
+      if (sortBy === 'progress') return (displayProjectProgress(b) ?? -1) - (displayProjectProgress(a) ?? -1);
       return 0;
     });
     return result;
@@ -174,7 +174,6 @@ export function ProjectLibrary() {
             <p className="mt-2 text-sm text-gray-700">Find a project or create one to start organizing your research.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {!isDemoWorkspace && <a href={`${demoPath}/projects`} className="inline-flex min-h-11 items-center rounded-lg border border-input bg-card px-4 text-sm font-semibold hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">Explore sample projects</a>}
             {(projectList.length > 0 || status === 'error') && <Link to="/projects/import" className="inline-flex min-h-11 items-center rounded-lg border border-input bg-card px-4 text-sm font-semibold hover:bg-muted">Bring in existing research</Link>}
             {/* View toggle */}
             {status === 'ready' && projectList.length > 0 && <div role="group" aria-label="Project ownership" className="flex gap-1 rounded-xl bg-muted p-1">

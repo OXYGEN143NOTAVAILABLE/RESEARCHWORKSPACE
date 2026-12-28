@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react';
-import { Upload, CheckCircle2, Link2, UserPlus, Tag, MessageSquare } from 'lucide-react';
-import { activityByProject, ActivityEntry, ActivityType } from '../data/activity';
-import { getActivity, ActivityEntry as LiveEntry } from '../utils/api';
+import React, { useState } from 'react';
+import { Upload, CheckCircle2, Link2, UserPlus, Tag, MessageSquare, Inbox } from 'lucide-react';
+import type { ActivityEntry, ActivityType } from '../utils/api';
+import type { useProjectActivity } from '../context/useProjectActivity';
 
 const TYPE_FILTERS: Array<{ key: ActivityType | ''; label: string }> = [
   { key: '',         label: 'All' },
@@ -11,6 +11,7 @@ const TYPE_FILTERS: Array<{ key: ActivityType | ''; label: string }> = [
   { key: 'comment',  label: 'Comments' },
   { key: 'member',   label: 'Members' },
   { key: 'status',   label: 'Status' },
+  { key: 'inbox',    label: 'Inbox' },
 ];
 
 const typeConfig: Record<ActivityType, {
@@ -24,6 +25,7 @@ const typeConfig: Record<ActivityType, {
   member:   { icon: <UserPlus className="w-3.5 h-3.5" />,      bg: 'bg-purple-50 text-purple-500', verb: 'member' },
   status:   { icon: <Tag className="w-3.5 h-3.5" />,           bg: 'bg-amber-50 text-amber-500', verb: 'status' },
   comment:  { icon: <MessageSquare className="w-3.5 h-3.5" />, bg: 'bg-gray-100 text-gray-500',  verb: 'commented' },
+  inbox:    { icon: <Inbox className="size-4" />, bg: 'bg-accent text-accent-foreground', verb: 'added to Inbox' },
 };
 
 function groupByDate(entries: ActivityEntry[]): Array<{ label: string; items: ActivityEntry[] }> {
@@ -37,7 +39,7 @@ function groupByDate(entries: ActivityEntry[]): Array<{ label: string; items: Ac
 }
 
 function ActivityRow({ entry }: { entry: ActivityEntry }) {
-  const cfg = typeConfig[entry.type];
+  const cfg = typeConfig[entry.type] ?? typeConfig.status;
 
   return (
     <div className="flex items-start gap-3 py-3">
@@ -68,15 +70,18 @@ function ActivityRow({ entry }: { entry: ActivityEntry }) {
   );
 }
 
-export function ActivityTab({ projectId }: { projectId: number }) {
-  const [liveEntries, setLiveEntries] = useState<any[]>([]);
+export function ActivityLoadState({ status, retry }: Pick<ReturnType<typeof useProjectActivity>, 'status' | 'retry'>) {
+  if (status === 'ready') return null;
+  return <div className="space-y-2 rounded-xl border border-border bg-card p-4 text-sm text-foreground">
+    {status === 'loading'
+      ? <p role="status">Loading project activity…</p>
+      : <><p role="alert">Couldn’t load project activity.</p><button type="button" onClick={retry} className="min-h-11 rounded-lg border border-input px-3 font-semibold hover:bg-muted">Retry</button></>}
+  </div>;
+}
+
+export function ActivityTab({ entries: all, status, retry }: ReturnType<typeof useProjectActivity>) {
   const [filterType, setFilterType] = useState<ActivityType | ''>('');
-
-  useEffect(() => {
-    getActivity(projectId).then(setLiveEntries);
-  }, [projectId]);
-
-  const all = [...liveEntries, ...(activityByProject[projectId] ?? [])];
+  if (status !== 'ready') return <ActivityLoadState status={status} retry={retry} />;
 
   const filtered = filterType ? all.filter(e => e.type === filterType) : all;
   const groups = groupByDate(filtered);
@@ -98,12 +103,13 @@ export function ActivityTab({ projectId }: { projectId: number }) {
             <button
               key={key}
               onClick={() => setFilterType(isActive && key !== '' ? '' : key as ActivityType | '')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-all border whitespace-nowrap ${
-                isActive ? 'bg-gray-800 text-white border-gray-800' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
+              aria-pressed={isActive}
+              className={`min-h-11 px-3 rounded-xl text-sm font-medium border whitespace-nowrap ${
+                isActive ? 'bg-primary text-primary-foreground border-primary' : 'bg-card text-foreground border-border hover:bg-muted'
               }`}
             >
               {label}
-              <span className={`ml-1.5 text-[10px] ${isActive ? 'opacity-70' : 'text-gray-400'}`}>{count}</span>
+              <span className="ml-1.5">{count}</span>
             </button>
           );
         })}
@@ -132,7 +138,8 @@ export function ActivityTab({ projectId }: { projectId: number }) {
           <div className="w-12 h-12 rounded-xl bg-gray-100 flex items-center justify-center mb-4">
             <CheckCircle2 className="w-5 h-5 text-gray-400" />
           </div>
-          <p className="font-medium text-gray-700 mb-1">No activity yet</p>
+          <p className="font-medium text-foreground mb-1">{filterType ? 'No activity of this type' : 'No activity yet'}</p>
+          {filterType && <button type="button" className="min-h-11 rounded-lg px-3 text-sm font-semibold hover:bg-muted" onClick={() => setFilterType('')}>Clear filter</button>}
           <p className="text-sm text-gray-400 max-w-xs">Activity from uploads, tasks, and team actions will appear here.</p>
         </div>
       )}

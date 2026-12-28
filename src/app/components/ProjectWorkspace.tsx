@@ -10,13 +10,13 @@ import { toast } from 'sonner';
 import { YourPaperTab } from './YourPaperTab';
 import { ResourcesTab } from './ResourcesTab';
 import { TasksTab } from './TasksTab';
-import { ActivityTab } from './ActivityTab';
+import { ActivityLoadState, ActivityTab } from './ActivityTab';
 import { InboxTab } from './InboxTab';
 import { useProjects } from '../context/ProjectsContext';
 import { usePaperComments, usePaperSections, useTasks } from '../context/AppStore';
-import { getActivity } from '../utils/api';
+import { useProjectActivity } from '../context/useProjectActivity';
 import { paperVersionLabel } from '../data/paper';
-import { computeProjectProgress } from '../utils/projectProgress';
+import { computeProjectProgress, displayProjectProgress } from '../utils/projectProgress';
 
 const navTabs = [
   { key: 'overview',  label: 'Overview',   icon: LayoutGrid },
@@ -50,17 +50,13 @@ const activityTypeDot: Record<string, string> = {
   comment:  'bg-pink-400',
 };
 
-function OverviewTab({ projectId, onTabChange }: { projectId: number; onTabChange: (tab: string) => void }) {
+function OverviewTab({ projectId, onTabChange, feed }: { projectId: number; onTabChange: (tab: string) => void; feed: ReturnType<typeof useProjectActivity> }) {
   const navigate = useNavigate();
   const { projects } = useProjects();
 
-  const [sections] = usePaperSections(projectId);
-  const [allTasks] = useTasks(projectId);
-  const [activity, setActivity] = useState<any[]>([]);
-
-  useEffect(() => {
-    getActivity(projectId).then(entries => setActivity(entries.slice(0, 4)));
-  }, [projectId]);
+  const [sections, , sectionsStatus, retrySections] = usePaperSections(projectId);
+  const [allTasks, , tasksStatus] = useTasks(projectId);
+  const activity = feed.entries.slice(0, 4);
 
   const filledSections = sections.filter(s => s.versions.length > 0);
   const continueSection = [...filledSections].reverse()[0] ?? null;
@@ -79,8 +75,8 @@ function OverviewTab({ projectId, onTabChange }: { projectId: number; onTabChang
       {/* Stats row */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {[
-          { label: 'Sections filled', value: `${filledSections.length}/${sections.length}`, color: 'text-blue-600' },
-          { label: 'Tasks done',      value: `${doneTasks}/${totalTasks}`,                  color: 'text-green-600' },
+          { label: 'Sections filled', value: sectionsStatus === 'ready' ? `${filledSections.length}/${sections.length}` : '—', color: 'text-blue-600' },
+          { label: 'Tasks done',      value: tasksStatus === 'ready' ? `${doneTasks}/${totalTasks}` : '—', color: 'text-green-600' },
           { label: 'Open comments',   value: String(openComments),                           color: 'text-amber-600' },
           { label: 'Team members',    value: String(projects.find(p => p.id === projectId)?.members.length ?? 0), color: 'text-indigo-600' },
         ].map(stat => (
@@ -128,7 +124,14 @@ function OverviewTab({ projectId, onTabChange }: { projectId: number; onTabChang
               View all <ChevronRight className="w-3 h-3" />
             </button>
           </div>
-          {filledSections.length === 0 ? (
+          {sectionsStatus !== 'ready' ? (
+            <div className="space-y-2 px-4 py-4 text-sm text-muted-foreground">
+              {sectionsStatus === 'loading' ? <p role="status">Loading sections…</p> : <>
+                <p role="alert">Couldn’t load paper sections.</p>
+                <button type="button" onClick={() => void retrySections().catch(() => {})} className="min-h-11 rounded-lg border border-input px-3 hover:bg-muted">Retry</button>
+              </>}
+            </div>
+          ) : filledSections.length === 0 ? (
             <div className="px-4 py-8 text-center">
               <p className="text-xs text-gray-400">No sections uploaded yet.</p>
               <button onClick={() => onTabChange('paper')} className="mt-2 text-xs text-blue-600 hover:underline">Go to Paper tab →</button>
@@ -199,6 +202,8 @@ function OverviewTab({ projectId, onTabChange }: { projectId: number; onTabChang
           </button>
         </div>
         <div className="divide-y divide-gray-50">
+          {feed.status !== 'ready' && <div className="p-3"><ActivityLoadState {...feed} /></div>}
+          {feed.status === 'ready' && !activity.length && <p className="px-4 py-5 text-sm text-muted-foreground">No recent project activity.</p>}
           {activity.map(item => (
             <div key={item.id} className="flex items-center gap-3 px-4 py-3">
               <div className={`w-1.5 h-1.5 rounded-full flex-none ${activityTypeDot[item.type] ?? 'bg-gray-300'}`} />
@@ -236,6 +241,7 @@ export function ProjectWorkspace() {
 
   const projectId = Number(id) || 0;
   const project = projects.find(p => p.id === Number(id));
+  const activityFeed = useProjectActivity(projectId, !!project && (activeTab === 'overview' || activeTab === 'activity'));
   const otherProjects = projects.filter(p => p.id !== project?.id);
   const [sections, , sectionsStatus] = usePaperSections(projectId);
   const [tasks, , tasksStatus] = useTasks(projectId);
@@ -273,7 +279,9 @@ export function ProjectWorkspace() {
     void updateProject(project.id, {
       progress: derived.progress,
       taskStats: { total: derived.totalTasks, completed: derived.completedTasks },
-    }).catch(() => {});
+    }).catch(() => {
+      if (lastSyncedProgress.current === syncKey) lastSyncedProgress.current = null;
+    });
   }, [project, derived, progressReady, updateProject]);
 
   if (!project) {
@@ -353,7 +361,7 @@ export function ProjectWorkspace() {
           {/* Progress + members */}
           <div className="flex flex-wrap items-center gap-3 flex-none">
             {(() => {
-              const displayProgress = progressReady ? (derived?.progress ?? null) : project.progress;
+              const displayProgress = displayProjectProgress(progressReady ? { ...project, progress: derived?.progress ?? null } : project);
               const detailText = progressReady
                 ? (derived?.detail ?? project.currentMilestone)
                 : (project.progress == null && !project.imported ? 'Syncing…' : project.currentMilestone);
@@ -378,7 +386,7 @@ export function ProjectWorkspace() {
                       {project.imported ? 'Imported baseline' : detailText}
                     </span>
                   )}
-                  <span className="text-xs text-muted-foreground">{detailText}</span>
+                  {detailText && (displayProgress != null || project.imported) && <span className="text-sm text-muted-foreground">{detailText}</span>}
                 </div>
               );
             })()}
@@ -449,11 +457,11 @@ export function ProjectWorkspace() {
         </nav>
 
         {/* Tab content */}
-        {activeTab === 'overview'  && <OverviewTab projectId={project.id} onTabChange={setActiveTab} />}
+        {activeTab === 'overview'  && <OverviewTab projectId={project.id} onTabChange={setActiveTab} feed={activityFeed} />}
         {activeTab === 'paper'     && <YourPaperTab projectId={project.id} />}
         {activeTab === 'resources' && <ResourcesTab key={project.id} projectId={project.id} />}
         {activeTab === 'tasks'     && <TasksTab projectId={project.id} />}
-        {activeTab === 'activity'  && <ActivityTab projectId={project.id} />}
+        {activeTab === 'activity'  && <ActivityTab key={project.id} {...activityFeed} />}
         {activeTab === 'inbox'     && <InboxTab projectId={project.id} />}
       </main>
     </div>

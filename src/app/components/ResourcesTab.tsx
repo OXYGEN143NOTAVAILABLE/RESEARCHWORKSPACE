@@ -7,7 +7,7 @@ import { RESOURCE_CATEGORIES, Resource } from '../data/resources';
 import { useResources } from '../context/AppStore';
 import { useCurrentUser } from '../context/CurrentUser';
 import { useAuth } from '../context/AuthContext';
-import { getFile, logActivity, safeWebUrl, uploadFile } from '../utils/api';
+import { downloadPrivateFile, recordActivity as logActivity, safeWebUrl, uploadFile } from '../utils/api';
 import { saveResourceFile, type ResourceUploadDraft } from '../utils/resourceUpload';
 import { ReferenceChecker, type ReviewedLink } from './ReferenceChecker';
 
@@ -40,15 +40,7 @@ function ResourceRow({ resource, query = '' }: { resource: Resource; query?: str
     setDownloading(true);
     setDownloadError('');
     try {
-      const blob = await getFile(resource.fileId);
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = resource.fileName || `research-file.${resource.fileType?.toLowerCase() ?? 'bin'}`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      await downloadPrivateFile(resource.fileId, resource.fileName || `research-file.${resource.fileType?.toLowerCase() ?? 'bin'}`);
     } catch {
       setDownloadError('Couldn’t download the file. Try again.');
     } finally {
