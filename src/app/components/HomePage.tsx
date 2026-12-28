@@ -328,7 +328,7 @@ function SectionMap({ project }: { project: ResearchProject }) {
       {status === 'loading' ? <p role="status" className="p-4 text-sm text-muted-foreground">Loading paper sections…</p> : status === 'error' ? (
         <div className="space-y-3 p-4"><p className="text-sm text-muted-foreground">Couldn’t load paper sections.</p><button className={secondaryClass} onClick={() => void reload().catch(() => {})}>Retry sections</button></div>
       ) : <div className="p-4">
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-3 gap-2 @min-[30rem]/paper:grid-cols-[repeat(auto-fit,minmax(5.25rem,1fr))]">
           {sections.map(section => {
             const filled = section.versions.length > 0;
             const current = section.versions[0];
@@ -340,7 +340,7 @@ function SectionMap({ project }: { project: ResearchProject }) {
                 onClick={() => navigate(filled ? `/project/${project.id}/paper/${section.id}` : `/project/${project.id}?tab=paper`)}
                 aria-label={`${section.title}, ${filled ? `version ${current.versionNumber}` : 'no version yet'}`}
                 title={section.title}
-                className="flex min-h-16 flex-col items-start justify-center gap-1 rounded-lg border border-border bg-card p-2 text-left hover:border-ring hover:bg-muted"
+                className="flex min-h-12 min-w-0 flex-col items-start justify-center gap-0.5 rounded-lg border border-border bg-card px-2 py-1.5 text-left hover:border-ring hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
               >
                 <span className="wrap-anywhere text-sm font-semibold leading-tight text-foreground">{label}</span>
                 <span className={`rounded px-1 text-xs ${filled ? 'bg-accent text-accent-foreground' : 'bg-muted text-muted-foreground'}`}>{filled ? `v${current.versionNumber}` : 'Empty'}</span>
@@ -569,21 +569,15 @@ export function HomePage() {
             paperPct={paperPct}
           />
 
-          {/* Two-column layout */}
-          <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(260px,0.67fr)]">
-
-            {/* ── Left ── */}
-            <div className="space-y-5">
+          <div className="@container grid grid-cols-1 items-start gap-4">
+            <div className="grid min-w-0 grid-cols-1 items-start gap-4 @min-[48rem]:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
               <OpenTasks tasks={allMyTasks} projectMap={projectMap} status={taskStatus} onRetry={() => { setTaskLoad(undefined); setTaskRetry(count => count + 1); }} />
-            </div>
-
-            {/* ── Right ── */}
-            <div className="space-y-5">
-              {activeProject && <SectionMap project={activeProject} />}
               <MyProjects myProjects={myProjects} taskMap={taskMap} />
+            </div>
+            <div className={`grid min-w-0 grid-cols-1 items-start gap-4 ${activeProject ? '@min-[48rem]:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]' : ''}`}>
+              {activeProject && <div className="@container/paper min-w-0"><SectionMap project={activeProject} /></div>}
               <TeamActivity myProjects={myProjects} currentUserName={currentUser.name} />
             </div>
-
           </div>
           </>}
           <ResearchTools />
