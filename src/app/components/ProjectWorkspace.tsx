@@ -4,9 +4,8 @@ import {
   Users, FileText, CheckSquare, Link2,
   Activity, Clock, ChevronRight, LayoutGrid, Circle,
   CheckCircle2, AlertCircle, Eye, ChevronDown, FolderOpen, Inbox,
-  BookOpen, X, Trash2,
+  Trash2,
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
 import { toast } from 'sonner';
 import { YourPaperTab } from './YourPaperTab';
 import { ResourcesTab } from './ResourcesTab';
@@ -17,6 +16,7 @@ import { useProjects } from '../context/ProjectsContext';
 import { usePaperComments, usePaperSections, useTasks } from '../context/AppStore';
 import { getActivity } from '../utils/api';
 import { paperVersionLabel } from '../data/paper';
+import { computeProjectProgress } from '../utils/projectProgress';
 
 const navTabs = [
   { key: 'overview',  label: 'Overview',   icon: LayoutGrid },
@@ -230,21 +230,51 @@ export function ProjectWorkspace() {
     return next;
   });
   const [switcherOpen, setSwitcherOpen] = useState(false);
-  const [resourcesOpen, setResourcesOpen] = useState(false);
-  const [editingProgress, setEditingProgress] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState(false);
   const switcherRef = useRef<HTMLDivElement>(null);
+  const lastSyncedProgress = useRef<string | null>(null);
 
+  const projectId = Number(id) || 0;
   const project = projects.find(p => p.id === Number(id));
   const otherProjects = projects.filter(p => p.id !== project?.id);
+  const [sections, , sectionsStatus] = usePaperSections(projectId);
+  const [tasks, , tasksStatus] = useTasks(projectId);
+  const derived = project ? computeProjectProgress({ status: project.status, imported: project.imported, sections, tasks }) : null;
+  const progressReady = sectionsStatus === 'ready' && tasksStatus === 'ready';
 
   useEffect(() => {
     function handler(e: MouseEvent) {
       if (switcherRef.current && !switcherRef.current.contains(e.target as Node)) setSwitcherOpen(false);
     }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === 'Escape') setSwitcherOpen(false);
+    }
     document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', handler);
+      document.removeEventListener('keydown', onKey);
+    };
   }, []);
+
+  useEffect(() => {
+    if (!project || !derived || !progressReady) return;
+    const syncKey = `${project.id}:${derived.progress}:${derived.completedTasks}/${derived.totalTasks}`;
+    if (lastSyncedProgress.current === syncKey) return;
+    const needsUpdate =
+      derived.progress !== project.progress ||
+      project.taskStats.total !== derived.totalTasks ||
+      project.taskStats.completed !== derived.completedTasks;
+    if (!needsUpdate) {
+      lastSyncedProgress.current = syncKey;
+      return;
+    }
+    lastSyncedProgress.current = syncKey;
+    void updateProject(project.id, {
+      progress: derived.progress,
+      taskStats: { total: derived.totalTasks, completed: derived.completedTasks },
+    }).catch(() => {});
+  }, [project, derived, progressReady, updateProject]);
 
   if (!project) {
     return (
@@ -269,9 +299,10 @@ export function ProjectWorkspace() {
           <div className="flex items-center gap-1.5 text-sm flex-none min-w-0">
             <button
               onClick={() => navigate('/projects')}
-              className="flex items-center gap-1 text-gray-400 hover:text-gray-700 transition-colors"
+              aria-label="Back to Projects"
+              className="flex min-h-11 items-center gap-1 rounded-md px-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
             >
-              <FolderOpen className="w-3.5 h-3.5" />
+              <FolderOpen className="w-3.5 h-3.5" aria-hidden="true" />
               <span className="hidden sm:inline">Projects</span>
             </button>
             <ChevronRight className="w-3.5 h-3.5 text-gray-300" />
@@ -285,14 +316,14 @@ export function ProjectWorkspace() {
                 <ChevronDown className={`w-3.5 h-3.5 text-gray-400 flex-none transition-transform duration-150 ${switcherOpen ? 'rotate-180' : ''}`} />
               </button>
               {switcherOpen && (
-                <div className="absolute left-0 top-full mt-2 w-72 bg-white rounded-xl shadow-lg border border-gray-200 py-1.5 z-50 overflow-hidden">
-                  <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest px-3 pt-1 pb-2">Switch project</p>
+                <div className="absolute left-0 top-full z-50 mt-2 w-72 overflow-hidden rounded-xl border border-border bg-card py-1.5 shadow-lg">
+                  <p className="px-3 pb-2 pt-1 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Switch project</p>
                   {otherProjects.map(p => {
                     return (
                       <button
                         key={p.id}
                         onClick={() => { navigate(`/project/${p.id}`); setSwitcherOpen(false); }}
-                        className="w-full flex items-center gap-3 px-3 py-2.5 hover:bg-gray-50 transition-colors text-left"
+                        className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-muted"
                       >
                         <div className="flex size-8 flex-none items-center justify-center rounded-lg bg-accent">
                           <span className="text-xs font-semibold text-accent-foreground">
@@ -300,8 +331,8 @@ export function ProjectWorkspace() {
                           </span>
                         </div>
                         <div className="min-w-0 flex-1">
-                          <p className="text-sm text-gray-800 font-medium truncate">{p.title}</p>
-                          <p className="text-[10px] text-gray-400">{p.field} · {p.status}</p>
+                          <p className="truncate text-sm font-medium text-foreground">{p.title}</p>
+                          <p className="text-[10px] text-muted-foreground">{p.field} · {p.status}</p>
                         </div>
                       </button>
                     );
@@ -319,50 +350,38 @@ export function ProjectWorkspace() {
 
           <div className="flex-1" />
 
-          {/* Resources panel toggle */}
-          <button
-            onClick={() => setResourcesOpen(p => !p)}
-            title="Browse resources"
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors flex-none ${
-              resourcesOpen
-                ? 'bg-indigo-100 text-indigo-700'
-                : 'bg-gray-100 text-gray-500 hover:bg-gray-200 hover:text-gray-700'
-            }`}
-          >
-            <BookOpen className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Resources</span>
-          </button>
-
           {/* Progress + members */}
-          <div className="flex items-center gap-3 flex-none">
-            <div className="hidden flex-col items-end gap-1 sm:flex">
-              {editingProgress ? (
-                <div className="flex items-center gap-2">
-                  <input
-                    type="range" min={0} max={100} step={5}
-                    aria-label="Project progress"
-                    value={project.progress ?? 0}
-                    onChange={e => void updateProject(project.id, { progress: Number(e.target.value) }).catch(() => {})}
-                    onBlur={() => setEditingProgress(false)}
-                    autoFocus
-                    className="w-20 accent-indigo-600"
-                  />
-                  <span className="text-sm text-muted-foreground">{project.progress == null ? 'Not set' : `${project.progress}%`}</span>
+          <div className="flex flex-wrap items-center gap-3 flex-none">
+            {(() => {
+              const displayProgress = progressReady ? (derived?.progress ?? null) : project.progress;
+              const detailText = progressReady
+                ? (derived?.detail ?? project.currentMilestone)
+                : (project.progress == null && !project.imported ? 'Syncing…' : project.currentMilestone);
+              return (
+                <div className="flex flex-col items-start gap-0.5 sm:items-end">
+                  {displayProgress != null ? (
+                    <div className="flex items-center gap-2">
+                      <div
+                        role="progressbar"
+                        aria-valuenow={displayProgress}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-label="Project progress"
+                        className="h-1.5 w-20 overflow-hidden rounded-full bg-muted"
+                      >
+                        <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${displayProgress}%` }} />
+                      </div>
+                      <span className="text-sm font-medium text-muted-foreground">{displayProgress}%</span>
+                    </div>
+                  ) : (
+                    <span className="inline-flex items-center rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                      {project.imported ? 'Imported baseline' : detailText}
+                    </span>
+                  )}
+                  <span className="text-xs text-muted-foreground">{detailText}</span>
                 </div>
-              ) : (
-                <button
-                  onClick={() => setEditingProgress(true)}
-                  className="flex min-h-11 items-center gap-2 rounded-md hover:bg-muted"
-                  title="Click to edit progress"
-                >
-                  {project.progress != null && <div className="w-20 h-1.5 bg-gray-100 rounded-full overflow-hidden">
-                    <div className="h-full rounded-full bg-primary" style={{ width: `${project.progress}%` }} />
-                  </div>}
-                  <span className="text-sm font-medium text-muted-foreground">{project.progress == null ? 'Set progress' : `${project.progress}%`}</span>
-                </button>
-              )}
-              <span className="text-[10px] text-gray-400">{project.currentMilestone}</span>
-            </div>
+              );
+            })()}
             <div className="flex -space-x-1.5">
               {project.members.slice(0, 5).map(m => (
                 <div key={m.name} title={m.name} className="w-7 h-7 rounded-full bg-indigo-100 border-2 border-white flex items-center justify-center">
@@ -378,21 +397,22 @@ export function ProjectWorkspace() {
             {project.id > 1_000_000 && (
               <div className="relative">
                 {deleteConfirm ? (
-                  <div className="flex items-center gap-1.5 bg-red-50 border border-red-200 rounded-lg px-2 py-1">
-                    <span className="text-xs text-red-600 font-medium">Delete?</span>
+                  <div className="flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-2 py-1">
+                    <span className="text-xs font-medium text-red-600">Delete?</span>
                     <button
                       onClick={() => { void deleteProject(project.id).then(() => { navigate('/projects'); toast.success('Project deleted'); }).catch(() => {}); }}
-                      className="text-xs font-semibold text-red-600 hover:text-red-700"
+                      className="min-h-8 px-1.5 text-xs font-semibold text-red-600 hover:text-red-700"
                     >Yes</button>
-                    <button onClick={() => setDeleteConfirm(false)} className="text-xs text-gray-400 hover:text-gray-600">No</button>
+                    <button onClick={() => setDeleteConfirm(false)} className="min-h-8 px-1.5 text-xs text-gray-500 hover:text-gray-700">No</button>
                   </div>
                 ) : (
                   <button
                     onClick={() => setDeleteConfirm(true)}
-                    className="p-1.5 text-gray-300 hover:text-red-400 hover:bg-red-50 rounded-lg transition-colors"
+                    aria-label="Delete project"
                     title="Delete project"
+                    className="grid size-11 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-red-50 hover:text-red-500 focus-visible:outline-2 focus-visible:outline-ring"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    <Trash2 className="size-4" aria-hidden="true" />
                   </button>
                 )}
               </div>
@@ -436,54 +456,6 @@ export function ProjectWorkspace() {
         {activeTab === 'activity'  && <ActivityTab projectId={project.id} />}
         {activeTab === 'inbox'     && <InboxTab projectId={project.id} />}
       </main>
-
-      {/* Resources side panel — backdrop */}
-      <AnimatePresence>
-        {resourcesOpen && (
-          <motion.div
-            key="resources-backdrop"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.15 }}
-            onClick={() => setResourcesOpen(false)}
-            className="fixed inset-0 bg-black/10 z-30"
-          />
-        )}
-      </AnimatePresence>
-
-      {/* Resources side panel — drawer */}
-      <AnimatePresence>
-        {resourcesOpen && (
-          <motion.div
-            key="resources-panel"
-            initial={{ x: 380 }}
-            animate={{ x: 0 }}
-            exit={{ x: 380 }}
-            transition={{ type: 'spring', damping: 28, stiffness: 300 }}
-            className="fixed right-0 top-14 bottom-0 z-40 flex w-full max-w-[360px] flex-col border-l border-gray-200 bg-white shadow-xl"
-          >
-            {/* Panel header */}
-            <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100 flex-none">
-              <div className="flex items-center gap-2 min-w-0">
-                <BookOpen className="w-3.5 h-3.5 text-gray-400 flex-none" />
-                <p className="text-sm font-semibold text-gray-800">Resources</p>
-                <span className="text-[11px] text-gray-400 truncate hidden sm:block">— {project.title}</span>
-              </div>
-              <button
-                onClick={() => setResourcesOpen(false)}
-                className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400 transition-colors flex-none ml-2"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-            {/* Panel content — scrollable */}
-            <div className="flex-1 overflow-y-auto">
-              <ResourcesTab key={project.id} projectId={project.id} />
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
     </div>
   );
 }

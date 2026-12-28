@@ -19,6 +19,7 @@ import { useAuth } from '../context/AuthContext';
 import { PaperIllustration } from './WorkspaceIdentity';
 import { paperVersionLabel } from '../data/paper';
 import { ProjectLoadState } from './ProjectLoadState';
+import { formatProjectProgress } from '../utils/projectProgress';
 
 // ─── helpers ────────────────────────────────────────────────────────────────
 
@@ -401,10 +402,10 @@ function MyProjects({
                   </span>
                 </div>
                 <div className="flex items-center gap-2 mt-1">
-                  {proj.progress != null && <div className="flex-1 h-1 bg-gray-100 rounded-full overflow-hidden max-w-[80px]">
-                    <div className="h-full bg-blue-400 rounded-full" style={{ width: `${proj.progress}%` }} />
+                  {proj.progress != null && <div className="h-1 max-w-[80px] flex-1 overflow-hidden rounded-full bg-muted">
+                    <div className="h-full rounded-full bg-primary" style={{ width: `${proj.progress}%` }} />
                   </div>}
-                  <span className="text-sm text-muted-foreground">{proj.progress == null ? 'Progress not set' : `${proj.progress}%`}</span>
+                  <span className="text-sm text-muted-foreground">{formatProjectProgress(proj)}</span>
                   {tasks.length > 0 && (
                     <span className="text-[10px] text-gray-400">· {done}/{tasks.length} tasks</span>
                   )}

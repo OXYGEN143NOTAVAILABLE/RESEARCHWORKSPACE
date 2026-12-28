@@ -9,6 +9,7 @@ import { ResearchProject } from '../data/projects';
 import { useProjects } from '../context/ProjectsContext';
 import { useCurrentUser } from '../context/CurrentUser';
 import { demoPath, isDemoWorkspace } from '../features/demo/mode';
+import { formatProjectProgress } from '../utils/projectProgress';
 
 const statusFilters = [
   { key: '', label: 'All' },
@@ -45,11 +46,11 @@ function ProjectRow({ project }: { project: ResearchProject }) {
       </div>
 
       {/* Progress */}
-      {project.progress == null ? <span className="hidden text-sm text-muted-foreground sm:block">Progress not set</span> : <div className="hidden sm:flex flex-col items-end gap-1 flex-none w-20">
-        <div className="w-full h-1.5 bg-gray-100 rounded-full overflow-hidden">
+      {project.progress == null ? <span className="hidden text-sm text-muted-foreground sm:block">{formatProjectProgress(project)}</span> : <div className="hidden sm:flex flex-col items-end gap-1 flex-none w-20">
+        <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
           <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${project.progress}%` }} />
         </div>
-        <span className="text-sm text-muted-foreground">{project.progress}%</span>
+        <span className="text-sm text-muted-foreground">{formatProjectProgress(project)}</span>
       </div>}
 
       {/* Members */}
