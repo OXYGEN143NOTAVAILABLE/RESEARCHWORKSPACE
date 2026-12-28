@@ -43,12 +43,14 @@ export function useAppearance() {
   return { appearance, setAppearance };
 }
 
-export function AppearanceSettings({ appearance, setAppearance }: ReturnType<typeof useAppearance>) {
+export function AppearanceSettings({ appearance, setAppearance, placement = 'header' }: ReturnType<typeof useAppearance> & { placement?: 'header' | 'sidebar' }) {
   return (
     <Dialog.Root>
       <Dialog.Trigger asChild>
-        <button type="button" className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium hover:bg-accent" aria-label="Workspace settings">
-          <Settings className="size-4" aria-hidden="true" /><span className="hidden sm:inline">Settings</span>
+        <button type="button" className={`flex min-h-11 items-center rounded-lg px-3 text-sm focus-visible:outline-2 ${
+          placement === 'sidebar' ? 'w-full gap-3 text-left hover:bg-sidebar-accent focus-visible:outline-sidebar-ring' : 'gap-2 font-medium hover:bg-accent focus-visible:outline-ring'
+        }`}>
+          <Settings className="size-4 shrink-0" aria-hidden="true" /> Appearance
         </button>
       </Dialog.Trigger>
       <Dialog.Portal>

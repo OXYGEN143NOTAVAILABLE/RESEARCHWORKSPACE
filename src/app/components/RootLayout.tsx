@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Outlet, useLocation, useMatch, useNavigate } from 'react-router';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Toaster } from './ui/sonner';
-import { Sidebar } from './Sidebar';
+import { Sidebar, workspaceAreaLabel } from './Sidebar';
 import { Menu, PanelLeft } from 'lucide-react';
 import { MotionConfig } from 'motion/react';
 import { ProjectsProvider } from '../context/ProjectsContext';
@@ -18,7 +18,7 @@ export function RootLayout() {
   const { user, loading } = useAuth();
   const { pathname } = useLocation();
   const isReading = !!useMatch('/project/:id/paper/:sectionId');
-  const activeArea = pathname.startsWith('/project') ? 'Projects' : pathname.startsWith('/commons') ? 'Research Commons' : pathname === '/reference-checker' ? 'Reference Checker' : pathname.startsWith('/library') ? 'Library' : 'Overview';
+  const activeArea = workspaceAreaLabel(pathname);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -45,7 +45,7 @@ export function RootLayout() {
     <div className="min-h-screen bg-background">
       <a href="#workspace-content" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-60 focus:rounded-md focus:bg-card focus:p-3 focus:text-foreground">Skip to workspace content</a>
       {!isReading && desktopSidebar && <aside id="desktop-workspace-sidebar" className="fixed inset-y-0 left-0 z-40 hidden w-60 lg:block" aria-label="Workspace sidebar">
-        <Sidebar onProfile={() => setProfileOpen(true)} />
+        <Sidebar onProfile={() => setProfileOpen(true)} appearanceSettings={<AppearanceSettings {...appearance} placement="sidebar" />} />
       </aside>}
       {!isReading && <Dialog.Root open={sidebarOpen} onOpenChange={setSidebarOpen}>
         <header className={`fixed inset-x-0 top-0 z-40 flex h-14 items-center gap-3 border-b border-border bg-card px-3 sm:px-6 ${desktopSidebar ? 'lg:left-60' : ''}`}>
@@ -56,14 +56,18 @@ export function RootLayout() {
             <PanelLeft className="size-5" />
           </button>
           <span className="mr-auto truncate text-sm font-semibold text-foreground">{activeArea}</span>
-          <AppearanceSettings {...appearance} />
+          {!desktopSidebar && <div className="hidden lg:block"><AppearanceSettings {...appearance} /></div>}
         </header>
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
           <Dialog.Content className="fixed inset-y-0 left-0 z-50 w-72 max-w-[calc(100%-2rem)]">
             <Dialog.Title className="sr-only">Workspace navigation</Dialog.Title>
-            <Dialog.Description className="sr-only">Open a workspace destination, including Projects and Research Commons.</Dialog.Description>
-            <Sidebar onClose={() => setSidebarOpen(false)} onProfile={() => { setSidebarOpen(false); setProfileOpen(true); }} />
+            <Dialog.Description className="sr-only">Browse workspace, community, and tool links, or open settings.</Dialog.Description>
+            <Sidebar
+              onClose={() => setSidebarOpen(false)}
+              onProfile={() => { setSidebarOpen(false); setProfileOpen(true); }}
+              appearanceSettings={<AppearanceSettings {...appearance} placement="sidebar" />}
+            />
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>}

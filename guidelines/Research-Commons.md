@@ -13,7 +13,7 @@ The first release is link-only and visible to signed-in members. A publication i
 
 - `src/app/features/commons/model.ts`: metadata types, labels, permalink validation, and citation rendering.
 - `src/app/features/commons/repository.ts`: the only feature module that talks to Supabase. The route pages depend on this module rather than calling tables directly.
-- `src/app/features/commons/routes.ts` and the three route pages: routing, discovery, and forms. The workspace integrates the feature through its route list, sidebar, header label, and opt-in **Publish a public link** entry point. These hooks can be removed without changing project storage.
+- `src/app/features/commons/routes.ts` and the three route pages: routing, discovery, and forms. The workspace integrates the feature through its route list, the sidebar’s **Community** group, and the opt-in **Publish a public link** entry point. The header label follows the sidebar configuration. These hooks can be removed without changing project storage.
 - The migration owns the Commons tables, constraints, grants, indexes, and row-level security. Use a new migration for database changes after deployment. If publication fields or reuse options change, update both the frontend model and database constraints.
 
 Run `node --test tests/research-commons.test.mjs` for link and citation checks. To test database policies without production credentials, install `@electric-sql/pglite@0.6.4` in a temporary directory and run `COMMONS_TEST_PGLITE=/absolute/path/to/node_modules/@electric-sql/pglite/dist/index.js node --test tests/research-commons-db.test.mjs`. The database test runs the actual migration with simulated Supabase roles; still run the two-account smoke test against the target deployment.
