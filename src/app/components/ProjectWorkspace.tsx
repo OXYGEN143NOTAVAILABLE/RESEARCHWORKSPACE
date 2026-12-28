@@ -431,7 +431,7 @@ export function ProjectWorkspace() {
         {/* Tab content */}
         {activeTab === 'overview'  && <OverviewTab projectId={project.id} onTabChange={setActiveTab} />}
         {activeTab === 'paper'     && <YourPaperTab projectId={project.id} />}
-        {activeTab === 'resources' && <ResourcesTab projectId={project.id} />}
+        {activeTab === 'resources' && <ResourcesTab key={project.id} projectId={project.id} />}
         {activeTab === 'tasks'     && <TasksTab projectId={project.id} />}
         {activeTab === 'activity'  && <ActivityTab projectId={project.id} />}
         {activeTab === 'inbox'     && <InboxTab projectId={project.id} />}
@@ -479,7 +479,7 @@ export function ProjectWorkspace() {
             </div>
             {/* Panel content — scrollable */}
             <div className="flex-1 overflow-y-auto">
-              <ResourcesTab projectId={project.id} />
+              <ResourcesTab key={project.id} projectId={project.id} />
             </div>
           </motion.div>
         )}
