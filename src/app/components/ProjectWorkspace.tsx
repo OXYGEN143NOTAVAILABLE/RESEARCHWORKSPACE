@@ -16,6 +16,7 @@ import { usePaperComments, usePaperSections, useTasks } from '../context/AppStor
 import { useProjectActivity } from '../context/useProjectActivity';
 import { paperVersionLabel } from '../data/paper';
 import { computeProjectProgress, displayProjectProgress } from '../utils/projectProgress';
+import { ProjectTeam } from './PaperTeamActions';
 
 const navTabs = [
   { key: 'overview',  label: 'Overview',   icon: LayoutGrid },
@@ -215,7 +216,7 @@ function OverviewTab({ projectId, memberCount, feed }: { projectId: number; memb
 export function ProjectWorkspace() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { projects, updateProject, deleteProject, status, reload } = useProjects();
+  const { projects, updateProject, addProjectMember, deleteProject, status, reload } = useProjects();
   const [searchParams] = useSearchParams();
   const tabFromUrl = searchParams.get('tab');
   const activeTab = navTabs.some(tab => tab.key === tabFromUrl) ? tabFromUrl : 'overview';
@@ -382,9 +383,7 @@ export function ProjectWorkspace() {
                 </div>
               ))}
             </div>
-            <span className="hidden sm:flex items-center gap-1 text-xs text-gray-400">
-              <Users className="w-3 h-3" />{project.members.length}
-            </span>
+            <ProjectTeam key={project.id} project={project} onAdd={member => addProjectMember(project.id, member)} />
 
             {/* Delete — only user-created projects (id > 1_000_000) */}
             {project.id > 1_000_000 && (

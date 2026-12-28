@@ -1,18 +1,22 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router';
+import { Link, useParams, useNavigate, useSearchParams } from 'react-router';
 import {
   ArrowLeft, ChevronRight, ChevronLeft, ExternalLink, MessageSquare,
-  CheckCircle2, Plus, Send, FileText, Link2, PanelLeft, Download,
+  CheckCircle2, Plus, FileText, Link2, PanelLeft, Download, ListPlus,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useProjects } from '../context/ProjectsContext';
 import { PaperSection, PaperVersion, paperVersionLabel } from '../data/paper';
-import { usePaperComments, usePaperSections } from '../context/AppStore';
+import { usePaperComments, usePaperSections, useTasks } from '../context/AppStore';
 import { useCurrentUser } from '../context/CurrentUser';
 import type { DocParagraph } from '../data/documentContent';
 import type { CommentThread, CommentReply } from '../data/comments';
-import { getFile, safeWebUrl } from '../utils/api';
+import { getFile, recordActivity, safeWebUrl } from '../utils/api';
 import { DocxPreview, PdfPreview, PreviewMessage, readerControl } from './PaperFilePreview';
+import { MentionComposer, PaperTaskDialog, type PaperTaskDraft } from './PaperTeamActions';
+import type { ProjectMember } from '../data/projects';
+import type { Task } from '../data/tasks';
+import { addPaperTask } from '../utils/paperTasks';
 
 // ─── text highlight renderer ─────────────────────────────────────────────────
 
@@ -169,22 +173,20 @@ function CommentCard({
   onSelect,
   onResolve,
   onAddReply,
+  members,
+  onMakeTask,
+  taskUrl,
 }: {
   thread: CommentThread;
   isActive: boolean;
   onSelect: () => void;
   onResolve: (id: string) => void;
-  onAddReply: (id: string, text: string) => void;
+  onAddReply: (id: string, text: string) => Promise<void>;
+  members: ProjectMember[];
+  onMakeTask: () => void;
+  taskUrl?: string;
 }) {
   const [replyOpen, setReplyOpen] = useState(false);
-  const [replyText, setReplyText] = useState('');
-
-  const handleReply = () => {
-    if (!replyText.trim()) return;
-    onAddReply(thread.id, replyText.trim());
-    setReplyText('');
-    setReplyOpen(false);
-  };
 
   return (
     <div
@@ -229,7 +231,7 @@ function CommentCard({
           </div>
         </div>
 
-        <p className="text-xs text-gray-700 leading-relaxed">{thread.text}</p>
+        <p className="whitespace-pre-wrap wrap-anywhere text-sm leading-relaxed text-foreground">{thread.text}</p>
         <p className="text-[10px] text-gray-400 mt-1">{thread.timestamp}</p>
 
         {/* Replies */}
@@ -242,7 +244,7 @@ function CommentCard({
                 </div>
                 <div className="flex-1 min-w-0">
                   <span className="text-[10px] font-semibold text-gray-700">{reply.author.split(' ')[0]}</span>
-                  <p className="text-[11px] text-gray-600 leading-relaxed mt-0.5">{reply.text}</p>
+                  <p className="mt-0.5 whitespace-pre-wrap wrap-anywhere text-sm leading-relaxed text-foreground">{reply.text}</p>
                   <p className="text-[9px] text-gray-400 mt-0.5">{reply.timestamp}</p>
                 </div>
               </div>
@@ -251,34 +253,18 @@ function CommentCard({
         )}
 
         {/* Reply toggle */}
-        {!thread.resolved && (
-          <button
-            onClick={e => { e.stopPropagation(); setReplyOpen(p => !p); }}
-            className="mt-2 text-[10px] text-blue-600 hover:text-blue-700 transition-colors"
-          >
-            {replyOpen ? 'Cancel' : `Reply${thread.replies.length > 0 ? ` (${thread.replies.length})` : ''}`}
-          </button>
-        )}
+        <div className="mt-2 flex flex-wrap gap-1 border-t border-border pt-1">
+          {!thread.resolved && !replyOpen && <button type="button" className={readerControl} onClick={e => { e.stopPropagation(); setReplyOpen(true); }}>Reply</button>}
+          {taskUrl ? <Link to={taskUrl} className={readerControl}>View task</Link>
+            : <button type="button" className={readerControl} onClick={e => { e.stopPropagation(); onMakeTask(); }}><ListPlus className="size-4" aria-hidden="true" /> Create task</button>}
+        </div>
       </div>
 
       {/* Reply form */}
       {replyOpen && !thread.resolved && (
         <div className="px-3 pb-3 border-t border-gray-100 pt-2" onClick={e => e.stopPropagation()}>
-          <textarea
-            value={replyText}
-            onChange={e => setReplyText(e.target.value)}
-            placeholder="Write a reply…"
-            rows={2}
-            className="w-full text-xs border border-gray-200 rounded-lg p-2 resize-none focus:outline-none focus:ring-2 focus:ring-blue-500 bg-gray-50"
-            autoFocus
-          />
-          <button
-            onClick={handleReply}
-            disabled={!replyText.trim()}
-            className="mt-1.5 flex items-center gap-1 text-[10px] font-medium text-white bg-blue-600 px-2.5 py-1.5 rounded-lg hover:bg-blue-700 disabled:opacity-40 transition-colors"
-          >
-            <Send className="w-2.5 h-2.5" /> Send
-          </button>
+          <MentionComposer label="Write a reply" submitLabel="Send reply" members={members}
+            onSubmit={text => onAddReply(thread.id, text)} onCancel={() => setReplyOpen(false)} />
         </div>
       )}
     </div>
@@ -294,33 +280,31 @@ function CommentsPanel({
   onResolve,
   onAddReply,
   onAddComment,
+  members,
+  onMakeTask,
+  taskUrl,
 }: {
   threads: CommentThread[];
   activeId: string | null;
   onSelect: (id: string) => void;
   onResolve: (id: string) => void;
-  onAddReply: (threadId: string, text: string) => void;
-  onAddComment: (text: string) => void;
+  onAddReply: (threadId: string, text: string) => Promise<void>;
+  onAddComment: (text: string) => Promise<void>;
+  members: ProjectMember[];
+  onMakeTask: (thread: CommentThread) => void;
+  taskUrl: (commentId: string) => string | undefined;
 }) {
-  const [newText, setNewText] = useState('');
   const [isAdding, setIsAdding] = useState(false);
   const activeRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (activeId && activeRef.current) {
-      activeRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      activeRef.current.scrollIntoView({ block: 'nearest' });
     }
-  }, [activeId]);
+  }, [activeId, threads]);
 
   const open = threads.filter(t => !t.resolved);
   const resolved = threads.filter(t => t.resolved);
-
-  const handleAdd = () => {
-    if (!newText.trim()) return;
-    onAddComment(newText.trim());
-    setNewText('');
-    setIsAdding(false);
-  };
 
   return (
     <div className="flex flex-col h-full">
@@ -339,7 +323,8 @@ function CommentsPanel({
         </div>
         <button
           onClick={() => setIsAdding(p => !p)}
-          className="flex items-center gap-1 text-[10px] font-medium text-blue-600 hover:text-blue-700 transition-colors"
+          aria-expanded={isAdding}
+          className={readerControl}
         >
           <Plus className="w-3 h-3" /> Add
         </button>
@@ -348,29 +333,8 @@ function CommentsPanel({
       {/* Add comment form */}
       {isAdding && (
         <div className="px-3 py-3 border-b border-gray-100 flex-none bg-blue-50">
-          <textarea
-            value={newText}
-            onChange={e => setNewText(e.target.value)}
-            placeholder="Add a general comment on this section…"
-            rows={3}
-            className="w-full text-xs border border-gray-200 rounded-lg p-2.5 resize-none focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
-            autoFocus
-          />
-          <div className="flex gap-2 mt-2">
-            <button
-              onClick={handleAdd}
-              disabled={!newText.trim()}
-              className="flex items-center gap-1 text-[10px] font-medium text-white bg-blue-600 px-3 py-1.5 rounded-lg hover:bg-blue-700 disabled:opacity-40 transition-colors"
-            >
-              <Send className="w-2.5 h-2.5" /> Post
-            </button>
-            <button
-              onClick={() => { setIsAdding(false); setNewText(''); }}
-              className="text-[10px] text-gray-500 hover:text-gray-700 transition-colors"
-            >
-              Cancel
-            </button>
-          </div>
+          <MentionComposer label="Comment on this section" submitLabel="Post comment" members={members}
+            onSubmit={onAddComment} onCancel={() => setIsAdding(false)} />
         </div>
       )}
 
@@ -392,6 +356,9 @@ function CommentsPanel({
               onSelect={() => onSelect(t.id)}
               onResolve={onResolve}
               onAddReply={onAddReply}
+              members={members}
+              onMakeTask={() => onMakeTask(t)}
+              taskUrl={taskUrl(t.id)}
             />
           </div>
         ))}
@@ -407,6 +374,9 @@ function CommentsPanel({
                   onSelect={() => onSelect(t.id)}
                   onResolve={onResolve}
                   onAddReply={onAddReply}
+                  members={members}
+                  onMakeTask={() => onMakeTask(t)}
+                  taskUrl={taskUrl(t.id)}
                 />
               </div>
             ))}
@@ -511,6 +481,8 @@ function UploadedSectionView({ version }: { version: PaperVersion }) {
 export function PaperWorkspace() {
   const { id, sectionId } = useParams<{ id: string; sectionId: string }>();
   const navigate = useNavigate();
+  const [search] = useSearchParams();
+  const linkedComment = search.get('comment');
   const { projects, status: projectStatus } = useProjects();
   const currentUser = useCurrentUser();
 
@@ -526,6 +498,8 @@ export function PaperWorkspace() {
   const isExternal = currentVersion?.type === 'link';
 
   const [commentsBySection, saveComments] = usePaperComments(id ?? '');
+  const [tasks, saveTasks] = useTasks(project?.id ?? 0);
+  const [taskDraft, setTaskDraft] = useState<{ sectionKey: string; thread?: CommentThread }>();
   const threadKey = sectionId ?? '';
   const threads = commentsBySection[threadKey] ?? [];
   const setThreads = (update: (previous: CommentThread[]) => CommentThread[]) =>
@@ -548,12 +522,20 @@ export function PaperWorkspace() {
   const commentsVisible = wide ? commentsOpen : compactPane === 'comments';
   const documentVisible = wide || compactPane === 'document';
   const unresolved = threads.filter(thread => !thread.resolved).length;
-  const toolClass = 'inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-lg px-2 text-sm font-medium text-foreground hover:bg-muted aria-expanded:bg-accent aria-expanded:text-accent-foreground';
+  const toolClass = 'inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-lg px-2 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring aria-expanded:bg-accent aria-expanded:text-accent-foreground';
 
   // Reset state when section changes
   useEffect(() => {
-    setActiveThreadId(null);
+    setActiveThreadId(linkedComment);
+    if (linkedComment) {
+      setCommentsOpen(true);
+      setCompactPane('comments');
+    }
+  }, [id, sectionId, linkedComment]);
+
+  useEffect(() => {
     setVersionChoice(undefined);
+    setTaskDraft(undefined);
   }, [id, sectionId]);
 
   const handleResolve = (threadId: string) => {
@@ -561,35 +543,34 @@ export function PaperWorkspace() {
       .then(() => toast.success('Comment resolved')).catch(() => {});
   };
 
-  const handleAddReply = (threadId: string, text: string) => {
+  const handleAddReply = async (threadId: string, text: string) => {
     const reply: CommentReply = {
-      id: `reply-${Date.now()}`,
+      id: `reply-${crypto.randomUUID()}`,
       author: currentUser.name,
       initials: currentUser.initials,
       color: 'bg-indigo-100 text-indigo-700',
       text,
-      timestamp: 'Just now',
+      timestamp: new Date().toLocaleString(),
     };
-    void setThreads(prev => prev.map(t =>
+    await setThreads(prev => prev.map(t =>
       t.id === threadId ? { ...t, replies: [...t.replies, reply] } : t
-    )).catch(() => {});
+    ));
   };
 
-  const handleAddComment = (text: string) => {
+  const handleAddComment = async (text: string) => {
     const newThread: CommentThread = {
-      id: `thread-${Date.now()}`,
+      id: `thread-${crypto.randomUUID()}`,
       author: currentUser.name,
       initials: currentUser.initials,
       color: 'bg-indigo-100 text-indigo-700',
       text,
-      timestamp: 'Just now',
+      timestamp: new Date().toLocaleString(),
       resolved: false,
       replies: [],
     };
-    void setThreads(prev => [newThread, ...prev]).then(() => {
-      setActiveThreadId(newThread.id);
-      toast.success('Comment added');
-    }).catch(() => {});
+    await setThreads(prev => [newThread, ...prev]);
+    setActiveThreadId(newThread.id);
+    toast.success('Comment added');
   };
 
   // Prev / next section
@@ -608,6 +589,35 @@ export function PaperWorkspace() {
     );
   }
 
+  const commentTaskUrl = (commentId: string) => {
+    const task = tasks.find(item => item.paperSource?.sectionId === section.id && item.paperSource.commentId === commentId);
+    return task ? `/project/${project.id}?tab=tasks&task=${task.id}` : undefined;
+  };
+  const savePaperTask = async (draft: PaperTaskDraft) => {
+    const member = project.members.find(item => item.name === draft.assignee);
+    const task: Task = {
+      id: Date.now(),
+      title: draft.title.trim(),
+      description: draft.description.trim() || undefined,
+      assignee: member?.name ?? 'Unassigned',
+      initials: member?.initials ?? '—',
+      status: 'Pending',
+      due: draft.due || 'No due date',
+      priority: draft.priority,
+      paperSource: { sectionId: section.id, sectionTitle: section.title, commentId: taskDraft?.thread?.id },
+    };
+    let result = { task, created: false };
+    await saveTasks(previous => {
+      const saved = addPaperTask(previous, task);
+      result = saved;
+      return saved.tasks;
+    });
+    toast.success(result.created ? 'Task added' : 'This comment already has a task', {
+      action: { label: 'View task', onClick: () => navigate(`/project/${project.id}?tab=tasks&task=${result.task.id}`) },
+    });
+    if (result.created) void recordActivity(project.id, { type: 'task', author: currentUser.name, initials: currentUser.initials, action: 'added a paper task', detail: task.title });
+  };
+
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-background">
       <header className="flex min-h-14 shrink-0 items-center gap-1 border-b border-border bg-card px-2 py-1 sm:gap-2 sm:px-4">
@@ -622,6 +632,11 @@ export function PaperWorkspace() {
           <p className="hidden truncate text-sm text-muted-foreground sm:block">{project.title}</p>
           <h1 className="truncate text-base font-semibold leading-tight text-foreground">{section.title}</h1>
         </div>
+        <button type="button" data-paper-task-trigger onClick={() => setTaskDraft({ sectionKey })}
+          className={`${toolClass} bg-accent text-accent-foreground`} aria-label="Add task for this paper section" title="Add task">
+          <ListPlus className="size-4" aria-hidden="true" />
+          <span className="hidden md:inline">Add task</span>
+        </button>
         <button
           onClick={() => wide ? setNavOpen(open => !open) : setCompactPane(pane => pane === 'sections' ? 'document' : 'sections')}
           className={toolClass} aria-controls="paper-sections" aria-expanded={sectionsVisible}
@@ -724,9 +739,22 @@ export function PaperWorkspace() {
             onResolve={handleResolve}
             onAddReply={handleAddReply}
             onAddComment={handleAddComment}
+            members={project.members}
+            onMakeTask={thread => setTaskDraft({ sectionKey, thread })}
+            taskUrl={commentTaskUrl}
           />
         </aside>
       </div>
+      {taskDraft?.sectionKey === sectionKey && <PaperTaskDialog
+        section={section.title}
+        members={project.members}
+        defaults={taskDraft.thread ? {
+          title: taskDraft.thread.text.replace(/\s+/g, ' ').trim().slice(0, 140),
+          description: taskDraft.thread.text.slice(0, 4000),
+        } : undefined}
+        onClose={() => setTaskDraft(undefined)}
+        onSave={savePaperTask}
+      />}
     </div>
   );
 }

@@ -44,6 +44,13 @@ export function useProjects() {
     },
     updateProject: (id: number, changes: Partial<ResearchProject>) =>
       save(previous => previous.map(p => p.id === id ? { ...p, ...changes } : p)),
+    addProjectMember: (id: number, member: ProjectMember) => save(previous => {
+      const project = previous.find(item => item.id === id);
+      if (!project || project.members.some(existing => existing.name.toLowerCase() === member.name.toLowerCase())) {
+        throw new Error('Team member could not be added.');
+      }
+      return previous.map(item => item.id === id ? { ...item, members: [...item.members, member] } : item);
+    }),
     deleteProject: (id: number) => save(previous => previous.filter(p => p.id !== id)),
   };
 }
