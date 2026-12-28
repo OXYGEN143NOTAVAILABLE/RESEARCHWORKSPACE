@@ -11,14 +11,14 @@ import { ResearchProject } from '../data/projects';
 import { useProjects } from '../context/ProjectsContext';
 import { useCurrentUser } from '../context/CurrentUser';
 import { Task } from '../data/tasks';
-import { ActivityType } from '../data/activity';
 import { usePaperSections } from '../context/AppStore';
 import { toast } from 'sonner';
-import { getActivity, readKV, type ActivityEntry } from '../utils/api';
+import { getActivity, readKV, type ActivityEntry, type ActivityType } from '../utils/api';
 import { useAuth } from '../context/AuthContext';
 import { PaperIllustration } from './WorkspaceIdentity';
-import { paperVersionLabel } from '../data/paper';
+import { listUpdatedPaperSections, paperVersionLabel } from '../data/paper';
 import { ProjectLoadState } from './ProjectLoadState';
+import { displayProjectProgress, formatProjectProgress } from '../utils/projectProgress';
 
 // ─── helpers ────────────────────────────────────────────────────────────────
 
@@ -52,25 +52,13 @@ const PRIORITY_DOT: Record<string, string> = {
   Low:    'bg-gray-300',
 };
 
-const ACTIVITY_ICON: Record<ActivityType, { bg: string; icon: React.ReactNode }> = {
+const ACTIVITY_ICON: Partial<Record<ActivityType, { bg: string; icon: React.ReactNode }>> & { comment: { bg: string; icon: React.ReactNode } } = {
   upload:   { bg: 'bg-blue-50',   icon: <Upload className="w-3 h-3 text-blue-500" /> },
   task:     { bg: 'bg-green-50',  icon: <CheckCircle2 className="w-3 h-3 text-green-500" /> },
   resource: { bg: 'bg-indigo-50', icon: <BookOpen className="w-3 h-3 text-indigo-500" /> },
   member:   { bg: 'bg-purple-50', icon: <Plus className="w-3 h-3 text-purple-500" /> },
   status:   { bg: 'bg-amber-50',  icon: <AlertCircle className="w-3 h-3 text-amber-500" /> },
   comment:  { bg: 'bg-gray-100',  icon: <FileText className="w-3 h-3 text-gray-400" /> },
-};
-
-const SECTION_SHORT: Record<string, string> = {
-  'Research Proposal':                'Proposal',
-  'Chapter 1 — Introduction':         'Ch. 1',
-  'Chapter 2 — Review of Literature': 'Ch. 2',
-  'Chapter 3 — Methodology':          'Ch. 3',
-  'Chapter 4 — Results & Discussion': 'Ch. 4',
-  'Chapter 5 — Conclusions':          'Ch. 5',
-  'References':                        'Refs',
-  'Appendices':                        'Appx.',
-  'Final Manuscript':                  'Final',
 };
 
 // ─── panel header helper ─────────────────────────────────────────────────────
@@ -85,7 +73,7 @@ function PanelHeader({
   right?: React.ReactNode;
 }) {
   return (
-    <div className="flex min-h-14 items-center justify-between gap-3 border-b border-gray-200 px-4 sm:px-5">
+    <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border px-4 py-1 sm:px-5">
       <div className="flex min-w-0 items-center gap-2.5">
         <Icon className="size-4 shrink-0 text-accent-foreground" />
         <h2 className="text-base font-semibold tracking-tight text-gray-900">{title}</h2>
@@ -120,20 +108,17 @@ function ResearchTools() {
 function StatsRow({
   openTasks,
   activeProjects,
-  paperPct,
 }: {
   openTasks: number | string;
   activeProjects: number;
-  paperPct: string;
 }) {
   return (
-    <dl className="grid grid-cols-1 gap-3 min-[440px]:grid-cols-3">
+    <dl className="grid gap-3 min-[440px]:grid-cols-2">
       {[
         { label: 'Open tasks', value: openTasks, icon: CheckCircle2 },
         { label: 'Active projects', value: activeProjects, icon: Folder },
-        { label: 'Paper sections filled', value: paperPct, icon: FileText },
       ].map(({ label, value, icon: Icon }) => (
-        <div key={label} className="flex min-w-0 items-center gap-3 rounded-xl border border-border bg-card p-3 sm:p-4 min-[440px]:flex-col min-[440px]:items-start xl:flex-row xl:items-center">
+        <div key={label} className="flex min-w-0 items-center gap-3 rounded-xl border border-border bg-card p-3 sm:p-4">
           <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-accent text-accent-foreground" aria-hidden="true"><Icon className="size-[18px]" /></span>
           <div className="min-w-0">
             <dt className="text-sm leading-tight text-muted-foreground">{label}</dt>
@@ -147,9 +132,8 @@ function StatsRow({
 
 function ContinueWorking({ project }: { project: ResearchProject }) {
   const [sections, , status] = usePaperSections(project.id);
-  const lastFilled = status === 'ready' ? [...sections].reverse().find(s => s.versions.length > 0) : undefined;
-  const current = lastFilled?.versions[0];
-  const destination = lastFilled ? `/project/${project.id}/paper/${lastFilled.id}` : `/project/${project.id}?tab=paper`;
+  const latest = status === 'ready' ? listUpdatedPaperSections(sections)[0] : undefined;
+  const destination = latest ? `/project/${project.id}/paper/${encodeURIComponent(latest.section.id)}` : `/project/${project.id}?tab=paper`;
 
   return (
     <section aria-labelledby="continue-title" className="flex flex-wrap items-center gap-x-6 gap-y-4 rounded-2xl border border-border bg-secondary p-5 text-secondary-foreground sm:p-7">
@@ -157,10 +141,10 @@ function ContinueWorking({ project }: { project: ResearchProject }) {
         <p className="text-sm font-semibold text-accent-foreground">Continue working</p>
         <h2 id="continue-title" className="mt-1 wrap-anywhere font-serif text-3xl leading-tight">{project.title}</h2>
         <p className="mt-2 wrap-anywhere text-sm text-muted-foreground">
-          {lastFilled && current ? `${lastFilled.title} · ${paperVersionLabel(current)}` : status === 'loading' ? 'Checking for saved paper sections…' : status === 'error' ? 'Saved paper sections could not be loaded.' : 'No draft has been added yet.'}
+          {latest ? `${latest.section.title} · ${paperVersionLabel(latest.version)}` : status === 'loading' ? 'Checking for saved paper sections…' : status === 'error' ? 'Saved paper sections could not be loaded.' : 'No draft has been added yet.'}
         </p>
       </div>
-      <Link to={destination} className={actionClass}>{lastFilled ? 'Resume draft' : 'Open paper'} <ArrowRight className="size-4" aria-hidden="true" /></Link>
+      <Link to={destination} className={actionClass}>{latest ? 'Open latest draft' : 'Open paper'} <ArrowRight className="size-4" aria-hidden="true" /></Link>
     </section>
   );
 }
@@ -213,31 +197,17 @@ function OpenTasks({
                 <button
                   onClick={() => toggle(key)}
                   aria-expanded={isExpanded}
-                  className={`w-full flex items-center gap-3 px-4 py-3 transition-colors text-left group ${
-                    isExpanded ? 'bg-gray-50' : 'hover:bg-gray-50'
+                  className={`flex min-h-11 w-full items-center gap-3 px-4 py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${
+                    isExpanded ? 'bg-muted' : 'hover:bg-muted'
                   }`}
                 >
                   <span className={`w-1.5 h-1.5 rounded-full flex-none ${PRIORITY_DOT[task.priority]}`} />
                   <span className="flex-none">{TASK_STATUS_ICON[task.status]}</span>
-                  <span className={`flex-1 text-sm truncate transition-colors ${
-                    isExpanded ? 'text-gray-900 font-medium' : 'text-gray-700 group-hover:text-gray-900'
-                  }`}>
-                    {task.title}
+                  <span className="min-w-0 flex-1 wrap-anywhere text-sm">
+                    <span className="block font-medium text-foreground">{task.title}</span>
+                    {(proj || task.due) && <span className="block text-muted-foreground">{[proj?.title, task.due].filter(Boolean).join(' · ')}</span>}
                   </span>
-                  {proj && (
-                    <span className="hidden sm:flex items-center gap-1 flex-none">
-                      <span className="size-1.5 rounded-full bg-ring" />
-                      <span className="text-[10px] text-gray-400 truncate max-w-[80px]">
-                        {proj.title.split(' ').slice(0, 2).join(' ')}
-                      </span>
-                    </span>
-                  )}
-                  <span className="text-[10px] text-gray-400 flex-none whitespace-nowrap hidden md:block">
-                    {task.due}
-                  </span>
-                  <ChevronRight className={`w-3.5 h-3.5 flex-none transition-all duration-150 ${
-                    isExpanded ? 'rotate-90 text-blue-400' : 'text-gray-300 group-hover:text-gray-400'
-                  }`} />
+                  <ChevronRight aria-hidden="true" className={`size-4 shrink-0 text-muted-foreground ${isExpanded ? 'rotate-90' : ''}`} />
                 </button>
 
                 <AnimatePresence>
@@ -252,24 +222,16 @@ function OpenTasks({
                     >
                       <div className="px-4 pb-3 pt-2 bg-gray-50/80 border-t border-gray-100 space-y-2.5">
                         {task.description && (
-                          <p className="text-xs text-gray-500 leading-relaxed">{task.description}</p>
+                          <p className="wrap-anywhere text-sm leading-relaxed text-muted-foreground">{task.description}</p>
                         )}
-                        <div className="flex items-center gap-2.5 flex-wrap">
-                          <div className="flex items-center gap-1.5">
-                            <div className="w-5 h-5 rounded-full bg-indigo-100 flex items-center justify-center flex-none">
-                              <span className="text-indigo-700 font-semibold text-[9px]">{task.initials}</span>
-                            </div>
-                            <span className="text-[11px] text-gray-600">{task.assignee}</span>
-                          </div>
-                          <span className="flex items-center gap-1 text-[11px] text-gray-500">
-                            <Clock className="w-3 h-3" />{task.due}
-                          </span>
-                          <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <span className="min-w-0 wrap-anywhere text-sm text-muted-foreground">{task.assignee || 'Unassigned'}</span>
+                          <span className={`text-xs font-semibold px-1.5 py-0.5 rounded-full ${
                             task.priority === 'High'   ? 'bg-red-100 text-red-600' :
                             task.priority === 'Medium' ? 'bg-amber-100 text-amber-600' :
                             'bg-gray-100 text-gray-500'
                           }`}>{task.priority}</span>
-                          <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${
+                          <span className={`text-xs font-semibold px-1.5 py-0.5 rounded-full ${
                             task.status === 'In Progress' ? 'bg-blue-100 text-blue-700' :
                             task.status === 'For Review'  ? 'bg-amber-100 text-amber-700' :
                             'bg-gray-100 text-gray-500'
@@ -304,56 +266,50 @@ function OpenTasks({
   );
 }
 
-function SectionMap({ project }: { project: ResearchProject }) {
-  const navigate = useNavigate();
+function PaperSummary({ project }: { project: ResearchProject }) {
   const [sections, , status, reload] = usePaperSections(project.id);
-  const filledCount = sections.filter(s => s.versions.length > 0).length;
-  const pct = sections.length > 0 ? Math.round((filledCount / sections.length) * 100) : 0;
+  const updated = listUpdatedPaperSections(sections);
+  const paperUrl = `/project/${project.id}?tab=paper`;
 
   return (
-    <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden">
+    <div className="min-w-0 overflow-hidden rounded-2xl border border-border bg-card">
       <PanelHeader
         icon={FileText}
-        title="Paper Progress"
+        title="Paper Sections"
         right={
-          <button
-            onClick={() => navigate(`/project/${project.id}?tab=paper`)}
-            className="flex min-h-11 items-center gap-1 rounded-md px-2 text-sm font-semibold text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+          <Link
+            to={paperUrl}
+            className="inline-flex min-h-11 items-center gap-1 rounded-md px-2 text-sm font-semibold text-primary hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
           >
-            Open <ChevronRight className="w-3 h-3" />
-          </button>
+            View paper <ChevronRight className="size-4" aria-hidden="true" />
+          </Link>
         }
       />
 
       {status === 'loading' ? <p role="status" className="p-4 text-sm text-muted-foreground">Loading paper sections…</p> : status === 'error' ? (
         <div className="space-y-3 p-4"><p className="text-sm text-muted-foreground">Couldn’t load paper sections.</p><button className={secondaryClass} onClick={() => void reload().catch(() => {})}>Retry sections</button></div>
-      ) : <div className="p-4">
-        <div className="grid grid-cols-3 gap-2">
-          {sections.map(section => {
-            const filled = section.versions.length > 0;
-            const current = section.versions[0];
-            const label = SECTION_SHORT[section.title] ?? section.title.split(' ')[0];
-
-            return (
-              <button
-                key={section.id}
-                onClick={() => navigate(filled ? `/project/${project.id}/paper/${section.id}` : `/project/${project.id}?tab=paper`)}
-                aria-label={`${section.title}, ${filled ? `version ${current.versionNumber}` : 'no version yet'}`}
-                title={section.title}
-                className="flex min-h-16 flex-col items-start justify-center gap-1 rounded-lg border border-border bg-card p-2 text-left hover:border-ring hover:bg-muted"
-              >
-                <span className="wrap-anywhere text-sm font-semibold leading-tight text-foreground">{label}</span>
-                <span className={`rounded px-1 text-xs ${filled ? 'bg-accent text-accent-foreground' : 'bg-muted text-muted-foreground'}`}>{filled ? `v${current.versionNumber}` : 'Empty'}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="mt-3 flex flex-wrap justify-between gap-1 text-sm text-muted-foreground">
-          <span>{filledCount} of {sections.length} filled</span>
-          <span>{pct}% complete</span>
-        </div>
-      </div>}
+      ) : (
+        <>
+          <p className="px-4 py-3 text-sm text-muted-foreground sm:px-5">
+            {!updated.length ? 'No paper versions saved yet.' : `${updated.length} of ${sections.length} sections ${updated.length === 1 ? 'has' : 'have'} a saved version`}
+          </p>
+          {updated.length > 0 && (
+            <ul aria-label="Recently updated paper sections" className="divide-y divide-border border-t border-border">
+              {updated.slice(0, 3).map(({ section, version }) => (
+                <li key={section.id}>
+                  <Link to={`/project/${project.id}/paper/${encodeURIComponent(section.id)}`} className="flex min-h-11 items-center gap-2 px-4 py-2 text-sm hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:px-5">
+                    <span className="min-w-0 flex-1 wrap-anywhere">
+                      <span className="block font-medium text-foreground">{section.title}</span>
+                      <span className="block text-muted-foreground">{paperVersionLabel(version)}</span>
+                    </span>
+                    <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
     </div>
   );
 }
@@ -372,46 +328,47 @@ function MyProjects({
         icon={Folder}
         title="My Projects"
         right={
-          <button
-            onClick={() => navigate('/projects')}
-            className="flex items-center gap-1 text-[10px] text-blue-600 hover:text-blue-700 transition-colors"
+          <Link
+            to="/projects"
+            className="inline-flex min-h-11 items-center gap-1 rounded-md px-2 text-sm font-semibold text-primary hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
           >
-            All <ChevronRight className="w-3 h-3" />
-          </button>
+            View all projects <ChevronRight className="size-4" aria-hidden="true" />
+          </Link>
         }
       />
       <div className="divide-y divide-gray-50">
         {myProjects.map(proj => {
           const tasks = taskMap[proj.id] ?? [];
           const done = tasks.filter(t => t.status === 'Completed').length;
+          const progress = displayProjectProgress(proj);
 
           return (
             <button
               key={proj.id}
               onClick={() => navigate(`/project/${proj.id}`)}
-              className="w-full flex items-center gap-3 px-4 py-3 hover:bg-gray-50 transition-colors text-left group"
+              className="flex min-h-11 w-full items-center gap-3 px-4 py-3 text-left hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
             >
               <div className="size-2.5 flex-none rounded-full bg-ring" />
 
               <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2">
-                  <p className="text-sm font-medium text-gray-800 truncate group-hover:text-gray-900">{proj.title}</p>
-                  <span className={`hidden sm:inline-block flex-none text-[9px] font-semibold px-1.5 py-0.5 rounded-full ${STATUS_COLORS[proj.status]}`}>
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <p className="min-w-0 wrap-anywhere text-sm font-medium text-foreground">{proj.title}</p>
+                  <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-xs font-semibold ${STATUS_COLORS[proj.status]}`}>
                     {proj.status}
                   </span>
                 </div>
-                <div className="flex items-center gap-2 mt-1">
-                  {proj.progress != null && <div className="flex-1 h-1 bg-gray-100 rounded-full overflow-hidden max-w-[80px]">
-                    <div className="h-full bg-blue-400 rounded-full" style={{ width: `${proj.progress}%` }} />
+                <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                  {progress != null && <div className="h-1 max-w-[80px] flex-1 overflow-hidden rounded-full bg-muted">
+                    <div className="h-full rounded-full bg-primary" style={{ width: `${progress}%` }} />
                   </div>}
-                  <span className="text-sm text-muted-foreground">{proj.progress == null ? 'Progress not set' : `${proj.progress}%`}</span>
+                  <span className="text-sm text-muted-foreground">{formatProjectProgress(proj)}</span>
                   {tasks.length > 0 && (
-                    <span className="text-[10px] text-gray-400">· {done}/{tasks.length} tasks</span>
+                    <span className="text-sm text-muted-foreground">{done}/{tasks.length} tasks</span>
                   )}
                 </div>
               </div>
 
-              <ChevronRight className="w-3.5 h-3.5 text-gray-300 group-hover:text-blue-400 transition-colors flex-none" />
+              <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             </button>
           );
         })}
@@ -423,26 +380,35 @@ function MyProjects({
 function TeamActivity({ myProjects }: { myProjects: ResearchProject[]; currentUserName: string }) {
   const navigate = useNavigate();
   const [feed, setFeed] = useState<(ActivityEntry & { projectId: number })[]>([]);
+  const [feedState, setFeedState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
+    const { signal } = controller;
     setFeed([]);
-    void Promise.all(myProjects.map(async project =>
-      (await getActivity(project.id)).map(entry => ({ ...entry, projectId: project.id })),
+    setFeedState('loading');
+    void Promise.allSettled(myProjects.map(async project =>
+      (await getActivity(project.id, signal)).map(entry => ({ ...entry, projectId: project.id })),
     )).then(result => {
-      if (active) setFeed(result.flat().sort((a, b) => b.id - a.id).slice(0, 6));
+      if (signal.aborted) return;
+      setFeed(result.flatMap(entry => entry.status === 'fulfilled' ? entry.value : []).sort((a, b) => b.id - a.id).slice(0, 6));
+      setFeedState(result.some(entry => entry.status === 'rejected') ? 'error' : 'ready');
     });
-    return () => { active = false; };
-  }, [myProjects]);
+    return () => controller.abort();
+  }, [myProjects, attempt]);
 
   return (
     <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden">
       <PanelHeader icon={Activity} title="Recent Project Activity" />
 
-      {feed.length === 0 ? (
+      {feedState === 'error' && <div className="space-y-1 p-4 text-sm"><p role="alert">Some project activity couldn’t be loaded.</p><button type="button" className="min-h-11 rounded-lg border border-input px-3 hover:bg-muted" onClick={() => setAttempt(value => value + 1)}>Retry</button></div>}
+      {feedState === 'loading' && <p role="status" className="p-4 text-sm text-muted-foreground">Loading recent activity…</p>}
+      {feedState === 'ready' && feed.length === 0 && (
         <div className="py-8 text-center">
           <p className="text-sm text-gray-600">No recent project activity.</p>
         </div>
-      ) : (
+      )}
+      {feed.length > 0 && (
         <div className="divide-y divide-gray-50">
           {feed.map((entry, i) => {
             const cfg = ACTIVITY_ICON[entry.type] ?? ACTIVITY_ICON.comment;
@@ -456,12 +422,12 @@ function TeamActivity({ myProjects }: { myProjects: ResearchProject[]; currentUs
                   {cfg.icon}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-xs text-gray-600 leading-snug">
+                  <p className="wrap-anywhere text-sm leading-snug text-muted-foreground">
                     <span className="font-semibold text-gray-800">{entry.author.split(' ')[0]}</span>
                     {' '}{entry.action}
                     {entry.detail && <span className="text-gray-500"> · {entry.detail}</span>}
                   </p>
-                  <time dateTime={new Date(entry.id).toISOString()} className="text-xs text-gray-600 mt-0.5">{new Date(entry.id).toLocaleString()}</time>
+                  <p className="mt-0.5 text-sm text-muted-foreground">{entry.timestamp}</p>
                 </div>
               </button>
             );
@@ -483,7 +449,6 @@ export function HomePage() {
 
   const myProjects = projectList;
   const activeProject = myProjects.find(p => p.status === 'Active') ?? myProjects.find(p => p.status === 'Planning');
-  const [paperSections, , paperStatus] = usePaperSections(activeProject?.id ?? 0);
 
   const [taskLoad, setTaskLoad] = useState<{ projects: ResearchProject[]; status: 'ready' | 'error'; map: Record<number, Task[]> }>();
   const [taskRetry, setTaskRetry] = useState(0);
@@ -507,7 +472,6 @@ export function HomePage() {
 
   const openTaskCount = allMyTasks.filter(t => t.status !== 'Completed').length;
   const activeCount = myProjects.filter(p => p.status === 'Active').length;
-  const paperPct = !activeProject ? 'No active paper' : paperStatus === 'ready' ? `${paperSections.filter(section => section.versions.length > 0).length}/${paperSections.length}` : paperStatus === 'loading' ? 'Loading…' : 'Unavailable';
   const today = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
 
   const handleConfirmCreate = async (data: { title: string; description: string; field: string }) => {
@@ -556,24 +520,17 @@ export function HomePage() {
           <StatsRow
             openTasks={taskStatus === 'ready' ? openTaskCount : taskStatus === 'loading' ? 'Loading…' : 'Unavailable'}
             activeProjects={activeCount}
-            paperPct={paperPct}
           />
 
-          {/* Two-column layout */}
-          <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(260px,0.67fr)]">
-
-            {/* ── Left ── */}
-            <div className="space-y-5">
+          <div className="@container grid grid-cols-1 items-start gap-4">
+            <div className="grid min-w-0 grid-cols-1 items-start gap-4 @min-[48rem]:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
               <OpenTasks tasks={allMyTasks} projectMap={projectMap} status={taskStatus} onRetry={() => { setTaskLoad(undefined); setTaskRetry(count => count + 1); }} />
-            </div>
-
-            {/* ── Right ── */}
-            <div className="space-y-5">
-              {activeProject && <SectionMap project={activeProject} />}
               <MyProjects myProjects={myProjects} taskMap={taskMap} />
+            </div>
+            <div className={`grid min-w-0 grid-cols-1 items-start gap-4 ${activeProject ? '@min-[48rem]:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]' : ''}`}>
+              {activeProject && <PaperSummary project={activeProject} />}
               <TeamActivity myProjects={myProjects} currentUserName={currentUser.name} />
             </div>
-
           </div>
           </>}
           <ResearchTools />

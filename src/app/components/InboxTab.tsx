@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef } from 'react';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
 import {
@@ -9,6 +9,8 @@ import {
 import { InboxItem, InboxItemType } from '../data/inbox';
 import { useInboxItems, useResources, useTasks } from '../context/AppStore';
 import { useCurrentUser } from '../context/CurrentUser';
+import { recordActivity, safeWebUrl } from '../utils/api';
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from './ui/dropdown-menu';
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
 
@@ -22,7 +24,7 @@ function timeAgo(dateStr: string) {
 
 // ─── quick-add bar ────────────────────────────────────────────────────────────
 
-function QuickAddBar({ onAdd }: { onAdd: (item: InboxItem) => void }) {
+function QuickAddBar({ onAdd }: { onAdd: (item: InboxItem) => Promise<void> }) {
   const [mode, setMode] = useState<InboxItemType>('note');
   const [noteText, setNoteText] = useState('');
   const [linkUrl, setLinkUrl] = useState('');
@@ -31,6 +33,20 @@ function QuickAddBar({ onAdd }: { onAdd: (item: InboxItem) => void }) {
   const [fileWhy, setFileWhy] = useState('');
   const [focused, setFocused] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const saving = useRef(false);
+
+  async function save(item: InboxItem, onSaved: () => void) {
+    if (saving.current) return;
+    saving.current = true;
+    try {
+      await onAdd(item);
+      onSaved();
+    } catch {
+      // The workspace store reports the failure; leave form input in place.
+    } finally {
+      saving.current = false;
+    }
+  }
 
   const modes: Array<{ key: InboxItemType; label: string; icon: React.ReactNode }> = [
     { key: 'note', label: 'Note',  icon: <StickyNote className="w-3.5 h-3.5" /> },
@@ -42,7 +58,7 @@ function QuickAddBar({ onAdd }: { onAdd: (item: InboxItem) => void }) {
     if (!noteText.trim()) return;
     const lines = noteText.trim().split('\n');
     const hasTitle = lines.length > 1;
-    onAdd({
+    void save({
       id: `i-${Date.now()}`,
       type: 'note',
       title: hasTitle ? lines[0] : undefined,
@@ -50,35 +66,33 @@ function QuickAddBar({ onAdd }: { onAdd: (item: InboxItem) => void }) {
       tags: [],
       bookmarked: false,
       createdAt: 'Just now',
-    });
-    setNoteText('');
-    textareaRef.current?.focus();
+    }, () => { setNoteText(''); textareaRef.current?.focus(); });
   };
 
   const handleSaveLink = () => {
     if (!linkUrl.trim()) return;
-    const domain = extractDomain(linkUrl);
-    onAdd({
+    const url = safeWebUrl(linkUrl);
+    if (!url) { toast.error('Enter a valid HTTP or HTTPS link.'); return; }
+    const domain = extractDomain(url);
+    void save({
       id: `i-${Date.now()}`,
       type: 'link',
       title: linkTitle.trim() || domain,
-      url: linkUrl.trim(),
+      url,
       domain,
       content: linkWhy.trim() || undefined,
       tags: [],
       bookmarked: false,
       createdAt: 'Just now',
-    });
-    setLinkUrl('');
-    setLinkTitle('');
-    setLinkWhy('');
+    }, () => { setLinkUrl(''); setLinkTitle(''); setLinkWhy(''); });
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const ext = file.name.split('.').pop()?.toUpperCase() ?? 'FILE';
-    onAdd({
+    const input = e.currentTarget;
+    void save({
       id: `i-${Date.now()}`,
       type: 'file',
       fileName: file.name,
@@ -88,10 +102,7 @@ function QuickAddBar({ onAdd }: { onAdd: (item: InboxItem) => void }) {
       tags: [],
       bookmarked: false,
       createdAt: 'Just now',
-    });
-    e.target.value = '';
-    setFileWhy('');
-    toast.success('File added to Inbox');
+    }, () => { input.value = ''; setFileWhy(''); });
   };
 
   return (
@@ -226,21 +237,31 @@ function InboxCard({
 }: {
   item: InboxItem;
   onBookmark: (id: string) => void;
-  onTag: (id: string) => void;
+  onTag: (id: string, tag: string) => Promise<void>;
   onDelete: (id: string) => void;
   onDismissSuggestion: (id: string) => void;
   onPromote: (id: string, destination: string) => void;
 }) {
-  const [menuOpen, setMenuOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
+  const [tagging, setTagging] = useState(false);
+  const [tag, setTag] = useState('');
+  const [savingTag, setSavingTag] = useState(false);
+  const menuTrigger = useRef<HTMLButtonElement>(null);
+  const tagInput = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    function handler(e: MouseEvent) {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false);
-    }
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, []);
+  function closeTag() {
+    setTagging(false);
+    setTag('');
+    menuTrigger.current?.focus();
+  }
+
+  async function submitTag(event: React.FormEvent) {
+    event.preventDefault();
+    if (savingTag || !tag.trim()) return;
+    setSavingTag(true);
+    try { await onTag(item.id, tag.trim().toLowerCase()); closeTag(); }
+    catch { /* Keep the tag to retry. */ }
+    finally { setSavingTag(false); }
+  }
 
   const borderColor = item.type === 'note'
     ? 'border-amber-100 hover:border-amber-200'
@@ -263,11 +284,11 @@ function InboxCard({
   const typeLabel = item.type === 'note' ? 'Note' : item.type === 'link' ? 'Link' : 'File';
 
   const menuActions = [
-    { label: 'Move to Resources', icon: <FileText className="w-3.5 h-3.5" />, onClick: () => { onPromote(item.id, 'resources'); setMenuOpen(false); } },
-    { label: 'Add to Your Paper', icon: <FileText className="w-3.5 h-3.5" />, onClick: () => { onPromote(item.id, 'paper'); setMenuOpen(false); } },
-    { label: 'Attach to Task',    icon: <ChevronRight className="w-3.5 h-3.5" />, onClick: () => { onPromote(item.id, 'task'); setMenuOpen(false); } },
-    { label: item.bookmarked ? 'Remove Bookmark' : 'Bookmark', icon: <Bookmark className="w-3.5 h-3.5" />, onClick: () => { onBookmark(item.id); setMenuOpen(false); } },
-    { label: 'Add Tag', icon: <Tag className="w-3.5 h-3.5" />, onClick: () => { onTag(item.id); setMenuOpen(false); } },
+    { label: 'Move to Resources', icon: <FileText className="size-4" />, onClick: () => onPromote(item.id, 'resources') },
+    { label: 'Add to Your Paper', icon: <FileText className="size-4" />, onClick: () => onPromote(item.id, 'paper') },
+    { label: 'Attach to Task', icon: <ChevronRight className="size-4" />, onClick: () => onPromote(item.id, 'task') },
+    { label: item.bookmarked ? 'Remove bookmark' : 'Bookmark', icon: <Bookmark className="size-4" />, onClick: () => onBookmark(item.id) },
+    { label: 'Add tag', icon: <Tag className="size-4" />, onClick: () => { setTagging(true); requestAnimationFrame(() => tagInput.current?.focus()); } },
   ];
 
   return (
@@ -293,40 +314,31 @@ function InboxCard({
         </div>
         <div className="flex items-center gap-1">
           <span className="text-[10px] text-gray-400">{timeAgo(item.createdAt)}</span>
-          <div className="relative" ref={menuRef}>
-            <button
-              onClick={() => setMenuOpen(p => !p)}
-              className="p-1 text-gray-400 hover:text-gray-600 hover:bg-black/5 rounded-lg transition-colors"
-            >
-              <MoreHorizontal className="w-3.5 h-3.5" />
-            </button>
-            {menuOpen && (
-              <div className="absolute right-0 top-full mt-1 w-48 bg-white rounded-xl shadow-lg border border-gray-200 py-1 z-20 overflow-hidden">
-                {menuActions.map(a => (
-                  <button
-                    key={a.label}
-                    onClick={a.onClick}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-gray-700 hover:bg-gray-50 transition-colors text-left"
-                  >
-                    <span className="text-gray-400">{a.icon}</span>
-                    {a.label}
-                  </button>
-                ))}
-                <div className="my-1 border-t border-gray-100" />
-                <button
-                  onClick={() => { onDelete(item.id); setMenuOpen(false); }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-red-500 hover:bg-red-50 transition-colors text-left"
-                >
-                  <Trash2 className="w-3.5 h-3.5" /> Delete
-                </button>
-              </div>
-            )}
-          </div>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button ref={menuTrigger} type="button" aria-label={`Actions for ${item.title || typeLabel.toLowerCase()}`} className="grid size-11 place-items-center rounded-lg text-foreground hover:bg-muted"><MoreHorizontal className="size-4" aria-hidden="true" /></button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" onCloseAutoFocus={event => { if (tagging) { event.preventDefault(); tagInput.current?.focus(); } }}>
+              {menuActions.map(action => <DropdownMenuItem key={action.label} onSelect={action.onClick} className="min-h-11">{action.icon}{action.label}</DropdownMenuItem>)}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem className="min-h-11" variant="destructive" onSelect={() => onDelete(item.id)}><Trash2 className="size-4" /> Delete</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
 
       {/* Card body */}
       <div className="px-4 py-3">
+        {tagging && <form onSubmit={submitTag} className="mb-3 flex flex-wrap items-end gap-2"
+          onKeyDown={event => { if (event.key === 'Escape' && !savingTag) closeTag(); }}>
+          <label className="block min-w-0 flex-1 text-sm font-semibold">
+            <span className="block">New tag</span>
+            <input ref={tagInput} value={tag} onChange={event => setTag(event.target.value)} required maxLength={40} disabled={savingTag}
+              className="min-h-11 w-full rounded-lg border border-input bg-input-background px-3 text-sm" />
+          </label>
+          <button type="button" disabled={savingTag} onClick={closeTag} className="min-h-11 rounded-lg px-3 text-sm hover:bg-muted">Cancel</button>
+          <button type="submit" disabled={savingTag} className="min-h-11 rounded-lg bg-primary px-3 text-sm text-primary-foreground">{savingTag ? 'Saving…' : 'Save tag'}</button>
+        </form>}
         {item.title && (
           <p className="text-sm font-semibold text-gray-800 leading-snug mb-1">{item.title}</p>
         )}
@@ -404,20 +416,18 @@ export function InboxTab({ projectId }: { projectId: number }) {
     return matchesQuery && matchesTag;
   });
 
-  const handleAdd = (item: InboxItem) => {
-    setItems(prev => [item, ...prev]);
+  const handleAdd = async (item: InboxItem) => {
+    await setItems(prev => [item, ...prev]);
     toast.success('Saved to Inbox');
+    void recordActivity(projectId, { type: 'inbox', author: currentUser.name, initials: currentUser.initials, action: `added ${item.type === 'note' ? 'a note' : `a ${item.type}`} to Inbox`, detail: item.title });
   };
 
   const handleBookmark = (id: string) => {
     setItems(prev => prev.map(i => i.id === id ? { ...i, bookmarked: !i.bookmarked } : i));
   };
 
-  const handleTag = (id: string) => {
-    const tag = prompt('Add tag:');
-    if (!tag?.trim()) return;
-    setItems(prev => prev.map(i => i.id === id ? { ...i, tags: [...new Set([...i.tags, tag.trim().toLowerCase()])] } : i));
-  };
+  const handleTag = (id: string, tag: string) =>
+    setItems(prev => prev.map(i => i.id === id ? { ...i, tags: [...new Set([...i.tags, tag])] } : i));
 
   const handleDelete = (id: string) => {
     setItems(prev => prev.filter(i => i.id !== id));
@@ -497,7 +507,7 @@ export function InboxTab({ projectId }: { projectId: number }) {
               className="w-full pl-8 pr-3 py-2 text-sm bg-white border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder:text-gray-400"
             />
             {query && (
-              <button onClick={() => setQuery('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+              <button aria-label="Clear Inbox search" onClick={() => setQuery('')} className="absolute right-0 top-1/2 grid size-11 -translate-y-1/2 place-items-center text-muted-foreground hover:text-foreground">
                 <X className="w-3.5 h-3.5" />
               </button>
             )}
@@ -544,7 +554,7 @@ export function InboxTab({ projectId }: { projectId: number }) {
             {filtered.length} item{filtered.length !== 1 ? 's' : ''}
             {q || tagFilter ? ' · filtered' : ''}
           </p>
-          <AnimatePresence mode="popLayout">
+          <AnimatePresence>
             {filtered.map(item => (
               <InboxCard
                 key={item.id}

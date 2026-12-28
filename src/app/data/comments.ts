@@ -5,17 +5,22 @@ export interface CommentReply {
   color: string;
   text: string;
   timestamp: string;
+  createdAt?: string;
+  authorAccountId?: string;
 }
 
 export interface CommentThread {
   id: string;
   quote?: string;
+  anchor?: { version: number; kind: 'draft' | 'pdf' | 'docx'; start: number; page?: number };
   paragraphId?: string;
   author: string;
   initials: string;
   color: string;
   text: string;
   timestamp: string;
+  createdAt?: string;
+  authorAccountId?: string;
   resolved: boolean;
   replies: CommentReply[];
 }

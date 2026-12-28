@@ -6,6 +6,7 @@ export interface ProjectMember {
 
 export interface ResearchProject {
   id: number;
+  shared?: boolean;
   title: string;
   description: string;
   field: string;

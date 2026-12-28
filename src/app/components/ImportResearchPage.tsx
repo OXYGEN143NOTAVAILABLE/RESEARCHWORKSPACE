@@ -67,7 +67,7 @@ export function ImportResearchPage() {
       }, source, SECTION_TITLES, {
         checkProjects: projects.reload,
         upload: value => uploadFile(value, owner),
-        savePaper: sections => writeKV(`${owner}:paper:${draft.id}`, sections),
+        savePaper: async sections => { await writeKV(`${owner}:paper:${draft.id}`, sections, null, true); },
         publish: projects.saveImportedProject,
         onPhase: setPhase,
         onPrepared: () => setPrepared(true),
@@ -113,10 +113,10 @@ export function ImportResearchPage() {
                 <button key={option.id} type="button" aria-pressed={kind === option.id} onClick={() => { setKind(option.id); setError(''); }} className={`${secondary} ${kind === option.id ? 'border-ring bg-accent text-accent-foreground' : ''}`}><option.Icon className="size-4" aria-hidden="true" />{option.label}</button>
               ))}
             </div>
-            {kind === 'file' ? <label className="block text-sm font-medium">Existing document
+            {kind === 'file' ? <label key="file" className="block text-sm font-medium">Existing document
               <input type="file" accept=".pdf,.docx,.pptx" className={`${input} file:mr-3 file:rounded file:border-0 file:bg-accent file:px-2 file:py-1 file:text-accent-foreground`} onChange={event => setFile(event.target.files?.[0] ?? null)} />
               <span className="mt-1 block wrap-anywhere font-normal text-muted-foreground">{file ? file.name : 'PDF, DOCX, or PPTX up to 20 MB. Files are stored privately.'}</span>
-            </label> : <label className="block text-sm font-medium">Existing document URL
+            </label> : <label key="link" className="block text-sm font-medium">Existing document URL
               <input type="url" className={input} required value={url} onChange={event => setUrl(event.target.value)} placeholder="https://…" />
               <span className="mt-1 block font-normal text-muted-foreground">The document stays where it is and keeps its original permissions.</span>
             </label>}

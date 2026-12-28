@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router';
 import {
   FileText, Link2, Paperclip, Bookmark, BookmarkCheck,
   Search, X, ExternalLink, Trash2, MoreHorizontal, Library,
-  Folder, Plus, Check, ChevronDown, FolderOpen,
+  Folder, Plus, Check, Download,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
@@ -14,6 +14,10 @@ import {
 import { useLibraryItems, useLibraryCategories } from '../context/AppStore';
 import { useProjects } from '../context/ProjectsContext';
 import { ResearchProject } from '../data/projects';
+import { useAuth } from '../context/AuthContext';
+import { downloadPrivateFile, safeWebUrl, uploadFile } from '../utils/api';
+import { resourceFileType } from '../utils/resourceUpload';
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuLabel, DropdownMenuItem, DropdownMenuCheckboxItem, DropdownMenuSeparator } from './ui/dropdown-menu';
 
 // ─── color styles ─────────────────────────────────────────────────────────────
 
@@ -71,7 +75,7 @@ function QuickSaveBar({
   onSave,
   categories,
 }: {
-  onSave: (item: LibraryItem) => void;
+  onSave: (item: LibraryItem) => Promise<void>;
   categories: LibraryCategory[];
 }) {
   const [mode, setMode] = useState<'link' | 'file'>('link');
@@ -79,54 +83,46 @@ function QuickSaveBar({
   const [title, setTitle] = useState('');
   const [why, setWhy] = useState('');
   const [categoryId, setCategoryId] = useState('');
-  const [showCatPicker, setShowCatPicker] = useState(false);
   const [focused, setFocused] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const catRef = useRef<HTMLDivElement>(null);
+  const { user } = useAuth();
+  const [file, setFile] = useState<File | null>(null);
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const uploaded = useRef<{ file: File; id: string } | null>(null);
+  const inFlight = useRef(false);
 
-  const selectedCat = categories.find(c => c.id === categoryId);
-
-  const handleSaveLink = () => {
-    if (!url.trim()) return;
-    const domain = extractDomain(url);
-    onSave({
-      id: `lib-${Date.now()}`,
-      type: 'link',
-      title: title.trim() || domain,
-      url: url.trim(),
-      domain,
-      why: why.trim() || undefined,
-      tags: [],
-      category: categoryId || undefined,
-      bookmarked: false,
-      linkedProjectIds: [],
-      savedAt: 'Just now',
-    });
-    setUrl(''); setTitle(''); setWhy(''); setCategoryId('');
-    toast.success('Saved to library');
-  };
-
-  const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const ext = file.name.split('.').pop()?.toUpperCase() ?? 'FILE';
-    onSave({
-      id: `lib-${Date.now()}`,
-      type: 'file',
-      title: file.name.replace(/\.[^/.]+$/, ''),
-      fileName: file.name,
-      fileType: ext,
-      why: why.trim() || undefined,
-      tags: [],
-      category: categoryId || undefined,
-      bookmarked: false,
-      linkedProjectIds: [],
-      savedAt: 'Just now',
-    });
-    setWhy(''); setCategoryId('');
-    e.target.value = '';
-    toast.success('File saved to library');
-  };
+  async function saveItem() {
+    if (inFlight.current || !user) return;
+    const value = url.trim();
+    const address = safeWebUrl(value) ?? (/^10\.\d{4,9}\/\S+$/i.test(value) ? `https://doi.org/${encodeURI(value)}` : null);
+    const fileType = file && resourceFileType(file);
+    if (mode === 'link' && !address) { setError('Enter a valid HTTP or HTTPS link, or a DOI.'); return; }
+    if (mode === 'file' && !fileType) { setError('Choose a non-empty PDF, DOCX, or PPTX up to 20 MB.'); return; }
+    inFlight.current = true;
+    setSaving(true);
+    setError('');
+    try {
+      const metadata = { why: why.trim() || undefined, tags: [], category: categoryId || undefined, bookmarked: false, linkedProjectIds: [], savedAt: new Date().toLocaleDateString() };
+      if (mode === 'link' && address) {
+        const domain = extractDomain(address);
+        await onSave({ ...metadata, id: crypto.randomUUID(), type: 'link', url: address, title: title.trim() || domain, domain });
+      } else if (file && fileType) {
+        const fileId = uploaded.current?.file === file ? uploaded.current.id : await uploadFile(file, user.id);
+        uploaded.current = { file, id: fileId };
+        await onSave({ ...metadata, id: fileId, type: 'file', title: file.name, fileId, fileName: file.name, fileType });
+      }
+      setUrl(''); setTitle(''); setWhy(''); setCategoryId(''); setFile(null);
+      uploaded.current = null;
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      toast.success('Saved to library');
+    } catch {
+      setError('Couldn’t save the item. Retry to keep your changes.');
+    } finally {
+      inFlight.current = false;
+      setSaving(false);
+    }
+  }
 
   return (
     <div className={`bg-white border rounded-2xl overflow-hidden transition-all ${focused ? 'border-blue-300 shadow-sm' : 'border-gray-200'}`}>
@@ -134,6 +130,8 @@ function QuickSaveBar({
         {(['link', 'file'] as const).map(m => (
           <button
             key={m}
+            disabled={saving}
+            aria-pressed={mode === m}
             onClick={() => setMode(m)}
             className={`flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-t-lg border-b-2 transition-colors ${
               mode === m ? 'border-blue-500 text-blue-600' : 'border-transparent text-gray-400 hover:text-gray-600'
@@ -154,7 +152,8 @@ function QuickSaveBar({
               onChange={e => setUrl(e.target.value)}
               onFocus={() => setFocused(true)}
               onBlur={() => setFocused(false)}
-              onKeyDown={e => e.key === 'Enter' && handleSaveLink()}
+              aria-label="Library link or DOI"
+              onKeyDown={e => { if (e.key === 'Enter') void saveItem(); }}
               placeholder="Paste a URL or DOI…"
               className="w-full text-sm text-gray-800 placeholder:text-gray-400 focus:outline-none"
               autoFocus
@@ -164,20 +163,17 @@ function QuickSaveBar({
                 type="text"
                 value={title}
                 onChange={e => setTitle(e.target.value)}
-                onKeyDown={e => e.key === 'Enter' && handleSaveLink()}
+                onKeyDown={e => { if (e.key === 'Enter') void saveItem(); }}
                 placeholder="Title (optional)"
                 className="w-full text-xs text-gray-600 placeholder:text-gray-400 focus:outline-none border-t border-gray-100 pt-2"
               />
             )}
           </>
         ) : (
-          <label className="flex items-center gap-3 py-3 border-2 border-dashed border-gray-200 rounded-xl px-4 cursor-pointer hover:border-blue-300 hover:bg-blue-50 transition-colors group">
-            <Paperclip className="w-4 h-4 text-gray-300 group-hover:text-blue-400 flex-none transition-colors" />
-            <div>
-              <p className="text-sm font-medium text-gray-500 group-hover:text-blue-600">Click to upload</p>
-              <p className="text-[10px] text-gray-400">PDF, DOCX, XLSX, images, anything</p>
-            </div>
-            <input ref={fileInputRef} type="file" className="hidden" onChange={handleFile} />
+          <label className="block text-sm font-semibold">
+            <span className="block">Choose a private PDF, DOCX, or PPTX up to 20 MB</span>
+            <input ref={fileInputRef} type="file" accept=".pdf,.docx,.pptx" disabled={saving} className="min-h-11 w-full rounded-lg border border-input px-3 py-2"
+              onChange={event => { setFile(event.target.files?.[0] ?? null); uploaded.current = null; setError(''); }} />
           </label>
         )}
 
@@ -187,73 +183,24 @@ function QuickSaveBar({
           onChange={e => setWhy(e.target.value)}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
-          onKeyDown={e => mode === 'link' && e.key === 'Enter' && handleSaveLink()}
+          onKeyDown={e => { if (e.key === 'Enter') void saveItem(); }}
           placeholder="Why is this relevant? (optional)"
           className="w-full text-xs text-gray-500 placeholder:text-gray-400 focus:outline-none border-t border-gray-100 pt-2 italic"
         />
 
-        <div className="flex items-center justify-between pt-1 border-t border-gray-100">
-          <div
-            ref={catRef}
-            className="relative"
-            onBlur={e => { if (!catRef.current?.contains(e.relatedTarget as Node)) setShowCatPicker(false); }}
-          >
-            <button
-              onClick={() => setShowCatPicker(p => !p)}
-              className="flex items-center gap-1.5 text-xs text-gray-400 hover:text-gray-600 transition-colors py-0.5 px-1 rounded-lg hover:bg-gray-100"
-            >
-              {selectedCat ? (
-                <>
-                  <div className={`w-2 h-2 rounded-full ${CAT_STYLES[selectedCat.colorKey].dot}`} />
-                  <span className="text-gray-600 font-medium">{selectedCat.name}</span>
-                </>
-              ) : (
-                <>
-                  <FolderOpen className="w-3 h-3" />
-                  <span>Category</span>
-                </>
-              )}
-              <ChevronDown className="w-3 h-3 opacity-60" />
-            </button>
-
-            {showCatPicker && (
-              <div className="absolute left-0 bottom-full mb-1.5 w-44 bg-white rounded-xl shadow-lg border border-gray-200 py-1 z-30">
-                <button
-                  onClick={() => { setCategoryId(''); setShowCatPicker(false); }}
-                  className={`w-full flex items-center gap-2.5 px-3 py-1.5 text-xs hover:bg-gray-50 transition-colors text-left ${!categoryId ? 'font-semibold text-gray-700' : 'text-gray-500'}`}
-                >
-                  <FolderOpen className="w-3.5 h-3.5 text-gray-300" />
-                  No category
-                  {!categoryId && <Check className="w-3 h-3 text-blue-500 ml-auto" />}
-                </button>
-                <div className="h-px bg-gray-100 my-0.5" />
-                {categories.map(cat => {
-                  const s = CAT_STYLES[cat.colorKey];
-                  return (
-                    <button
-                      key={cat.id}
-                      onClick={() => { setCategoryId(cat.id); setShowCatPicker(false); }}
-                      className={`w-full flex items-center gap-2.5 px-3 py-1.5 text-xs hover:bg-gray-50 transition-colors text-left ${categoryId === cat.id ? 'font-semibold text-gray-700' : 'text-gray-600'}`}
-                    >
-                      <div className={`w-2 h-2 rounded-full flex-none ${s.dot}`} />
-                      {cat.name}
-                      {categoryId === cat.id && <Check className="w-3 h-3 text-blue-500 ml-auto" />}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          {mode === 'link' && (
-            <button
-              onClick={handleSaveLink}
-              disabled={!url.trim()}
-              className="px-3 py-1.5 text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-40 rounded-lg transition-colors"
-            >
-              Save
-            </button>
-          )}
+        {error && <p role="alert" className="text-sm text-foreground">{error}</p>}
+        <div className="flex flex-wrap items-end justify-between gap-2 border-t border-border pt-2">
+          <label className="min-w-0 text-sm font-semibold">
+            <span className="block">Category</span>
+            <select value={categoryId} disabled={saving} onChange={event => setCategoryId(event.target.value)} className="min-h-11 max-w-full rounded-lg border border-input bg-input-background px-2 text-sm">
+              <option value="">No category</option>
+              {categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}
+            </select>
+          </label>
+          <button type="button" onClick={() => void saveItem()} disabled={saving || (mode === 'link' ? !url.trim() : !file)}
+            className="min-h-11 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:bg-muted disabled:text-muted-foreground">
+            {saving ? 'Saving…' : 'Save'}
+          </button>
         </div>
       </div>
     </div>
@@ -270,6 +217,7 @@ function LibraryRow({
   onBookmark,
   onDelete,
   onCategoryChange,
+  onProjectToggle,
 }: {
   item: LibraryItem;
   query: string;
@@ -278,13 +226,15 @@ function LibraryRow({
   onBookmark: (id: string) => void;
   onDelete: (id: string) => void;
   onCategoryChange: (id: string, categoryId: string | undefined) => void;
+  onProjectToggle: (id: string, projectId: number) => void;
 }) {
-  const [menuOpen, setMenuOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
+  const [downloading, setDownloading] = useState(false);
   const navigate = useNavigate();
 
-  const linkedProjects = allProjects.filter(p => item.linkedProjectIds.includes(p.id));
+  const linkedIds = item.linkedProjectIds ?? [];
+  const linkedProjects = allProjects.filter(p => linkedIds.includes(p.id));
   const assignedCat = categories.find(c => c.id === item.category);
+  const href = safeWebUrl(item.url ?? '');
 
   return (
     <div className="flex items-start gap-3 px-4 py-3.5 hover:bg-gray-50 transition-colors group">
@@ -304,18 +254,24 @@ function LibraryRow({
               </p>
             )}
           </div>
-          {item.url && (
+          {href && (
             <a
-              href={item.url}
+              href={href}
               target="_blank"
               rel="noopener noreferrer"
               onClick={e => e.stopPropagation()}
-              className="flex-none p-1.5 rounded-lg text-gray-300 hover:text-indigo-500 hover:bg-indigo-50 transition-colors opacity-0 group-hover:opacity-100 mt-0.5"
-              title="Open"
+              className="grid size-11 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+              aria-label={`Open ${item.title} in a new tab`}
             >
               <ExternalLink className="w-3.5 h-3.5" />
             </a>
           )}
+          {item.fileId && <button type="button" disabled={downloading} onClick={async () => {
+            setDownloading(true);
+            try { await downloadPrivateFile(item.fileId!, item.fileName ?? item.title); }
+            catch { toast.error('Couldn’t download the file. Try again.'); }
+            finally { setDownloading(false); }
+          }} aria-label={`Download ${item.title}`} className="grid size-11 shrink-0 place-items-center rounded-lg hover:bg-accent"><Download className="size-4" aria-hidden="true" /></button>}
         </div>
 
         <div className="flex items-center gap-2 mt-1.5 flex-wrap">
@@ -330,13 +286,14 @@ function LibraryRow({
           {item.fileType && (
             <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-red-50 text-red-500">{item.fileType}</span>
           )}
+          {item.type === 'file' && !item.fileId && <span className="text-sm text-muted-foreground">File not stored</span>}
           {linkedProjects.map(p => (
             <button
               key={p.id}
               onClick={() => navigate(`/project/${p.id}`)}
-              className="text-[10px] px-1.5 py-0.5 rounded bg-blue-50 text-blue-500 hover:bg-blue-100 transition-colors"
+              className="min-h-11 rounded-md bg-accent px-2 text-sm text-accent-foreground hover:underline"
             >
-              {p.title.length > 20 ? p.title.slice(0, 20) + '…' : p.title}
+              {p.title}
             </button>
           ))}
           {item.tags.map(tag => (
@@ -346,70 +303,40 @@ function LibraryRow({
         </div>
       </div>
 
-      <div className="flex items-center gap-1 flex-none opacity-0 group-hover:opacity-100 transition-opacity mt-0.5">
+      <div className="flex shrink-0 items-center gap-1">
         <button
           onClick={() => onBookmark(item.id)}
-          className={`p-1.5 rounded-lg transition-colors ${item.bookmarked ? 'text-amber-500' : 'text-gray-300 hover:text-amber-500 hover:bg-amber-50'}`}
-          title={item.bookmarked ? 'Remove bookmark' : 'Bookmark'}
+          className="grid size-11 place-items-center rounded-lg text-accent-foreground hover:bg-accent"
+          aria-label={`Bookmark ${item.title}`}
+          aria-pressed={item.bookmarked}
         >
           {item.bookmarked ? <BookmarkCheck className="w-3.5 h-3.5" /> : <Bookmark className="w-3.5 h-3.5" />}
         </button>
 
-        <div
-          className="relative"
-          ref={menuRef}
-          onBlur={e => { if (!menuRef.current?.contains(e.relatedTarget as Node)) setMenuOpen(false); }}
-        >
-          <button
-            onClick={() => setMenuOpen(p => !p)}
-            className="p-1.5 text-gray-300 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
-          >
-            <MoreHorizontal className="w-3.5 h-3.5" />
-          </button>
-
-          {menuOpen && (
-            <div className="absolute right-0 top-full mt-1 w-48 bg-white rounded-xl shadow-lg border border-gray-200 py-1.5 z-20">
-              <div className="px-3 pb-1">
-                <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-1">Move to category</p>
-                <div className="space-y-0.5">
-                  {categories.map(cat => {
-                    const s = CAT_STYLES[cat.colorKey];
-                    const isSelected = item.category === cat.id;
-                    return (
-                      <button
-                        key={cat.id}
-                        onClick={() => { onCategoryChange(item.id, isSelected ? undefined : cat.id); setMenuOpen(false); }}
-                        className={`w-full flex items-center gap-2 px-2 py-1.5 text-xs rounded-lg transition-colors text-left ${
-                          isSelected ? 'bg-gray-100 font-semibold text-gray-800' : 'text-gray-600 hover:bg-gray-50'
-                        }`}
-                      >
-                        <div className={`w-2 h-2 rounded-full flex-none ${s.dot}`} />
-                        <span className="flex-1 truncate">{cat.name}</span>
-                        {isSelected && <Check className="w-3 h-3 text-blue-500 flex-none" />}
-                      </button>
-                    );
-                  })}
-                  {item.category && (
-                    <button
-                      onClick={() => { onCategoryChange(item.id, undefined); setMenuOpen(false); }}
-                      className="w-full flex items-center gap-2 px-2 py-1.5 text-xs text-gray-400 hover:bg-gray-50 rounded-lg transition-colors text-left"
-                    >
-                      <X className="w-3 h-3 flex-none" />
-                      Remove category
-                    </button>
-                  )}
-                </div>
-              </div>
-              <div className="h-px bg-gray-100 my-1" />
-              <button
-                onClick={() => { onDelete(item.id); setMenuOpen(false); }}
-                className="w-full flex items-center gap-2.5 px-3 py-1.5 text-xs text-red-500 hover:bg-red-50 transition-colors text-left"
-              >
-                <Trash2 className="w-3.5 h-3.5" /> Remove from library
-              </button>
-            </div>
-          )}
-        </div>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button type="button" aria-label={`Actions for ${item.title}`} className="grid size-11 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"><MoreHorizontal className="size-4" aria-hidden="true" /></button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-60 max-w-[calc(100vw-1rem)]">
+            <DropdownMenuLabel>Move to category</DropdownMenuLabel>
+            {categories.map(category => <DropdownMenuItem key={category.id} className="min-h-11"
+              onSelect={() => onCategoryChange(item.id, category.id)}>
+              <span className={`size-2 rounded-full ${CAT_STYLES[category.colorKey].dot}`} aria-hidden="true" />
+              <span className="wrap-anywhere">{category.name}</span>
+              {item.category === category.id && <Check className="ml-auto size-4" aria-label="Selected category" />}
+            </DropdownMenuItem>)}
+            <DropdownMenuItem className="min-h-11" onSelect={() => onCategoryChange(item.id, undefined)}>No category</DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel>Link to project</DropdownMenuLabel>
+            {!allProjects.length && <DropdownMenuItem disabled>No projects available</DropdownMenuItem>}
+            {allProjects.map(project => <DropdownMenuCheckboxItem key={project.id} checked={linkedIds.includes(project.id)} className="min-h-11 wrap-anywhere"
+              onSelect={event => event.preventDefault()} onCheckedChange={() => onProjectToggle(item.id, project.id)}>{project.title}</DropdownMenuCheckboxItem>)}
+            <DropdownMenuSeparator />
+            <DropdownMenuItem className="min-h-11" variant="destructive" onSelect={() => onDelete(item.id)}>
+              <Trash2 className="size-4" /> Remove from library
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
     </div>
   );
@@ -498,7 +425,7 @@ function CategoriesSidebar({
                 isActive ? s.rowActive : 'hover:bg-gray-50'
               }`}
             >
-              <div className={`w-5 h-5 rounded-md flex items-center justify-center flex-none ${s.iconBg}`}>
+              <div className={`w-5 h-5 rounded-md flex items-center justify-center flex-none ${s.iconBg} dark:bg-accent`}>
                 <Folder className={`w-3 h-3 ${s.iconColor}`} />
               </div>
               <span className={`flex-1 text-xs truncate ${isActive ? 'font-semibold' : 'text-gray-600'}`}>
@@ -546,17 +473,15 @@ function CategoriesSidebar({
               placeholder="Name…"
               className="text-xs font-semibold bg-transparent focus:outline-none text-gray-700 placeholder:text-gray-400 w-full mb-2"
             />
-            <div className="flex items-center gap-1">
+            <div className="flex flex-wrap items-center gap-1">
               {CAT_COLOR_KEYS.map(key => (
                 <button
                   key={key}
                   onClick={() => onNewCatColor(key)}
-                  className={`w-3 h-3 rounded-full flex-none transition-all ${CAT_STYLES[key].dot} ${
-                    newCatColor === key
-                      ? 'ring-2 ring-offset-1 ring-gray-400 scale-110'
-                      : 'opacity-60 hover:opacity-90 hover:scale-105'
-                  }`}
-                />
+                  aria-label={`${key} category color`}
+                  aria-pressed={newCatColor === key}
+                  className={`grid size-11 place-items-center rounded-md ${newCatColor === key ? 'border border-ring bg-accent' : 'hover:bg-muted'}`}
+                ><span className={`size-3 rounded-full ${CAT_STYLES[key].dot}`} aria-hidden="true" /></button>
               ))}
               <div className="flex items-center gap-1.5 ml-auto">
                 <button onClick={onCancelNewCat} className="text-[10px] text-gray-400 hover:text-gray-600 transition-colors">
@@ -639,15 +564,21 @@ export function PersonalLibrary() {
   const uncatCount = items.filter(i => !i.category).length;
   const activeCat = categories.find(c => c.id === activeCategoryId);
 
-  const handleSave = (item: LibraryItem) => setItems(prev => [item, ...prev]);
+  const handleSave = (item: LibraryItem) => setItems(prev => prev.some(value => value.id === item.id) ? prev : [item, ...prev]);
   const handleBookmark = (id: string) =>
-    setItems(prev => prev.map(i => i.id === id ? { ...i, bookmarked: !i.bookmarked } : i));
+    void setItems(prev => prev.map(i => i.id === id ? { ...i, bookmarked: !i.bookmarked } : i)).catch(() => {});
   const handleDelete = (id: string) => {
-    setItems(prev => prev.filter(i => i.id !== id));
-    toast.success('Removed from library');
+    void setItems(prev => prev.filter(i => i.id !== id)).then(() => toast.success('Removed from library')).catch(() => {});
   };
   const handleCategoryChange = (id: string, categoryId: string | undefined) =>
-    setItems(prev => prev.map(i => i.id === id ? { ...i, category: categoryId } : i));
+    void setItems(prev => prev.map(i => i.id === id ? { ...i, category: categoryId } : i)).catch(() => {});
+  const handleProjectToggle = (id: string, projectId: number) => {
+    void setItems(previous => previous.map(item => {
+      if (item.id !== id) return item;
+      const ids = item.linkedProjectIds ?? [];
+      return { ...item, linkedProjectIds: ids.includes(projectId) ? ids.filter(value => value !== projectId) : [...ids, projectId] };
+    })).catch(() => {});
+  };
 
   const handleCreateCategory = () => {
     const name = newCatName.trim();
@@ -703,8 +634,9 @@ export function PersonalLibrary() {
                 />
                 {query && (
                   <button
+                    aria-label="Clear library search"
                     onClick={() => { setQuery(''); searchRef.current?.focus(); }}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 text-gray-400 hover:text-gray-600 transition-colors"
+                    className="absolute right-0 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-lg text-muted-foreground hover:text-foreground"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -742,7 +674,7 @@ export function PersonalLibrary() {
                   }`}>
                     <Folder className="w-3 h-3" />
                     {activeCategoryId === 'uncategorized' ? 'Uncategorized' : activeCat?.name}
-                    <button onClick={() => setActiveCategoryId(null)} className="ml-0.5 opacity-60 hover:opacity-100">
+                    <button aria-label="Clear category filter" onClick={() => setActiveCategoryId(null)} className="grid size-11 place-items-center rounded-lg hover:bg-muted">
                       <X className="w-3 h-3" />
                     </button>
                   </div>
@@ -804,6 +736,7 @@ export function PersonalLibrary() {
                             onBookmark={handleBookmark}
                             onDelete={handleDelete}
                             onCategoryChange={handleCategoryChange}
+                            onProjectToggle={handleProjectToggle}
                           />
                         </motion.div>
                       ))}

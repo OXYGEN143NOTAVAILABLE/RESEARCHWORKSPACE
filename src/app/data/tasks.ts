@@ -9,6 +9,7 @@ export interface Task {
   status: TaskStatus;
   due: string;
   priority: 'Low' | 'Medium' | 'High';
+  paperSource?: { sectionId: string; sectionTitle: string; commentId?: string };
 }
 
 export const tasksByProject: Record<number, Task[]> = {};

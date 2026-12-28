@@ -103,7 +103,7 @@ export function ReferenceChecker({ onSave }: { onSave?: (links: ReviewedLink[]) 
             <h2 className="font-serif text-2xl">Review evidence</h2>
             {onSave && rows.length > 0 && <button type="button" className={primary} disabled={!selected.length || checking || saving} onClick={() => void save()}>{saving ? 'Saving…' : `Add selected (${selected.length})`}</button>}
           </div>
-          <p role="status" className="text-sm text-muted-foreground">{rows.length ? `${complete} of ${rows.length} checked · ${evidence} with evidence${duplicates ? ` · ${duplicates} duplicates skipped` : ''}` : 'Results will appear here after you run a check.'}</p>
+          <p role="status" className="text-sm text-muted-foreground">{rows.length ? `${complete} of ${rows.length} checked · ${evidence} with evidence${duplicates ? ` · ${duplicates} duplicate${duplicates === 1 ? '' : 's'} skipped` : ''}` : 'Results will appear here after you run a check.'}</p>
           <p className="text-sm text-muted-foreground">A registry record, DNS result, or archived copy is evidence—not a verdict. Open the original to check live content, relevance, and credibility.</p>
           {notice && <p role="status" className="text-sm font-medium text-foreground">{notice}</p>}
           {error && <p role="alert" className="text-sm font-semibold text-foreground">{error}</p>}

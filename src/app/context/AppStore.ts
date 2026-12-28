@@ -22,13 +22,13 @@ const defaultPaperSections: PaperSection[] = SECTION_TITLES.map((title, index) =
   id: `section-${index}`, title, versions: [],
 }));
 
-export const useTasks = (id: number) => useWorkspaceRecord<Task[]>(`tasks:${id}`, []);
+export const useTasks = (id: number) => useWorkspaceRecord<Task[]>(id ? `tasks:${id}` : null, []);
 export const useResources = (id: number) => useWorkspaceRecord<Resource[]>(`resources:${id}`, []);
 export const useInboxItems = (id: number) => useWorkspaceRecord<InboxItem[]>(`inbox:${id}`, []);
 export const usePaperSections = (id: number) => useWorkspaceRecord<PaperSection[]>(id ? `paper:${id}` : null, defaultPaperSections);
 export const useLibraryItems = () => useWorkspaceRecord<LibraryItem[]>('library:items', []);
 export const useLibraryCategories = () => useWorkspaceRecord<LibraryCategory[]>('library:categories', defaultCategories);
-export const usePaperComments = (id: string | number) => useWorkspaceRecord<Record<string, CommentThread[]>>(`comments:${id}`, {});
+export const usePaperComments = (id: string | number) => useWorkspaceRecord<Record<string, CommentThread[]>>(id ? `comments:${id}` : null, {});
 
 // ── Dark mode ─────────────────────────────────────────────────────────────────
 let _dark: boolean = (() => {

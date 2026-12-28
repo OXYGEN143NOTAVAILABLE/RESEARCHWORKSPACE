@@ -8,6 +8,7 @@ import { ProjectLoadState } from './ProjectLoadState';
 import { ResearchProject } from '../data/projects';
 import { useProjects } from '../context/ProjectsContext';
 import { useCurrentUser } from '../context/CurrentUser';
+import { displayProjectProgress, formatProjectProgress } from '../utils/projectProgress';
 
 const statusFilters = [
   { key: '', label: 'All' },
@@ -25,6 +26,7 @@ const statusColors: Record<string, string> = {
 };
 
 function ProjectRow({ project }: { project: ResearchProject }) {
+  const progress = displayProjectProgress(project);
   return (
     <Link
       to={`/project/${project.id}`}
@@ -44,11 +46,11 @@ function ProjectRow({ project }: { project: ResearchProject }) {
       </div>
 
       {/* Progress */}
-      {project.progress == null ? <span className="hidden text-sm text-muted-foreground sm:block">Progress not set</span> : <div className="hidden sm:flex flex-col items-end gap-1 flex-none w-20">
-        <div className="w-full h-1.5 bg-gray-100 rounded-full overflow-hidden">
-          <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${project.progress}%` }} />
+      {progress == null ? <span className="hidden text-sm text-muted-foreground sm:block">{formatProjectProgress(project)}</span> : <div className="hidden sm:flex flex-col items-end gap-1 flex-none w-20">
+        <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+          <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${progress}%` }} />
         </div>
-        <span className="text-sm text-muted-foreground">{project.progress}%</span>
+        <span className="text-sm text-muted-foreground">{formatProjectProgress(project)}</span>
       </div>}
 
       {/* Members */}
@@ -102,7 +104,7 @@ export function ProjectLibrary() {
 
   const baseList = useMemo(
     () => viewMode === 'mine'
-      ? projectList.filter(p => p.members.some(m => m.name === currentUser.name))
+      ? projectList.filter(p => p.shared || p.members.some(m => m.name === currentUser.name))
       : projectList,
     [projectList, viewMode, currentUser.name]
   );
@@ -130,7 +132,7 @@ export function ProjectLibrary() {
       if (sortBy === 'oldest') return a.id - b.id;
       if (sortBy === 'az') return a.title.localeCompare(b.title);
       if (sortBy === 'za') return b.title.localeCompare(a.title);
-      if (sortBy === 'progress') return (b.progress ?? -1) - (a.progress ?? -1);
+      if (sortBy === 'progress') return (displayProjectProgress(b) ?? -1) - (displayProjectProgress(a) ?? -1);
       return 0;
     });
     return result;

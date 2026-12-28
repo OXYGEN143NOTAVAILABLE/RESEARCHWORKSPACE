@@ -1,9 +1,9 @@
-import React, { useState, useEffect } from 'react';
-import { Outlet, useLocation, useMatch, useNavigate } from 'react-router';
+import React, { useState, useEffect, useRef } from 'react';
+import { Link, Outlet, useLocation, useMatch, useNavigate } from 'react-router';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Toaster } from './ui/sonner';
-import { Sidebar } from './Sidebar';
-import { Menu, PanelLeft } from 'lucide-react';
+import { Sidebar, workspaceAreaLabel } from './Sidebar';
+import { AtSign, Menu, PanelLeft } from 'lucide-react';
 import { MotionConfig } from 'motion/react';
 import { ProjectsProvider } from '../context/ProjectsContext';
 import { useAuth } from '../context/AuthContext';
@@ -14,18 +14,20 @@ export function RootLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [desktopSidebar, setDesktopSidebar] = useState(true);
   const [profileOpen, setProfileOpen] = useState(false);
+  const profileAfterDrawer = useRef(false);
   const appearance = useAppearance();
   const { user, loading } = useAuth();
-  const { pathname } = useLocation();
+  const { pathname, hash } = useLocation();
   const isReading = !!useMatch('/project/:id/paper/:sectionId');
-  const activeArea = pathname.startsWith('/project') ? 'Projects' : pathname === '/reference-checker' ? 'Reference Checker' : pathname.startsWith('/library') ? 'Library' : 'Overview';
+  const activeArea = workspaceAreaLabel(pathname);
   const navigate = useNavigate();
 
   useEffect(() => {
     if (!loading && !user) {
-      navigate('/login', { replace: true });
+      const next = pathname === '/join-project' && /^#[0-9a-f-]{36}$/i.test(hash) ? `?next=${encodeURIComponent(pathname + hash)}` : '';
+      navigate(`/login${next}`, { replace: true });
     }
-  }, [loading, user, navigate]);
+  }, [loading, user, navigate, pathname, hash]);
 
   if (loading) {
     return (
@@ -45,7 +47,7 @@ export function RootLayout() {
     <div className="min-h-screen bg-background">
       <a href="#workspace-content" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-60 focus:rounded-md focus:bg-card focus:p-3 focus:text-foreground">Skip to workspace content</a>
       {!isReading && desktopSidebar && <aside id="desktop-workspace-sidebar" className="fixed inset-y-0 left-0 z-40 hidden w-60 lg:block" aria-label="Workspace sidebar">
-        <Sidebar onProfile={() => setProfileOpen(true)} />
+        <Sidebar onProfile={() => setProfileOpen(true)} appearanceSettings={<AppearanceSettings {...appearance} placement="sidebar" />} />
       </aside>}
       {!isReading && <Dialog.Root open={sidebarOpen} onOpenChange={setSidebarOpen}>
         <header className={`fixed inset-x-0 top-0 z-40 flex h-14 items-center gap-3 border-b border-border bg-card px-3 sm:px-6 ${desktopSidebar ? 'lg:left-60' : ''}`}>
@@ -55,15 +57,27 @@ export function RootLayout() {
           <button type="button" onClick={() => setDesktopSidebar(shown => !shown)} aria-expanded={desktopSidebar} aria-controls={desktopSidebar ? 'desktop-workspace-sidebar' : undefined} aria-label={desktopSidebar ? 'Hide workspace sidebar' : 'Show workspace sidebar'} title={desktopSidebar ? 'Hide sidebar' : 'Show sidebar'} className="hidden size-11 shrink-0 place-items-center rounded-lg text-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring lg:grid">
             <PanelLeft className="size-5" />
           </button>
-          <span className="mr-auto truncate text-sm font-semibold text-foreground">{activeArea}</span>
-          <AppearanceSettings {...appearance} />
+          <span className="mr-auto truncate text-sm font-semibold text-foreground">{pathname === '/mentions' ? 'Mentions' : activeArea}</span>
+          <Link to="/mentions" aria-label="Mentions" title="Mentions" className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-md px-2 text-sm font-semibold text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
+            <AtSign className="size-4" aria-hidden="true" /><span className="hidden sm:inline">Mentions</span>
+          </Link>
+          {!desktopSidebar && <div className="hidden lg:block"><AppearanceSettings {...appearance} /></div>}
         </header>
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
-          <Dialog.Content className="fixed inset-y-0 left-0 z-50 w-72 max-w-[calc(100%-2rem)]">
+          <Dialog.Content className="fixed inset-y-0 left-0 z-50 w-72 max-w-[calc(100%-2rem)]" onCloseAutoFocus={event => {
+            if (!profileAfterDrawer.current) return;
+            event.preventDefault();
+            profileAfterDrawer.current = false;
+            setProfileOpen(true);
+          }}>
             <Dialog.Title className="sr-only">Workspace navigation</Dialog.Title>
-            <Dialog.Description className="sr-only">Go to the overview, projects, or library.</Dialog.Description>
-            <Sidebar onClose={() => setSidebarOpen(false)} onProfile={() => { setSidebarOpen(false); setProfileOpen(true); }} />
+            <Dialog.Description className="sr-only">Browse workspace, community, and tool links, or open settings.</Dialog.Description>
+            <Sidebar
+              onClose={() => setSidebarOpen(false)}
+              onProfile={() => { profileAfterDrawer.current = true; setSidebarOpen(false); }}
+              appearanceSettings={<AppearanceSettings {...appearance} placement="sidebar" />}
+            />
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>}

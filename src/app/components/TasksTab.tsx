@@ -1,11 +1,12 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router';
 import { CheckCircle2, Circle, Clock, AlertCircle, Plus, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
 import { Task, TaskStatus } from '../data/tasks';
 import { useTasks } from '../context/AppStore';
 import { useCurrentUser } from '../context/CurrentUser';
-import { logActivity } from '../utils/api';
+import { recordActivity as logActivity } from '../utils/api';
 
 const STATUS_FILTERS: Array<{ key: TaskStatus | ''; label: string }> = [
   { key: '',           label: 'All' },
@@ -33,19 +34,21 @@ const priorityConfig: Record<string, string> = {
   Low:    'bg-gray-100 text-gray-500',
 };
 
-const TaskRow = React.forwardRef<HTMLDivElement, { task: Task; onStatusChange: (id: number, next: TaskStatus) => void }>(
-  ({ task, onStatusChange }, ref) => {
+const TaskRow = React.forwardRef<HTMLDivElement, { task: Task; projectId: number; highlighted: boolean; onStatusChange: (id: number, next: TaskStatus) => void }>(
+  ({ task, projectId, highlighted, onStatusChange }, ref) => {
   const cfg = statusConfig[task.status];
 
   return (
     <motion.div
       ref={ref}
+      id={`project-task-${task.id}`}
+      tabIndex={highlighted ? -1 : undefined}
       layout
       initial={{ opacity: 0, y: 4 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.97 }}
       transition={{ duration: 0.15 }}
-      className={`flex items-start gap-3 px-4 py-3 border-b border-gray-100 last:border-0 hover:bg-gray-50 transition-colors group ${task.status === 'Completed' ? 'opacity-60' : ''}`}
+      className={`flex items-start gap-3 px-4 py-3 border-b border-border last:border-0 hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${highlighted ? 'bg-accent' : ''}`}
     >
       {/* Status toggle icon */}
       <button
@@ -62,11 +65,15 @@ const TaskRow = React.forwardRef<HTMLDivElement, { task: Task; onStatusChange: (
           {task.title}
         </p>
         {task.description && (
-          <p className="text-xs text-gray-400 mt-0.5">{task.description}</p>
+          <p className="mt-0.5 whitespace-pre-wrap wrap-anywhere text-sm text-muted-foreground">{task.description}</p>
         )}
         <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-          <span className="text-[10px] text-gray-400">Due {task.due}</span>
+          <span className="text-sm text-muted-foreground">{task.due === 'No due date' ? task.due : `Due ${task.due}`} · {task.assignee}</span>
         </div>
+        {task.paperSource && <Link
+          to={`/project/${projectId}/paper/${encodeURIComponent(task.paperSource.sectionId)}${task.paperSource.commentId ? `?comment=${encodeURIComponent(task.paperSource.commentId)}` : ''}`}
+          className="mt-1 inline-flex min-h-11 items-center rounded-md text-sm font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+        >{task.paperSource.commentId ? 'View comment' : 'View paper section'}: {task.paperSource.sectionTitle}</Link>}
       </div>
 
       {/* Right side: priority + status chip + assignee */}
@@ -95,13 +102,22 @@ const defaultNewTask: { title: string; priority: Task['priority']; due: string }
 
 export function TasksTab({ projectId }: { projectId: number }) {
   const [tasks, setTasks] = useTasks(projectId);
+  const [search] = useSearchParams();
+  const linkedId = search.get('task');
+  const linkedTask = tasks.find(task => String(task.id) === linkedId);
   const [filterStatus, setFilterStatus] = useState<TaskStatus | ''>('');
   const [addingTask, setAddingTask] = useState(false);
   const [newTask, setNewTask] = useState(defaultNewTask);
   const [savingTask, setSavingTask] = useState(false);
   const currentUser = useCurrentUser();
 
-  const filtered = filterStatus ? tasks.filter(t => t.status === filterStatus) : tasks;
+  const filtered = filterStatus ? tasks.filter(t => t.status === filterStatus || String(t.id) === linkedId) : tasks;
+  useEffect(() => {
+    if (!linkedTask) return;
+    const target = document.getElementById(`project-task-${linkedTask.id}`);
+    target?.scrollIntoView({ block: 'nearest' });
+    target?.focus({ preventScroll: true });
+  }, [linkedTask?.id]);
 
   const counts = STATUS_FILTERS.reduce<Record<string, number>>((acc, f) => {
     acc[f.key] = f.key === '' ? tasks.length : tasks.filter(t => t.status === f.key).length;
@@ -226,6 +242,7 @@ export function TasksTab({ projectId }: { projectId: number }) {
                 <label className="text-[11px] text-gray-400 font-medium">Due</label>
                 <input
                   type="date"
+                  aria-label="Task due date"
                   value={newTask.due}
                   onChange={e => setNewTask(p => ({ ...p, due: e.target.value }))}
                   className="text-xs px-2 py-1 border border-gray-200 rounded-lg bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-700"
@@ -269,7 +286,7 @@ export function TasksTab({ projectId }: { projectId: number }) {
         <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
           <AnimatePresence mode="popLayout">
             {filtered.map(task => (
-              <TaskRow key={task.id} task={task} onStatusChange={handleStatusChange} />
+              <TaskRow key={task.id} task={task} projectId={projectId} highlighted={String(task.id) === linkedId} onStatusChange={handleStatusChange} />
             ))}
           </AnimatePresence>
         </div>
