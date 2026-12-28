@@ -3,10 +3,12 @@
 
 import { supabase, SUPABASE_URL } from '../lib/supabase';
 import { APPEARANCE_KEY } from './appearance';
+import { demoOwner, isDemoWorkspace } from '../features/demo/mode';
 
 const BASE = `${SUPABASE_URL}/functions/v1/make-server-a01f8da9`;
 
 async function requestResponse(route: string, options: RequestInit = {}, expectedOwner?: string): Promise<Response> {
+  if (isDemoWorkspace) throw new Error('Live workspace requests are unavailable in the demo.');
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) throw new Error('Sign in to continue.');
   if (expectedOwner && session.user.id !== expectedOwner) throw new Error('The active account changed. Try again.');
@@ -31,17 +33,30 @@ async function request<T>(route: string, options?: RequestInit, expectedOwner?: 
 
 export async function readKV<T>(key: string): Promise<T | null> {
   const split = key.indexOf(':');
+  if (isDemoWorkspace) return (await import('../features/demo/store')).demoStore.read<T>(key.slice(split + 1));
   return (await request<{ value: T | null }>(`/kv/${encodeURIComponent(key.slice(split + 1))}`, {}, key.slice(0, split))).value;
 }
 
 export async function writeKV<T>(key: string, value: T): Promise<void> {
   const split = key.indexOf(':');
+  if (isDemoWorkspace) {
+    (await import('../features/demo/store')).demoStore.write(key.slice(split + 1), value);
+    return;
+  }
   await request(`/kv/${encodeURIComponent(key.slice(split + 1))}`, { method: 'PUT', body: JSON.stringify({ value }) }, key.slice(0, split));
 }
 
 // ── Files ─────────────────────────────────────────────────────────────────────
 
 export async function uploadFile(file: File, expectedOwner?: string): Promise<string> {
+  if (isDemoWorkspace) {
+    if (expectedOwner && expectedOwner !== demoOwner.id) throw new Error('The active workspace changed.');
+    if (!file.size || file.size > 20 * 1024 * 1024 || !/\.(pdf|docx|pptx)$/i.test(file.name)) {
+      throw new Error('Choose a non-empty PDF, DOCX, or PPTX up to 20 MB.');
+    }
+    if (/\.pdf$/i.test(file.name) && await file.slice(0, 5).text() !== '%PDF-') throw new Error('This file is not a valid PDF.');
+    return (await import('../features/demo/store')).demoStore.upload(file);
+  }
   const form = new FormData();
   form.append("file", file);
   const { id } = await request<{ id: string }>('/files', { method: 'POST', body: form }, expectedOwner);
@@ -50,6 +65,11 @@ export async function uploadFile(file: File, expectedOwner?: string): Promise<st
 }
 
 export async function getFile(id: string, signal?: AbortSignal): Promise<Blob> {
+  if (isDemoWorkspace) {
+    const { demoStore } = await import('../features/demo/store');
+    signal?.throwIfAborted();
+    return demoStore.file(id);
+  }
   const response = await requestResponse(`/files/${encodeURIComponent(id)}`, { signal, cache: 'no-store' });
   return response.blob();
 }
@@ -80,6 +100,10 @@ export interface ActivityEntry extends ActivityLogEntry {
 }
 
 export async function logActivity(projectId: number, entry: ActivityLogEntry): Promise<void> {
+  if (isDemoWorkspace) {
+    (await import('../features/demo/store')).demoStore.log(projectId, entry);
+    return;
+  }
   await request(`/activity/${projectId}`, {
     method: "POST",
     body: JSON.stringify(entry),
@@ -87,6 +111,7 @@ export async function logActivity(projectId: number, entry: ActivityLogEntry): P
 }
 
 export async function getActivity(projectId: number): Promise<ActivityEntry[]> {
+  if (isDemoWorkspace) return (await import('../features/demo/store')).demoStore.activity(projectId);
   try {
     const { entries } = await request<{ entries: ActivityEntry[] }>(`/activity/${projectId}`);
     return (entries ?? []) as ActivityEntry[];
@@ -96,6 +121,10 @@ export async function getActivity(projectId: number): Promise<ActivityEntry[]> {
 // ── Auth ──────────────────────────────────────────────────────────────────────
 
 export async function signOut(): Promise<void> {
+  if (isDemoWorkspace) {
+    window.location.assign('/');
+    return;
+  }
   await supabase.auth.signOut().catch(() => {});
   try {
     const appearance = localStorage.getItem(APPEARANCE_KEY);

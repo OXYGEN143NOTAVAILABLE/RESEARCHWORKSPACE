@@ -4,6 +4,7 @@ import { LayoutGrid, FolderOpen, Library, LogOut, X, ChevronsUpDown, ListChecks,
 import { signOut } from '../utils/api';
 import { useCurrentUser } from '../context/CurrentUser';
 import { WorkspaceMark } from './WorkspaceIdentity';
+import { isDemoWorkspace } from '../features/demo/mode';
 
 const NAV_GROUPS = [
   { label: 'Workspace', links: [
@@ -49,7 +50,7 @@ export function Sidebar({ onClose, onProfile, appearanceSettings }: SidebarProps
         </div>
 
         <nav aria-label="Primary navigation" className="min-h-0 flex-1 space-y-5 overflow-y-auto px-3 pb-3">
-          {NAV_GROUPS.map(group => (
+          {NAV_GROUPS.filter(group => !isDemoWorkspace || group.label !== 'Community').map(group => (
             <div key={group.label}>
               <h2 className="px-3 pb-2 text-sm font-medium text-muted-foreground">{group.label}</h2>
               <ul aria-label={group.label} className="space-y-1">
@@ -75,7 +76,7 @@ export function Sidebar({ onClose, onProfile, appearanceSettings }: SidebarProps
         </nav>
 
         <div className="shrink-0 space-y-1 border-t border-sidebar-border p-3">
-          <button
+          {!isDemoWorkspace && <button
             onClick={onProfile}
             className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-sidebar-accent focus-visible:outline-2 focus-visible:outline-sidebar-ring"
           >
@@ -87,14 +88,14 @@ export function Sidebar({ onClose, onProfile, appearanceSettings }: SidebarProps
               <p className="text-sm text-muted-foreground">Profile</p>
             </div>
             <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" />
-          </button>
+          </button>}
           {appearanceSettings}
           <button
             onClick={signOut}
             className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-left text-sm hover:bg-sidebar-accent focus-visible:outline-2 focus-visible:outline-sidebar-ring"
           >
             <LogOut className="w-4 h-4 flex-none" />
-            Sign out
+            {isDemoWorkspace ? 'Exit demo' : 'Sign out'}
           </button>
         </div>
       </div>

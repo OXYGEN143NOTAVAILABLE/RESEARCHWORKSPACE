@@ -9,6 +9,7 @@ import { ProjectsProvider } from '../context/ProjectsContext';
 import { useAuth } from '../context/AuthContext';
 import { ProfileModal } from './ProfileModal';
 import { AppearanceSettings, useAppearance } from './AppearanceSettings';
+import { isDemoWorkspace } from '../features/demo/mode';
 
 export function RootLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -56,6 +57,10 @@ export function RootLayout() {
             <PanelLeft className="size-5" />
           </button>
           <span className="mr-auto truncate text-sm font-semibold text-foreground">{activeArea}</span>
+          {isDemoWorkspace && <>
+            <span className="shrink-0 rounded-full bg-accent px-2.5 py-1 text-xs font-semibold text-accent-foreground">Demo</span>
+            <a href="/" className="inline-flex min-h-11 shrink-0 items-center rounded-lg px-2 text-sm font-semibold hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">Exit demo</a>
+          </>}
           {!desktopSidebar && <div className="hidden lg:block"><AppearanceSettings {...appearance} /></div>}
         </header>
         <Dialog.Portal>
@@ -73,6 +78,7 @@ export function RootLayout() {
       </Dialog.Root>}
       <ProjectsProvider>
         <div id="workspace-content" tabIndex={-1} className={`min-h-screen min-w-0 ${isReading ? '' : desktopSidebar ? 'pt-14 lg:pl-60' : 'pt-14'}`}>
+          {isDemoWorkspace && !isReading && <p className="border-b border-border bg-accent px-4 py-2 text-sm text-accent-foreground sm:px-8">Fictional sample projects. Project edits and uploads reset on refresh and never enter your account.</p>}
           <Outlet />
         </div>
       </ProjectsProvider>

@@ -12,6 +12,10 @@ There is no seeded account: use **Create account** with a test email and confirm
 
 The workspace is not a public marketing site. Its built HTML includes `noindex, nofollow`, and the generated `robots.txt` disallows crawling. Neither replaces authentication. If a public landing page is added later, scope indexing, its canonical URL, sitemap, and Search Console to the public site only.
 
+## Explore the sample projects
+
+Open `/demo/projects` or choose **Explore sample projects** from sign-in or Projects. The demo uses the real workspace screens with fictional projects in planning, active, and completed stages. Open **Your Paper** for sample PDFs and version history, or **Resources** to try the sample file download and link filters. Demo project edits and uploads live in memory until refresh, and do not touch Supabase or the signed-in workspace. Live account settings and Commons publishing are not available in the demo. Test live authentication and storage separately.
+
 ## Smoke test
 
 1. Create an account, confirm the workspace is empty, and create a project. Refresh the project URL and verify the project is still there.

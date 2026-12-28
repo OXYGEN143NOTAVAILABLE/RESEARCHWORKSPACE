@@ -8,6 +8,7 @@ import { ProjectLoadState } from './ProjectLoadState';
 import { ResearchProject } from '../data/projects';
 import { useProjects } from '../context/ProjectsContext';
 import { useCurrentUser } from '../context/CurrentUser';
+import { demoPath, isDemoWorkspace } from '../features/demo/mode';
 
 const statusFilters = [
   { key: '', label: 'All' },
@@ -172,6 +173,7 @@ export function ProjectLibrary() {
             <p className="mt-2 text-sm text-gray-700">Find a project or create one to start organizing your research.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            {!isDemoWorkspace && <a href={`${demoPath}/projects`} className="inline-flex min-h-11 items-center rounded-lg border border-input bg-card px-4 text-sm font-semibold hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">Explore sample projects</a>}
             {(projectList.length > 0 || status === 'error') && <Link to="/projects/import" className="inline-flex min-h-11 items-center rounded-lg border border-input bg-card px-4 text-sm font-semibold hover:bg-muted">Bring in existing research</Link>}
             {/* View toggle */}
             {status === 'ready' && projectList.length > 0 && <div role="group" aria-label="Project ownership" className="flex gap-1 rounded-xl bg-muted p-1">
