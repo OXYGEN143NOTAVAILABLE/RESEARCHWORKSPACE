@@ -26,6 +26,8 @@ export const router = createBrowserRouter([
         children: [
           { path: '/', Component: HomePage },
           { path: '/projects', Component: ProjectLibrary },
+          { path: '/join-project', lazy: async () => ({ Component: (await import('./components/ProjectInvitations')).JoinProject }) },
+          { path: '/mentions', lazy: async () => ({ Component: (await import('./components/ProjectMentions')).ProjectMentions }) },
           { path: '/projects/import', lazy: async () => ({ Component: (await import('./components/ImportResearchPage')).ImportResearchPage }) },
           { path: '/project/:id', lazy: async () => ({ Component: (await import('./components/ProjectWorkspace')).ProjectWorkspace }) },
           { path: '/project/:id/paper/:sectionId', lazy: async () => ({ Component: (await import('./components/PaperWorkspace')).PaperWorkspace }) },

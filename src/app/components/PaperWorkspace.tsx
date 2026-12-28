@@ -17,6 +17,10 @@ import { MentionComposer, PaperTaskDialog, type PaperTaskDraft } from './PaperTe
 import type { ProjectMember } from '../data/projects';
 import type { Task } from '../data/tasks';
 import { addPaperTask } from '../utils/paperTasks';
+import { AskPaperAI, WorkspaceDraft, type PaperSelection } from './DraftTools';
+import { highlightQuote } from '../utils/paperAnchors';
+import { useProjectRoster } from './ProjectInvitations';
+import { useAuth } from '../context/AuthContext';
 
 // ─── text highlight renderer ─────────────────────────────────────────────────
 
@@ -176,6 +180,7 @@ function CommentCard({
   members,
   onMakeTask,
   taskUrl,
+  onShowAnchor,
 }: {
   thread: CommentThread;
   isActive: boolean;
@@ -185,6 +190,7 @@ function CommentCard({
   members: ProjectMember[];
   onMakeTask: () => void;
   taskUrl?: string;
+  onShowAnchor: () => void;
 }) {
   const [replyOpen, setReplyOpen] = useState(false);
 
@@ -254,6 +260,7 @@ function CommentCard({
 
         {/* Reply toggle */}
         <div className="mt-2 flex flex-wrap gap-1 border-t border-border pt-1">
+          {thread.anchor && <button type="button" className={readerControl} onClick={e => { e.stopPropagation(); onShowAnchor(); }}>Show passage</button>}
           {!thread.resolved && !replyOpen && <button type="button" className={readerControl} onClick={e => { e.stopPropagation(); setReplyOpen(true); }}>Reply</button>}
           {taskUrl ? <Link to={taskUrl} className={readerControl}>View task</Link>
             : <button type="button" className={readerControl} onClick={e => { e.stopPropagation(); onMakeTask(); }}><ListPlus className="size-4" aria-hidden="true" /> Create task</button>}
@@ -283,16 +290,22 @@ function CommentsPanel({
   members,
   onMakeTask,
   taskUrl,
+  inlineSelection,
+  clearInline,
+  onShowAnchor,
 }: {
   threads: CommentThread[];
   activeId: string | null;
   onSelect: (id: string) => void;
   onResolve: (id: string) => void;
   onAddReply: (threadId: string, text: string) => Promise<void>;
-  onAddComment: (text: string) => Promise<void>;
+  onAddComment: (text: string, selection?: PaperSelection) => Promise<void>;
   members: ProjectMember[];
   onMakeTask: (thread: CommentThread) => void;
   taskUrl: (commentId: string) => string | undefined;
+  inlineSelection?: PaperSelection;
+  clearInline: () => void;
+  onShowAnchor: (threadId: string) => void;
 }) {
   const [isAdding, setIsAdding] = useState(false);
   const activeRef = useRef<HTMLDivElement>(null);
@@ -331,10 +344,11 @@ function CommentsPanel({
       </div>
 
       {/* Add comment form */}
-      {isAdding && (
+      {(isAdding || inlineSelection) && (
         <div className="px-3 py-3 border-b border-gray-100 flex-none bg-blue-50">
-          <MentionComposer label="Comment on this section" submitLabel="Post comment" members={members}
-            onSubmit={onAddComment} onCancel={() => setIsAdding(false)} />
+          {inlineSelection && <blockquote className="mb-2 max-h-24 overflow-y-auto wrap-anywhere border-l-2 border-ring pl-2 text-sm text-foreground">{inlineSelection.quote}</blockquote>}
+          <MentionComposer label={inlineSelection ? 'Comment on this passage' : 'Comment on this section'} submitLabel="Post comment" members={members}
+            onSubmit={text => onAddComment(text, inlineSelection)} onCancel={() => { setIsAdding(false); clearInline(); }} />
         </div>
       )}
 
@@ -359,6 +373,7 @@ function CommentsPanel({
               members={members}
               onMakeTask={() => onMakeTask(t)}
               taskUrl={taskUrl(t.id)}
+              onShowAnchor={() => onShowAnchor(t.id)}
             />
           </div>
         ))}
@@ -377,6 +392,7 @@ function CommentsPanel({
                   members={members}
                   onMakeTask={() => onMakeTask(t)}
                   taskUrl={taskUrl(t.id)}
+                  onShowAnchor={() => onShowAnchor(t.id)}
                 />
               </div>
             ))}
@@ -405,20 +421,20 @@ function ExternalSectionView({ version }: { version: PaperVersion }) {
         <span className="grid size-11 place-items-center rounded-lg border border-border bg-card text-primary">
           <Link2 className="size-5" aria-hidden="true" />
         </span>
-        <h2 className="font-serif text-2xl text-foreground">{label}</h2>
+        <h2 className="wrap-anywhere font-serif text-2xl text-foreground">{version.title || label}</h2>
         <p className="max-w-sm text-sm text-muted-foreground">{destination
           ? 'This version is hosted outside Research Workspace. Open it in a new tab to read or edit it there.'
           : 'This link is unavailable. Add a new version with a valid link.'}</p>
         {destination && <a href={destination} target="_blank" rel="noopener noreferrer"
           className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-          Open original <ExternalLink className="size-4" aria-hidden="true" />
+          {label === 'Google Docs' ? 'Open in Google Docs' : 'Open original'} <ExternalLink className="size-4" aria-hidden="true" />
         </a>}
       </div>
     </article>
   );
 }
 
-function UploadedSectionView({ version }: { version: PaperVersion }) {
+function UploadedSectionView({ version, projectId, focusPage }: { version: PaperVersion; projectId: number; focusPage?: { page: number; thread: string } }) {
   const { fileId, fileType } = version;
   const [result, setResult] = useState<{ blob?: Blob; url?: string; failed?: boolean }>({});
   const [attempt, setAttempt] = useState(0);
@@ -427,7 +443,7 @@ function UploadedSectionView({ version }: { version: PaperVersion }) {
     const controller = new AbortController();
     let objectUrl: string | undefined;
     setResult({});
-    getFile(fileId, controller.signal).then(
+    getFile(fileId, controller.signal, projectId).then(
       blob => {
         if (controller.signal.aborted) return;
         objectUrl = URL.createObjectURL(blob);
@@ -439,7 +455,7 @@ function UploadedSectionView({ version }: { version: PaperVersion }) {
       controller.abort();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [fileId, attempt]);
+  }, [fileId, attempt, projectId]);
 
   const format = fileType?.toUpperCase() || (result.blob?.type === 'application/pdf' ? 'PDF' : 'File');
   const extension = ['PDF', 'DOCX', 'PPTX'].includes(format) ? `.${format.toLowerCase()}` : '';
@@ -448,7 +464,7 @@ function UploadedSectionView({ version }: { version: PaperVersion }) {
   if (result.blob && format === 'PDF') {
     return (
       <article aria-label={`PDF reader, ${paperVersionLabel(version)}`} className="min-w-0 rounded-xl border border-border bg-card shadow-sm">
-        <PdfPreview blob={result.blob} actions={<>
+        <PdfPreview blob={result.blob} focusPage={focusPage} actions={<>
           <span className="rounded bg-accent px-2 py-1 text-xs font-semibold text-accent-foreground">{paperVersionLabel(version)}</span>
           {download}
         </>} />
@@ -485,9 +501,11 @@ export function PaperWorkspace() {
   const linkedComment = search.get('comment');
   const { projects, status: projectStatus } = useProjects();
   const currentUser = useCurrentUser();
+  const { user } = useAuth();
 
   const project = projects.find(p => p.id === Number(id));
-  const [sections, , paperStatus] = usePaperSections(project?.id ?? 0);
+  const members = useProjectRoster(project);
+  const [sections, saveSections, paperStatus] = usePaperSections(project?.id ?? 0);
   const section = sections.find(s => s.id === sectionId);
   const [versionChoice, setVersionChoice] = useState<{ sectionKey: string; versionNumber: number }>();
   const sectionKey = `${id}:${sectionId}`;
@@ -497,7 +515,7 @@ export function PaperWorkspace() {
     : undefined) ?? latestVersion;
   const isExternal = currentVersion?.type === 'link';
 
-  const [commentsBySection, saveComments] = usePaperComments(id ?? '');
+  const [commentsBySection, saveComments] = usePaperComments(project?.id ?? 0);
   const [tasks, saveTasks] = useTasks(project?.id ?? 0);
   const [taskDraft, setTaskDraft] = useState<{ sectionKey: string; thread?: CommentThread }>();
   const threadKey = sectionId ?? '';
@@ -509,6 +527,14 @@ export function PaperWorkspace() {
   const [commentsOpen, setCommentsOpen] = useState(true);
   const [compactPane, setCompactPane] = useState<'document' | 'sections' | 'comments'>('document');
   const [wide, setWide] = useState(() => window.matchMedia('(min-width: 72rem)').matches);
+  const [reviewTab, setReviewTab] = useState<'comments' | 'ai'>('comments');
+  const [selection, setSelection] = useState<PaperSelection>();
+  const [inlineSelection, setInlineSelection] = useState<PaperSelection>();
+  const [aiExcerpt, setAIExcerpt] = useState('');
+  const [draftDirty, setDraftDirty] = useState(false);
+  const [creatingDraft, setCreatingDraft] = useState(false);
+  const [anchorState, setAnchorState] = useState<'found' | 'missing'>();
+  const previewRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const query = window.matchMedia('(min-width: 72rem)');
@@ -528,6 +554,7 @@ export function PaperWorkspace() {
   useEffect(() => {
     setActiveThreadId(linkedComment);
     if (linkedComment) {
+      setReviewTab('comments');
       setCommentsOpen(true);
       setCompactPane('comments');
     }
@@ -536,7 +563,65 @@ export function PaperWorkspace() {
   useEffect(() => {
     setVersionChoice(undefined);
     setTaskDraft(undefined);
+    setSelection(undefined);
+    setInlineSelection(undefined);
+    setAIExcerpt('');
   }, [id, sectionId]);
+
+  const activeThread = threads.find(thread => thread.id === activeThreadId);
+  const activeAnchor = activeThread?.anchor;
+  const visibleAnchor = activeAnchor?.version === currentVersion?.versionNumber ? activeAnchor : undefined;
+  const focusPage = visibleAnchor?.page && activeThread ? { page: visibleAnchor.page, thread: activeThread.id } : undefined;
+  useEffect(() => {
+    if (!activeThread?.quote || !visibleAnchor || visibleAnchor.kind === 'draft' || !documentVisible) return;
+    const preview = previewRef.current;
+    if (!preview) return;
+    setAnchorState(undefined);
+    const find = () => {
+      const target = visibleAnchor.kind === 'pdf'
+        ? preview.querySelector<HTMLElement>(`[data-pdf-page="${Number(visibleAnchor.page)}"] .paper-pdf-text`)
+        : preview.querySelector<HTMLElement>('[data-paper-docx]');
+      if (!target?.textContent) return false;
+      const found = highlightQuote(target, activeThread.quote!, visibleAnchor.start);
+      setAnchorState(found ? 'found' : 'missing');
+      return found;
+    };
+    const observer = new MutationObserver(() => { find(); });
+    observer.observe(preview, { childList: true, subtree: true, characterData: true });
+    find();
+    return () => {
+      observer.disconnect();
+      globalThis.CSS?.highlights?.delete('paper-comment-anchor');
+    };
+  }, [activeThread, documentVisible, visibleAnchor]);
+
+  function captureSelection() {
+    const picked = document.getSelection();
+    if (!picked?.rangeCount || picked.isCollapsed || !currentVersion || !previewRef.current) return;
+    const range = picked.getRangeAt(0);
+    const root = (range.startContainer instanceof Element ? range.startContainer : range.startContainer.parentElement)
+      ?.closest<HTMLElement>('.paper-pdf-text, [data-paper-docx]');
+    if (!root || !previewRef.current.contains(root) || !root.contains(range.endContainer)) return;
+    const prefix = document.createRange();
+    prefix.selectNodeContents(root);
+    prefix.setEnd(range.startContainer, range.startOffset);
+    const raw = range.toString();
+    const quote = raw.trim().slice(0, 2000);
+    if (!quote) return;
+    const page = root.closest<HTMLElement>('[data-pdf-page]')?.dataset.pdfPage;
+    setSelection({ quote, anchor: {
+      version: currentVersion.versionNumber, start: prefix.toString().length + raw.length - raw.trimStart().length,
+      kind: page ? 'pdf' : 'docx', ...(page ? { page: Number(page) } : {}),
+    } });
+  }
+
+  function selectThread(commentId: string) {
+    setActiveThreadId(commentId);
+    const anchor = threads.find(thread => thread.id === commentId)?.anchor;
+    if (anchor && anchor.version !== currentVersion?.versionNumber && !draftDirty) {
+      setVersionChoice({ sectionKey, versionNumber: anchor.version });
+    }
+  }
 
   const handleResolve = (threadId: string) => {
     void setThreads(prev => prev.map(t => t.id === threadId ? { ...t, resolved: true } : t))
@@ -551,20 +636,26 @@ export function PaperWorkspace() {
       color: 'bg-indigo-100 text-indigo-700',
       text,
       timestamp: new Date().toLocaleString(),
+      createdAt: new Date().toISOString(),
+      authorAccountId: user?.id,
     };
     await setThreads(prev => prev.map(t =>
       t.id === threadId ? { ...t, replies: [...t.replies, reply] } : t
     ));
   };
 
-  const handleAddComment = async (text: string) => {
+  const handleAddComment = async (text: string, selection?: PaperSelection) => {
     const newThread: CommentThread = {
       id: `thread-${crypto.randomUUID()}`,
       author: currentUser.name,
       initials: currentUser.initials,
       color: 'bg-indigo-100 text-indigo-700',
       text,
+      quote: selection?.quote,
+      anchor: selection?.anchor,
       timestamp: new Date().toLocaleString(),
+      createdAt: new Date().toISOString(),
+      authorAccountId: user?.id,
       resolved: false,
       replies: [],
     };
@@ -594,7 +685,7 @@ export function PaperWorkspace() {
     return task ? `/project/${project.id}?tab=tasks&task=${task.id}` : undefined;
   };
   const savePaperTask = async (draft: PaperTaskDraft) => {
-    const member = project.members.find(item => item.name === draft.assignee);
+    const member = members.find(item => item.name === draft.assignee);
     const task: Task = {
       id: Date.now(),
       title: draft.title.trim(),
@@ -617,6 +708,30 @@ export function PaperWorkspace() {
     });
     if (result.created) void recordActivity(project.id, { type: 'task', author: currentUser.name, initials: currentUser.initials, action: 'added a paper task', detail: task.title });
   };
+  async function makeDraft(copy?: PaperVersion, snapshot = false) {
+    let saved = 0;
+    await saveSections(previous => previous.map(item => {
+      if (item.id !== section?.id) return item;
+      const original = copy && item.versions.find(version => version.versionNumber === copy.versionNumber);
+      if (copy && (!original || original.draftText !== copy.draftText)) throw new Error('This draft has changed. Reload before creating a version.');
+      saved = 1 + Math.max(0, ...item.versions.map(version => version.versionNumber));
+      const version: PaperVersion = { versionNumber: saved, type: 'draft', url: '', draftText: copy?.draftText ?? '', draftSnapshot: snapshot, uploadedBy: currentUser.name, uploadedAt: new Date().toISOString() };
+      return { ...item, versions: snapshot ? [item.versions[0], version, ...item.versions.slice(1)] : [version, ...item.versions] };
+    }));
+    if (!saved) throw new Error('Paper section unavailable.');
+    if (snapshot) toast.success(`Saved draft snapshot ${saved}`);
+    else setVersionChoice({ sectionKey, versionNumber: saved });
+  }
+  async function startDraft() {
+    if (creatingDraft || draftDirty) return;
+    setCreatingDraft(true);
+    try { await makeDraft(); }
+    catch (error) { toast.error(error instanceof Error ? error.message : 'Couldn’t create a draft.'); }
+    finally { setCreatingDraft(false); }
+  }
+  function openReview(tab: 'comments' | 'ai') {
+    setReviewTab(tab); setCommentsOpen(true); if (!wide) setCompactPane('comments');
+  }
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-background">
@@ -671,13 +786,23 @@ export function PaperWorkspace() {
         {/* Center — Document */}
         <main hidden={!documentVisible} className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
           <div className="mx-auto w-full max-w-6xl px-2 py-4 sm:px-6">
-            {section.versions.length > 1 && currentVersion && <label className="mb-4 flex flex-wrap items-center gap-2 text-sm font-semibold">
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+            {section.versions.length > 1 && currentVersion && <label className="flex flex-wrap items-center gap-2 text-sm font-semibold">
               Paper version
-              <select value={currentVersion.versionNumber} onChange={event => setVersionChoice({ sectionKey, versionNumber: Number(event.target.value) })}
+              <select disabled={draftDirty} value={currentVersion.versionNumber} onChange={event => { setSelection(undefined); setVersionChoice({ sectionKey, versionNumber: Number(event.target.value) }); }}
                 className="min-h-11 max-w-full rounded-lg border border-input bg-input-background px-3 text-sm">
                 {section.versions.map((version, index) => <option key={version.versionNumber} value={version.versionNumber}>{paperVersionLabel(version)}{index === 0 ? ' (current)' : ''}</option>)}
               </select>
             </label>}
+            {currentVersion?.type !== 'draft' && <button type="button" className={readerControl} disabled={creatingDraft} onClick={() => void startDraft()}>{creatingDraft ? 'Creating…' : 'Create workspace draft'}</button>}
+            </div>
+            {selection && selection.anchor.version === currentVersion?.versionNumber && <div className="mb-3 flex flex-wrap items-center gap-1 rounded-lg border border-border bg-card p-2">
+              <p className="min-w-0 flex-[1_1_12rem] truncate px-2 text-sm text-muted-foreground">{selection.quote}</p>
+              <button type="button" className={readerControl} onClick={() => { setInlineSelection(selection); setSelection(undefined); openReview('comments'); }}>Comment on selection</button>
+              <button type="button" className={readerControl} onClick={() => { setAIExcerpt(selection.quote); setSelection(undefined); openReview('ai'); }}>Ask AI about selection</button>
+              <button type="button" className={readerControl} onClick={() => setSelection(undefined)}>Dismiss</button>
+            </div>}
+            {visibleAnchor && documentVisible && anchorState === 'missing' && visibleAnchor.kind !== 'draft' && <p role="status" className="mb-3 text-sm text-muted-foreground">The original passage couldn’t be matched. Its quote is still in the comment.</p>}
 
             {/* Empty section */}
             {!currentVersion && (
@@ -699,8 +824,23 @@ export function PaperWorkspace() {
             {/* External link */}
             {currentVersion && isExternal && <ExternalSectionView version={currentVersion} />}
 
-            {currentVersion && !isExternal && (
-              <UploadedSectionView key={`${sectionKey}:${currentVersion.versionNumber}:${currentVersion.fileId ?? ''}`} version={currentVersion} />
+            {currentVersion?.type === 'file' && (
+              <div ref={previewRef} onPointerUp={captureSelection} onKeyUp={captureSelection}>
+                <UploadedSectionView key={`${sectionKey}:${currentVersion.versionNumber}:${currentVersion.fileId ?? ''}`} version={currentVersion} projectId={project.id} focusPage={focusPage} />
+              </div>
+            )}
+            {currentVersion?.type === 'draft' && (
+              <WorkspaceDraft key={`${sectionKey}:${currentVersion.versionNumber}`} version={currentVersion}
+                activeAnchor={activeThread} onDirty={setDraftDirty} onSelection={setSelection}
+                onSave={async (text, expected) => {
+                  await saveSections(previous => previous.map(item => {
+                    if (item.id !== section.id) return item;
+                    const existing = item.versions.find(version => version.versionNumber === currentVersion.versionNumber);
+                    if (!existing || existing.type !== 'draft' || existing.draftSnapshot || (existing.draftText ?? '') !== expected) throw new Error('A newer edit exists. Copy your unsaved changes before reloading.');
+                    return { ...item, versions: item.versions.map(version => version.versionNumber === existing.versionNumber ? { ...version, draftText: text, uploadedAt: new Date().toISOString() } : version) };
+                  }));
+                }}
+                onCheckpoint={() => makeDraft(currentVersion, true)} onCopy={() => makeDraft(currentVersion)} />
             )}
 
             {/* Prev / Next nav */}
@@ -730,24 +870,39 @@ export function PaperWorkspace() {
         </main>
 
         {/* Right — Comments */}
-        <aside id="paper-comments" aria-label="Section comments" hidden={!commentsVisible} className={`min-w-0 shrink-0 overflow-hidden border-l border-border bg-card ${wide ? 'w-72' : 'w-full'}`}>
+        <aside id="paper-comments" aria-label="Paper review" hidden={!commentsVisible} className={`min-w-0 shrink-0 overflow-hidden border-l border-border bg-card ${wide ? 'w-80' : 'w-full'}`}>
+          <div className="flex h-full flex-col overflow-hidden">
+          <div role="group" aria-label="Review mode" className="flex shrink-0 gap-1 border-b border-border p-2">
+            <button type="button" className={`${readerControl} ${reviewTab === 'comments' ? 'bg-accent' : ''}`} aria-pressed={reviewTab === 'comments'} onClick={() => setReviewTab('comments')}>Comments</button>
+            <button type="button" className={`${readerControl} ${reviewTab === 'ai' ? 'bg-accent' : ''}`} aria-pressed={reviewTab === 'ai'} onClick={() => setReviewTab('ai')}>Ask AI</button>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto" hidden={reviewTab !== 'comments'}>
           <CommentsPanel
             key={threadKey}
             threads={threads}
             activeId={activeThreadId}
-            onSelect={setActiveThreadId}
+            onSelect={selectThread}
             onResolve={handleResolve}
             onAddReply={handleAddReply}
             onAddComment={handleAddComment}
-            members={project.members}
+            members={members}
             onMakeTask={thread => setTaskDraft({ sectionKey, thread })}
             taskUrl={commentTaskUrl}
+            inlineSelection={inlineSelection}
+            clearInline={() => setInlineSelection(undefined)}
+            onShowAnchor={commentId => {
+              selectThread(commentId);
+              if (!wide) setCompactPane('document');
+            }}
           />
+          </div>
+          {reviewTab === 'ai' && <div className="min-h-0 flex-1 overflow-y-auto"><AskPaperAI key={sectionKey} projectId={project.id} selection={aiExcerpt} /></div>}
+          </div>
         </aside>
       </div>
       {taskDraft?.sectionKey === sectionKey && <PaperTaskDialog
         section={section.title}
-        members={project.members}
+        members={members}
         defaults={taskDraft.thread ? {
           title: taskDraft.thread.text.replace(/\s+/g, ' ').trim().slice(0, 140),
           description: taskDraft.thread.text.slice(0, 4000),

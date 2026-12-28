@@ -108,7 +108,7 @@ const PdfSheet = memo(function PdfSheet({ source, number, active, defaultWidth, 
   );
 });
 
-function PdfDesk({ source, actions }: { source: PdfSource; actions: ReactNode }) {
+function PdfDesk({ source, actions, focusPage }: { source: PdfSource; actions: ReactNode; focusPage?: { page: number; thread: string } }) {
   const [page, setPage] = useState(1);
   const [pageInput, setPageInput] = useState('1');
   const [range, setRange] = useState<PageRange>({ first: 1, last: 2 });
@@ -143,6 +143,9 @@ function PdfDesk({ source, actions }: { source: PdfSource; actions: ReactNode })
       zoomAnchor.current = null;
     }
   }, [zoom]);
+  useEffect(() => {
+    if (focusPage && paneWidth && focusPage.page >= 1 && focusPage.page <= count) jumpTo(focusPage.page);
+  }, [count, focusPage?.page, focusPage?.thread, paneWidth]);
 
   useEffect(() => {
     const viewport = scroller.current;
@@ -246,7 +249,7 @@ function PdfDesk({ source, actions }: { source: PdfSource; actions: ReactNode })
   );
 }
 
-export function PdfPreview({ blob, actions }: { blob: Blob; actions: ReactNode }) {
+export function PdfPreview({ blob, actions, focusPage }: { blob: Blob; actions: ReactNode; focusPage?: { page: number; thread: string } }) {
   const [source, setSource] = useState<PdfSource>();
   const [issue, setIssue] = useState('');
 
@@ -272,7 +275,7 @@ export function PdfPreview({ blob, actions }: { blob: Blob; actions: ReactNode }
     };
   }, [blob]);
 
-  if (source) return <PdfDesk source={source} actions={actions} />;
+  if (source) return <PdfDesk source={source} actions={actions} focusPage={focusPage} />;
 
   return (
     <div>
@@ -323,7 +326,7 @@ export function DocxPreview({ blob }: { blob: Blob }) {
     <div className="rounded-b-xl bg-muted p-2 sm:p-5">
       <p className="mx-auto mb-3 max-w-3xl text-sm text-muted-foreground">Reading view · Download the original to see its exact formatting.</p>
       <div className="mx-auto max-w-3xl rounded-md border border-border bg-card p-4 shadow-sm sm:p-8">
-        <div tabIndex={0} role="region" aria-label="Document reading view" className="overflow-x-auto wrap-anywhere font-serif text-base leading-relaxed text-foreground focus-visible:outline-2 focus-visible:outline-ring [&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-4 [&_h1]:mt-5 [&_h1]:mb-3 [&_h1]:text-2xl [&_h2]:mt-5 [&_h2]:mb-2 [&_h2]:text-xl [&_h3]:mt-4 [&_h3]:mb-2 [&_h3]:text-lg [&_img]:mx-auto [&_img]:my-4 [&_img]:max-w-full [&_li]:my-1 [&_ol]:mb-4 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:mb-3 [&_table]:my-4 [&_table]:w-full [&_table]:border-collapse [&_td]:border [&_td]:border-border [&_td]:p-2 [&_th]:border [&_th]:border-border [&_th]:p-2 [&_ul]:mb-4 [&_ul]:list-disc [&_ul]:pl-6" dangerouslySetInnerHTML={{ __html: content }} />
+        <div data-paper-docx tabIndex={0} role="region" aria-label="Document reading view" className="overflow-x-auto wrap-anywhere font-serif text-base leading-relaxed text-foreground focus-visible:outline-2 focus-visible:outline-ring [&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-4 [&_h1]:mt-5 [&_h1]:mb-3 [&_h1]:text-2xl [&_h2]:mt-5 [&_h2]:mb-2 [&_h2]:text-xl [&_h3]:mt-4 [&_h3]:mb-2 [&_h3]:text-lg [&_img]:mx-auto [&_img]:my-4 [&_img]:max-w-full [&_li]:my-1 [&_ol]:mb-4 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:mb-3 [&_table]:my-4 [&_table]:w-full [&_table]:border-collapse [&_td]:border [&_td]:border-border [&_td]:p-2 [&_th]:border [&_th]:border-border [&_th]:p-2 [&_ul]:mb-4 [&_ul]:list-disc [&_ul]:pl-6" dangerouslySetInnerHTML={{ __html: content }} />
       </div>
     </div>
   );

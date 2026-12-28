@@ -1,6 +1,12 @@
-import React from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { ResearchProject, ProjectMember } from '../data/projects';
 import { useWorkspaceRecord } from './useWorkspaceRecord';
+import { useAuth } from './AuthContext';
+import { getSharedProjects } from '../utils/api';
+
+const noProjects: ResearchProject[] = [];
+const SharedProjects = createContext<{ projects: ResearchProject[]; loading: boolean; refresh: () => void }>({ projects: noProjects, loading: false, refresh: () => {} });
+export const useSharedProjects = () => useContext(SharedProjects);
 
 export type CreateProjectData = { title: string; description: string; field: string };
 
@@ -23,9 +29,11 @@ function makeProject(data: CreateProjectData, creator: ProjectMember): ResearchP
 }
 
 export function useProjects() {
-  const [projects, save, status, reload] = useWorkspaceRecord<ResearchProject[]>('projects:user-created', []);
+  const [owned, save, status, reload] = useWorkspaceRecord<ResearchProject[]>('projects:user-created', []);
+  const shared = useSharedProjects();
+  const projects = useMemo(() => [...owned, ...shared.projects.filter(p => !owned.some(o => o.id === p.id))], [owned, shared.projects]);
   return {
-    projects, status, reload,
+    projects, status: status === 'ready' && shared.loading ? 'loading' as const : status, reload,
     async addProject(data: CreateProjectData, creator: ProjectMember) {
       let project = makeProject(data, creator);
       await save(previous => {
@@ -55,7 +63,20 @@ export function useProjects() {
   };
 }
 
-// No-op provider — kept so any legacy imports compile without change
 export function ProjectsProvider({ children }: { children: React.ReactNode }) {
-  return <>{children}</>;
+  const { user } = useAuth();
+  const [result, setResult] = useState<{ user: string; projects: ResearchProject[] }>();
+  const [attempt, setAttempt] = useState(0);
+  const userId = user?.id;
+  useEffect(() => {
+    if (!userId) return;
+    const controller = new AbortController();
+    void getSharedProjects(controller.signal).then(({ projects }) => {
+      if (!controller.signal.aborted) setResult({ user: userId, projects });
+    }).catch(() => {
+      if (!controller.signal.aborted) setResult({ user: userId, projects: noProjects });
+    });
+    return () => controller.abort();
+  }, [userId, attempt]);
+  return <SharedProjects.Provider value={{ projects: result?.user === userId ? result?.projects ?? noProjects : noProjects, loading: !!userId && result?.user !== userId, refresh: () => setAttempt(value => value + 1) }}>{children}</SharedProjects.Provider>;
 }

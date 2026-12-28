@@ -104,7 +104,7 @@ export function ProjectLibrary() {
 
   const baseList = useMemo(
     () => viewMode === 'mine'
-      ? projectList.filter(p => p.members.some(m => m.name === currentUser.name))
+      ? projectList.filter(p => p.shared || p.members.some(m => m.name === currentUser.name))
       : projectList,
     [projectList, viewMode, currentUser.name]
   );

@@ -219,7 +219,6 @@ export function ProjectWorkspace() {
   const { projects, updateProject, addProjectMember, deleteProject, status, reload } = useProjects();
   const [searchParams] = useSearchParams();
   const tabFromUrl = searchParams.get('tab');
-  const activeTab = navTabs.some(tab => tab.key === tabFromUrl) ? tabFromUrl : 'overview';
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState(false);
   const switcherRef = useRef<HTMLDivElement>(null);
@@ -227,10 +226,12 @@ export function ProjectWorkspace() {
 
   const projectId = Number(id) || 0;
   const project = projects.find(p => p.id === Number(id));
+  const availableTabs = project?.shared ? navTabs.filter(tab => tab.key !== 'resources' && tab.key !== 'inbox') : navTabs;
+  const activeTab = availableTabs.some(tab => tab.key === tabFromUrl) ? tabFromUrl : 'overview';
   const activityFeed = useProjectActivity(projectId, !!project && (activeTab === 'overview' || activeTab === 'activity'));
   const otherProjects = projects.filter(p => p.id !== project?.id);
-  const [sections, , sectionsStatus] = usePaperSections(projectId);
-  const [tasks, , tasksStatus] = useTasks(projectId);
+  const [sections, , sectionsStatus] = usePaperSections(project?.id ?? 0);
+  const [tasks, , tasksStatus] = useTasks(project?.id ?? 0);
   const derived = project ? computeProjectProgress({ status: project.status, imported: project.imported, sections, tasks }) : null;
   const progressReady = sectionsStatus === 'ready' && tasksStatus === 'ready';
 
@@ -250,7 +251,7 @@ export function ProjectWorkspace() {
   }, []);
 
   useEffect(() => {
-    if (!project || !derived || !progressReady) return;
+    if (!project || project.shared || !derived || !progressReady) return;
     const syncKey = `${project.id}:${derived.progress}:${derived.completedTasks}/${derived.totalTasks}`;
     if (lastSyncedProgress.current === syncKey) return;
     const needsUpdate =
@@ -386,7 +387,7 @@ export function ProjectWorkspace() {
             <ProjectTeam key={project.id} project={project} onAdd={member => addProjectMember(project.id, member)} />
 
             {/* Delete — only user-created projects (id > 1_000_000) */}
-            {project.id > 1_000_000 && (
+            {!project.shared && project.id > 1_000_000 && (
               <div className="relative">
                 {deleteConfirm ? (
                   <div className="flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-2 py-1">
@@ -425,7 +426,7 @@ export function ProjectWorkspace() {
 
         {/* Tabs bar */}
         <nav aria-label="Project sections" className="mb-6 grid grid-cols-2 gap-1 rounded-xl border border-border bg-card p-1.5 min-[440px]:grid-cols-3 xl:grid-cols-6">
-            {navTabs.map(({ key, label, icon: Icon }) => (
+            {availableTabs.map(({ key, label, icon: Icon }) => (
               <Link
                 key={key}
                 to={key === 'overview' ? `/project/${project.id}` : `/project/${project.id}?tab=${key}`}
@@ -442,7 +443,7 @@ export function ProjectWorkspace() {
 
         {/* Tab content */}
         {activeTab === 'overview'  && <OverviewTab projectId={project.id} memberCount={project.members.length} feed={activityFeed} />}
-        {activeTab === 'paper'     && <YourPaperTab projectId={project.id} />}
+        {activeTab === 'paper'     && <YourPaperTab projectId={project.id} shared={project.shared} />}
         {activeTab === 'resources' && <ResourcesTab key={project.id} projectId={project.id} />}
         {activeTab === 'tasks'     && <TasksTab projectId={project.id} />}
         {activeTab === 'activity'  && <ActivityTab key={project.id} {...activityFeed} />}

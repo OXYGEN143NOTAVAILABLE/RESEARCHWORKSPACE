@@ -35,10 +35,28 @@ export async function readKV<T>(key: string): Promise<T | null> {
   return (await request<{ value: T | null }>(`/kv/${encodeURIComponent(key.slice(split + 1))}`, {}, key.slice(0, split))).value;
 }
 
-export async function writeKV<T>(key: string, value: T): Promise<void> {
+export async function writeKV<T>(key: string, value: T, expected?: T | null, importBaseline?: true): Promise<T> {
   const split = key.indexOf(':');
-  await request(`/kv/${encodeURIComponent(key.slice(split + 1))}`, { method: 'PUT', body: JSON.stringify({ value }) }, key.slice(0, split));
+  const result = await request<{ value?: T }>(`/kv/${encodeURIComponent(key.slice(split + 1))}`, { method: 'PUT', body: JSON.stringify({ value, expected, importBaseline }) }, key.slice(0, split));
+  return result.value ?? value;
 }
+
+export const getSharedProjects = (signal?: AbortSignal) =>
+  request<{ projects: import('../data/projects').ResearchProject[] }>('/shared-projects', { signal, cache: 'no-store' });
+export type Invite = { id: string; email: string; expiresAt: string; name?: string; accepted: boolean };
+export const getProjectInvites = (id: number) => request<{ invites: Invite[] }>(`/team/${id}`, { cache: 'no-store' });
+export const inviteTeammate = (id: number, email: string) =>
+  request<{ id: string }>(`/team/${id}`, { method: 'POST', body: JSON.stringify({ email }) });
+export const removeInvite = (id: number, invite: string) => request(`/team/${id}/${encodeURIComponent(invite)}`, { method: 'DELETE' });
+export const acceptInvite = (token: string) =>
+  request<{ projectId: number }>('/join-project', { method: 'POST', body: JSON.stringify({ token }) });
+export const getAIProviders = (signal?: AbortSignal) => request<{ providers: { id: string; label: string }[] }>('/ai/providers', { signal, cache: 'no-store' });
+export const askAI = (id: number, provider: string, question: string, excerpt: string, signal?: AbortSignal) =>
+  request<{ answer: string }>(`/ai/${id}`, { signal, method: 'POST', body: JSON.stringify({ provider, question, excerpt }) });
+export type DriveConfig = { clientId: string; developerKey: string; appId: string };
+export const getDriveConfig = (signal?: AbortSignal) => request<{ config: DriveConfig | null }>('/drive/config', { signal, cache: 'no-store' });
+export type ProjectMention = { id: string; projectId: number; title: string; sectionId: string; threadId: string; author: string; text: string; timestamp: string };
+export const getProjectMentions = (signal?: AbortSignal) => request<{ mentions: ProjectMention[] }>('/mentions', { signal, cache: 'no-store' });
 
 // ── Files ─────────────────────────────────────────────────────────────────────
 
@@ -50,8 +68,8 @@ export async function uploadFile(file: File, expectedOwner?: string): Promise<st
   return id;
 }
 
-export async function getFile(id: string, signal?: AbortSignal): Promise<Blob> {
-  const response = await requestResponse(`/files/${encodeURIComponent(id)}`, { signal, cache: 'no-store' });
+export async function getFile(id: string, signal?: AbortSignal, projectId?: number): Promise<Blob> {
+  const response = await requestResponse(`/files/${encodeURIComponent(id)}${projectId ? `?project=${projectId}` : ''}`, { signal, cache: 'no-store' });
   return response.blob();
 }
 

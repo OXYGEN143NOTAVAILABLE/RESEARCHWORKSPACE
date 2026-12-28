@@ -4,6 +4,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { PaperVersion } from '../data/paper';
 import { safeWebUrl, uploadFile } from '../utils/api';
 import { useCurrentUser } from '../context/CurrentUser';
+import { DrivePicker } from './DrivePicker';
 
 type Tab = 'file' | 'link';
 
@@ -15,13 +16,15 @@ interface AddVersionModalProps {
   nextVersion: number;
   onClose: () => void;
   onAdd: (version: PaperVersion) => Promise<void>;
+  allowUpload?: boolean;
 }
 
 const emptyFile = { fileType: 'PDF', changeNote: '' };
-const emptyLink = { url: '', changeNote: '' };
+const emptyLink = { url: '', changeNote: '', title: '' };
 
-export function AddVersionModal({ isOpen, sectionTitle, nextVersion, onClose, onAdd }: AddVersionModalProps) {
-  const [tab, setTab] = useState<Tab>('file');
+export function AddVersionModal({ isOpen, sectionTitle, nextVersion, onClose, onAdd, allowUpload = true }: AddVersionModalProps) {
+  const [tab, setTab] = useState<Tab>(allowUpload ? 'file' : 'link');
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [file, setFile] = useState(emptyFile);
   const [link, setLink] = useState(emptyLink);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -33,7 +36,8 @@ export function AddVersionModal({ isOpen, sectionTitle, nextVersion, onClose, on
 
   useEffect(() => {
     if (isOpen) {
-      setTab('file');
+      setTab(allowUpload ? 'file' : 'link');
+      setPickerOpen(false);
       setFile(emptyFile);
       setLink(emptyLink);
       setSelectedFile(null);
@@ -41,10 +45,10 @@ export function AddVersionModal({ isOpen, sectionTitle, nextVersion, onClose, on
       setError('');
       setStoredFileId(undefined);
     }
-  }, [isOpen]);
+  }, [isOpen, allowUpload]);
 
   const linkUrl = safeWebUrl(link.url);
-  const canSubmit = tab === 'file' ? !!selectedFile && selectedFile.name.toLowerCase().endsWith(`.${file.fileType.toLowerCase()}`) : !!linkUrl;
+  const canSubmit = tab === 'file' ? allowUpload && !!selectedFile && selectedFile.name.toLowerCase().endsWith(`.${file.fileType.toLowerCase()}`) : !!linkUrl;
   const chooseFile = (picked: File | null) => {
     setStoredFileId(undefined);
     setSelectedFile(picked);
@@ -68,6 +72,7 @@ export function AddVersionModal({ isOpen, sectionTitle, nextVersion, onClose, on
       uploadedAt: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
       changeNote: (tab === 'file' ? file.changeNote : link.changeNote).trim() || undefined,
       url: tab === 'link' ? linkUrl! : '',
+      title: tab === 'link' ? link.title.trim() || undefined : undefined,
     };
     try {
       if (tab === 'file' && selectedFile) {
@@ -85,15 +90,15 @@ export function AddVersionModal({ isOpen, sectionTitle, nextVersion, onClose, on
   };
 
   return (
-    <Dialog.Root open={isOpen} onOpenChange={open => { if (!open && !uploading) onClose(); }}>
+    <Dialog.Root open={isOpen} modal={!pickerOpen} onOpenChange={open => { if (!open && !uploading && !pickerOpen) onClose(); }}>
       <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
           <Dialog.Content
             className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-xl"
             onOpenAutoFocus={() => { returnFocus.current = document.activeElement as HTMLElement | null; }}
             onCloseAutoFocus={event => { event.preventDefault(); if (returnFocus.current?.isConnected) returnFocus.current.focus(); }}
-            onEscapeKeyDown={event => { if (uploading) event.preventDefault(); }}
-            onPointerDownOutside={event => { if (uploading) event.preventDefault(); }}
+            onEscapeKeyDown={event => { if (uploading || pickerOpen) event.preventDefault(); }}
+            onInteractOutside={event => { if (uploading || pickerOpen) event.preventDefault(); }}
           >
             <div className="flex max-h-[calc(100dvh-2rem)] flex-col overflow-y-auto">
 
@@ -104,7 +109,7 @@ export function AddVersionModal({ isOpen, sectionTitle, nextVersion, onClose, on
                   <Dialog.Description className="mt-1 text-sm text-muted-foreground">{sectionTitle} · v{nextVersion}</Dialog.Description>
                 </div>
                 <button
-                  onClick={onClose} disabled={uploading} aria-label="Close version form"
+                  onClick={onClose} disabled={uploading || pickerOpen} aria-label="Close version form"
                   className="grid size-11 shrink-0 place-items-center rounded-lg text-foreground hover:bg-muted"
                 >
                   <X className="w-4 h-4" />
@@ -114,10 +119,10 @@ export function AddVersionModal({ isOpen, sectionTitle, nextVersion, onClose, on
               {/* Tab toggle */}
               <div className="px-6 pt-4">
                 <div className="flex bg-gray-100 rounded-xl p-1 gap-1">
-                  {(['file', 'link'] as const).map(t => (
+                  {(allowUpload ? ['file', 'link'] as const : ['link'] as const).map(t => (
                     <button
                       key={t}
-                      onClick={() => { setError(''); setTab(t); }} disabled={uploading} aria-pressed={tab === t}
+                      onClick={() => { setError(''); setTab(t); }} disabled={uploading || pickerOpen} aria-pressed={tab === t}
                       className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg text-sm font-medium ${
                         tab === t ? 'bg-white shadow-sm text-gray-800' : 'text-gray-500 hover:text-gray-700'
                       }`}
@@ -191,37 +196,20 @@ export function AddVersionModal({ isOpen, sectionTitle, nextVersion, onClose, on
                   </>
                 ) : (
                   <>
-                    <Field label="URL" htmlFor="version-url" required>
+                    <DrivePicker onPickerOpen={setPickerOpen} onPick={picked => setLink(current => ({ ...current, ...picked }))} />
+                    <Field label="Paste a link" htmlFor="version-url" required>
                       <input
                         id="version-url"
                         type="url"
                         value={link.url}
-                        onChange={e => setLink(l => ({ ...l, url: e.target.value }))}
+                        onChange={e => setLink(l => ({ ...l, url: e.target.value, title: '' }))}
                         placeholder="https://docs.google.com/document/d/..."
                         autoFocus
                         className="w-full px-3 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 bg-gray-50 text-gray-800 placeholder-gray-400"
                       />
                     </Field>
 
-                    <div className="flex gap-2 flex-wrap">
-                      {['Google Docs', 'Overleaf', 'Notion', 'Other'].map(preset => (
-                        <button
-                          key={preset}
-                          onClick={() => {
-                            const urls: Record<string, string> = {
-                              'Google Docs': 'https://docs.google.com/document/d/',
-                              'Overleaf': 'https://www.overleaf.com/project/',
-                              'Notion': 'https://www.notion.so/',
-                              'Other': '',
-                            };
-                            setLink(l => ({ ...l, url: urls[preset] ?? '' }));
-                          }}
-                          className="min-h-11 rounded-lg border border-border px-2.5 text-sm text-muted-foreground hover:bg-muted"
-                        >
-                          {preset}
-                        </button>
-                      ))}
-                    </div>
+                    {link.title && <p className="wrap-anywhere text-sm font-medium text-foreground">{link.title}</p>}
 
                     <Field label="Change note" htmlFor="version-link-note">
                       <textarea
@@ -245,14 +233,14 @@ export function AddVersionModal({ isOpen, sectionTitle, nextVersion, onClose, on
                 </p>
                 <div className="flex items-center gap-3">
                   <button
-                    onClick={onClose} disabled={uploading}
+                    onClick={onClose} disabled={uploading || pickerOpen}
                     className="min-h-11 rounded-lg px-4 text-sm text-foreground hover:bg-muted"
                   >
                     Cancel
                   </button>
                   <button
                     onClick={handleSubmit}
-                    disabled={!canSubmit || uploading}
+                    disabled={!canSubmit || uploading || pickerOpen}
                     className="min-h-11 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground hover:brightness-95 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
                   >
                     {uploading ? 'Saving…' : tab === 'file' ? 'Upload' : 'Add Link'}

@@ -62,7 +62,7 @@
 
 ### Medium
 4. **Personal Library missing "Link to project" action** — [PersonalLibrary.tsx](src/app/components/PersonalLibrary.tsx#L286) reads `item.linkedProjectIds`, but exposes no UI to attach an item to a project.
-5. **Demo `Recent Project Activity` displays `1/1/1970`** — [HomePage.tsx](src/app/components/HomePage.tsx#L464) formats `new Date(entry.id).toLocaleString()`, while [store.ts](src/app/features/demo/store.ts#L120) uses `id: id + 1` (`1000102` ms after Unix epoch).
+5. **Demo `Recent Project Activity` displays `1/1/1970`** — [HomePage.tsx](src/app/components/HomePage.tsx#L464) formats `new Date(entry.id).toLocaleString()`, while `src/app/features/demo/store.ts:120` (removed in `19b9b3c`) uses `id: id + 1` (`1000102` ms after Unix epoch).
 6. **React console warnings** — [InboxTab.tsx](src/app/components/InboxTab.tsx#L219) plain function inside `<AnimatePresence mode="popLayout">` (`:547`) triggers `forwardRef` warning (and `:417` uses native `window.prompt()`); `ImportResearchPage.tsx` triggers controlled/uncontrolled warning when toggling `Completed` / `Use a link`.
 7. **Unlabeled controls across routes** — [LoginPage.tsx](src/app/components/LoginPage.tsx#L266) (static `"Show password"` label), `TasksTab` Due date input, `InboxTab` `...` menu button, `PersonalLibrary` color swatches / `...` menu / search clear `X` button.
 8. **Paper Reader `<main>` horizontal overflow guard** — [PaperWorkspace.tsx](src/app/components/PaperWorkspace.tsx#L484), [L637](src/app/components/PaperWorkspace.tsx#L637). Demo run reproduced `1564px` overflow overlapping Comments; live run measured `1440px`. Add `overflow-x-hidden` on `<main>` to prevent recurrence.

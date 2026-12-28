@@ -50,3 +50,7 @@
 .paper-pdf-text ::selection {
   background: rgb(53 101 182 / 35%);
 }
+
+::highlight(paper-comment-anchor) {
+  background-color: rgb(230 171 47 / 50%);
+}

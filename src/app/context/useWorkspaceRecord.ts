@@ -10,6 +10,7 @@ function makeRecord<T>(key: string | null, initial: T) {
   let snapshot: Snapshot<T> = { value: initial, status: key ? 'loading' : 'ready' };
   let load: Promise<void> | undefined;
   let writes = Promise.resolve();
+  const collaborative = !!key && /:(paper|tasks|comments):\d+$/.test(key);
   const listeners = new Set<() => void>();
   const publish = (next: Snapshot<T>) => {
     snapshot = next;
@@ -39,9 +40,11 @@ function makeRecord<T>(key: string | null, initial: T) {
       const operation = writes.then(async () => {
         if (!key) throw new Error('No workspace is selected.');
         await hydrate();
-        const value = typeof updater === 'function' ? (updater as (previous: T) => T)(snapshot.value) : updater;
-        await writeKV(key, value);
-        publish({ value, status: 'ready' });
+        const expected = collaborative ? await readKV<T>(key) : undefined;
+        const previous = collaborative ? expected ?? initial : snapshot.value;
+        const value = typeof updater === 'function' ? (updater as (previous: T) => T)(previous) : updater;
+        const saved = await writeKV(key, value, expected);
+        publish({ value: saved, status: 'ready' });
       });
       // Keep the queue usable after a failed write; callers can still await the rejection.
       writes = operation.catch(() => { toast.error('Changes could not be saved. Please try again.'); });

@@ -28,7 +28,7 @@ export const useInboxItems = (id: number) => useWorkspaceRecord<InboxItem[]>(`in
 export const usePaperSections = (id: number) => useWorkspaceRecord<PaperSection[]>(id ? `paper:${id}` : null, defaultPaperSections);
 export const useLibraryItems = () => useWorkspaceRecord<LibraryItem[]>('library:items', []);
 export const useLibraryCategories = () => useWorkspaceRecord<LibraryCategory[]>('library:categories', defaultCategories);
-export const usePaperComments = (id: string | number) => useWorkspaceRecord<Record<string, CommentThread[]>>(`comments:${id}`, {});
+export const usePaperComments = (id: string | number) => useWorkspaceRecord<Record<string, CommentThread[]>>(id ? `comments:${id}` : null, {});
 
 // ── Dark mode ─────────────────────────────────────────────────────────────────
 let _dark: boolean = (() => {

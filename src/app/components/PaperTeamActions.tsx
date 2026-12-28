@@ -3,6 +3,7 @@ import { AtSign, Plus, Users } from 'lucide-react';
 import type { ProjectMember, ResearchProject } from '../data/projects';
 import type { Task } from '../data/tasks';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from './ui/dialog';
+import { ProjectInvitations, useProjectRoster } from './ProjectInvitations';
 
 const button = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground';
 const secondary = `${button} text-foreground hover:bg-muted`;
@@ -14,6 +15,7 @@ export function ProjectTeam({ project, onAdd }: { project: ResearchProject; onAd
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const members = useProjectRoster(project);
   async function submit(event: FormEvent) {
     event.preventDefault();
     const value = name.trim().replace(/\s+/g, ' ');
@@ -36,13 +38,13 @@ export function ProjectTeam({ project, onAdd }: { project: ResearchProject; onAd
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <button type="button" className={`${secondary} border border-border bg-card`}><Users className="size-4" aria-hidden="true" /> Team <span className="rounded-full bg-muted px-1.5 text-xs">{project.members.length}</span></button>
+        <button type="button" className={`${secondary} border border-border bg-card`}><Users className="size-4" aria-hidden="true" /> Team <span className="rounded-full bg-muted px-1.5 text-xs">{members.length}</span></button>
       </DialogTrigger>
       <DialogContent className="max-h-[90dvh] overflow-y-auto bg-card">
         <DialogTitle className="pr-8 text-lg font-semibold">Project team</DialogTitle>
-        <DialogDescription className="text-sm text-muted-foreground">Add names for task assignments and mentions. The roster does not invite people, send notifications, or share this private project.</DialogDescription>
+        <DialogDescription className="text-sm text-muted-foreground">Invite signed-in collaborators, or keep names on the roster for assignments without granting access.</DialogDescription>
         <ul className="max-h-44 overflow-auto divide-y divide-border rounded-lg border border-border">
-          {project.members.map(member => (
+          {members.map(member => (
             <li key={member.name} className="flex items-center gap-3 px-3 py-2 text-sm">
               <span className="grid size-8 shrink-0 place-items-center rounded-full bg-accent text-xs font-semibold text-accent-foreground" aria-hidden="true">{member.initials}</span>
               <span className="min-w-0 flex-1 wrap-anywhere">{member.name}</span>
@@ -50,14 +52,15 @@ export function ProjectTeam({ project, onAdd }: { project: ResearchProject; onAd
             </li>
           ))}
         </ul>
-        <form onSubmit={submit} className="grid gap-2">
+        {!project.shared && <ProjectInvitations projectId={project.id} />}
+        {!project.shared && <form onSubmit={submit} className="grid gap-2 border-t border-border pt-3">
           <label className="grid gap-1 text-sm font-medium">Team member name
             <input className={field} value={name} onChange={event => { setName(event.target.value); setError(''); }} required maxLength={80} />
           </label>
           {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
           {message && <p className="text-sm text-foreground" role="status">{message}</p>}
-          <button className={`${primary} justify-self-start`} disabled={pending || !name.trim()}><Plus className="size-4" aria-hidden="true" /> {pending ? 'Adding…' : 'Add to team'}</button>
-        </form>
+          <button className={`${primary} justify-self-start`} disabled={pending || !name.trim()}><Plus className="size-4" aria-hidden="true" /> {pending ? 'Adding…' : 'Add name only'}</button>
+        </form>}
       </DialogContent>
     </Dialog>
   );
@@ -165,7 +168,7 @@ export function MentionComposer({ members, label, submitLabel, onSubmit, onCance
           <option value="">Choose a team member</option>
           {members.map(member => <option key={member.name} value={member.name}>{member.name}</option>)}
         </select>
-        <p className="text-sm text-muted-foreground">Mentions are saved in the comment; they don’t send notifications.</p>
+        <p className="text-sm text-muted-foreground">Project members who have accepted an invitation can see mentions in the app. Roster-only names don’t get access or notifications.</p>
       </div>}
       {error && <p className="text-sm text-destructive" role="alert">Couldn’t save. Your text is still here.</p>}
       <div className="flex flex-wrap gap-1">

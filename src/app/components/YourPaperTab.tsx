@@ -11,6 +11,7 @@ import { recordActivity as logActivity, safeWebUrl } from '../utils/api';
 
 interface YourPaperTabProps {
   projectId: number;
+  shared?: boolean;
 }
 
 const fileTypeColors: Record<string, string> = {
@@ -20,6 +21,7 @@ const fileTypeColors: Record<string, string> = {
 };
 
 function VersionBadge({ version }: { version: PaperVersion }) {
+  if (version.type === 'draft') return <span className="rounded bg-accent px-2 py-0.5 text-xs font-semibold text-accent-foreground">Workspace draft</span>;
   if (version.type === 'link') {
     return (
       <span className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-600 font-medium">
@@ -113,6 +115,9 @@ function SectionRow({ section, onAddVersion, onRestore, projectId }: SectionRowP
           )}
 
           {isEmpty && (
+            <Link to={`/project/${projectId}/paper/${encodeURIComponent(section.id)}`} className="inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring">Write draft</Link>
+          )}
+          {isEmpty && (
             <button
               onClick={() => onAddVersion(section.id)}
               className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-blue-600 border border-blue-200 rounded-lg hover:bg-blue-50 transition-colors"
@@ -178,7 +183,7 @@ function SectionRow({ section, onAddVersion, onRestore, projectId }: SectionRowP
   );
 }
 
-export function YourPaperTab({ projectId }: YourPaperTabProps) {
+export function YourPaperTab({ projectId, shared = false }: YourPaperTabProps) {
   const [sections, setSections, status, reload] = usePaperSections(projectId);
   const [modalOpen, setModalOpen] = useState(false);
   const [activeSectionId, setActiveSectionId] = useState<string | null>(null);
@@ -216,8 +221,10 @@ export function YourPaperTab({ projectId }: YourPaperTabProps) {
     void setSections(prev =>
       prev.map(s => {
         if (s.id !== sectionId) return s;
+        const latest = s.versions.find(v => v.versionNumber === version.versionNumber);
+        if (!latest) throw new Error('This version is no longer available.');
         const others = s.versions.filter(v => v.versionNumber !== version.versionNumber);
-        return { ...s, versions: [version, ...others] };
+        return { ...s, versions: [latest, ...others] };
       })
     ).then(() => toast.success(`Restored to v${version.versionNumber}`)).catch(() => {});
   };
@@ -237,7 +244,7 @@ export function YourPaperTab({ projectId }: YourPaperTabProps) {
           {filled} of {sections.length} sections have content
         </p>
         <div className="flex flex-wrap gap-2">
-          <Link to="/commons/publish" className="inline-flex min-h-11 items-center rounded-lg border border-input px-3 text-sm font-semibold text-foreground hover:bg-muted">Publish a public link</Link>
+          {!shared && <Link to="/commons/publish" className="inline-flex min-h-11 items-center rounded-lg border border-input px-3 text-sm font-semibold text-foreground hover:bg-muted">Publish a public link</Link>}
           <button
             onClick={() => {
               const first = sections.find(s => s.versions.length === 0) ?? sections[0];
@@ -269,6 +276,7 @@ export function YourPaperTab({ projectId }: YourPaperTabProps) {
           nextVersion={nextVersion}
           onClose={() => setModalOpen(false)}
           onAdd={handleAdd}
+          allowUpload={!shared}
         />
       )}
     </div>

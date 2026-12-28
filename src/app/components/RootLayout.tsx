@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Outlet, useLocation, useMatch, useNavigate } from 'react-router';
+import { Link, Outlet, useLocation, useMatch, useNavigate } from 'react-router';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Toaster } from './ui/sonner';
 import { Sidebar, workspaceAreaLabel } from './Sidebar';
-import { Menu, PanelLeft } from 'lucide-react';
+import { AtSign, Menu, PanelLeft } from 'lucide-react';
 import { MotionConfig } from 'motion/react';
 import { ProjectsProvider } from '../context/ProjectsContext';
 import { useAuth } from '../context/AuthContext';
@@ -17,16 +17,17 @@ export function RootLayout() {
   const profileAfterDrawer = useRef(false);
   const appearance = useAppearance();
   const { user, loading } = useAuth();
-  const { pathname } = useLocation();
+  const { pathname, hash } = useLocation();
   const isReading = !!useMatch('/project/:id/paper/:sectionId');
   const activeArea = workspaceAreaLabel(pathname);
   const navigate = useNavigate();
 
   useEffect(() => {
     if (!loading && !user) {
-      navigate('/login', { replace: true });
+      const next = pathname === '/join-project' && /^#[0-9a-f-]{36}$/i.test(hash) ? `?next=${encodeURIComponent(pathname + hash)}` : '';
+      navigate(`/login${next}`, { replace: true });
     }
-  }, [loading, user, navigate]);
+  }, [loading, user, navigate, pathname, hash]);
 
   if (loading) {
     return (
@@ -56,7 +57,10 @@ export function RootLayout() {
           <button type="button" onClick={() => setDesktopSidebar(shown => !shown)} aria-expanded={desktopSidebar} aria-controls={desktopSidebar ? 'desktop-workspace-sidebar' : undefined} aria-label={desktopSidebar ? 'Hide workspace sidebar' : 'Show workspace sidebar'} title={desktopSidebar ? 'Hide sidebar' : 'Show sidebar'} className="hidden size-11 shrink-0 place-items-center rounded-lg text-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring lg:grid">
             <PanelLeft className="size-5" />
           </button>
-          <span className="mr-auto truncate text-sm font-semibold text-foreground">{activeArea}</span>
+          <span className="mr-auto truncate text-sm font-semibold text-foreground">{pathname === '/mentions' ? 'Mentions' : activeArea}</span>
+          <Link to="/mentions" aria-label="Mentions" title="Mentions" className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-md px-2 text-sm font-semibold text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
+            <AtSign className="size-4" aria-hidden="true" /><span className="hidden sm:inline">Mentions</span>
+          </Link>
           {!desktopSidebar && <div className="hidden lg:block"><AppearanceSettings {...appearance} /></div>}
         </header>
         <Dialog.Portal>

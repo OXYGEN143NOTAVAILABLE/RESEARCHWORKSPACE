@@ -67,7 +67,7 @@ export function ImportResearchPage() {
       }, source, SECTION_TITLES, {
         checkProjects: projects.reload,
         upload: value => uploadFile(value, owner),
-        savePaper: sections => writeKV(`${owner}:paper:${draft.id}`, sections),
+        savePaper: async sections => { await writeKV(`${owner}:paper:${draft.id}`, sections, null, true); },
         publish: projects.saveImportedProject,
         onPhase: setPhase,
         onPrepared: () => setPrepared(true),

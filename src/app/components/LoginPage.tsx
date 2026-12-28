@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { PaperIllustration, WorkspaceMark } from './WorkspaceIdentity';
 import { useAuth } from '../context/AuthContext';
@@ -12,6 +12,9 @@ const linkClass = 'inline-flex min-h-11 items-center justify-center rounded-md p
 
 export function LoginPage() {
   const navigate = useNavigate();
+  const [search] = useSearchParams();
+  const requestedNext = search.get('next') ?? '';
+  const next = /^\/join-project#[0-9a-f-]{36}$/i.test(requestedNext) ? requestedNext : '/';
   const { signIn, signUp } = useAuth();
 
   const [mode, setMode] = useState<Mode>('signin');
@@ -46,7 +49,7 @@ export function LoginPage() {
         setError(error);
         setLoading(false);
       } else {
-        navigate('/');
+        navigate(next, { replace: true });
       }
     } else {
       if (!name.trim()) {
@@ -60,7 +63,7 @@ export function LoginPage() {
         setLoading(false);
       } else if (confirmed) {
         // Email confirmation disabled — user is logged in immediately
-        navigate('/');
+        navigate(next, { replace: true });
       } else {
         // Confirmation email sent
         setSignupSuccess(true);

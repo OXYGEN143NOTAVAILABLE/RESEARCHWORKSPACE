@@ -1,4 +1,4 @@
-export type VersionType = 'file' | 'link';
+export type VersionType = 'file' | 'link' | 'draft';
 
 export interface PaperVersion {
   versionNumber: number;
@@ -10,9 +10,13 @@ export interface PaperVersion {
   uploadedAt: string;
   changeNote?: string;
   importedBaseline?: boolean;
+  title?: string;
+  draftText?: string;
+  draftSnapshot?: boolean;
 }
 
 export function paperVersionLabel(version: PaperVersion) {
+  if (version.type === 'draft') return version.draftSnapshot ? `Draft snapshot ${version.versionNumber}` : `Workspace draft ${version.versionNumber}`;
   return version.importedBaseline ? 'Imported baseline' : `Version ${version.versionNumber}`;
 }
 
