@@ -12,6 +12,25 @@ There is no seeded account: use **Create account** with a test email and confirm
 
 The workspace is not a public marketing site. Its built HTML includes `noindex, nofollow`, and the generated `robots.txt` disallows crawling. Neither replaces authentication. If a public landing page is added later, scope indexing, its canonical URL, sitemap, and Search Console to the public site only.
 
+## Deploy on Render
+
+This repository includes a Render Static Site Blueprint at [`render.yaml`](render.yaml) and pins Node `22` in [`.node-version`](.node-version).
+
+- **Blueprint (recommended):** In Render, create a **New Blueprint Instance** pointing to this repository. Render reads `render.yaml` automatically.
+- **Manual Static Site settings:**
+  - **Build Command:** `npx -y pnpm@10.34.3 install --no-frozen-lockfile && npx -y pnpm@10.34.3 run build`
+  - **Publish Directory:** `dist`
+  - **Rewrite Rule:** `/*` → `/index.html` (required for client-side routes like `/projects`, `/project/:id`, `/commons`, and `/join-project`)
+  - **Environment:** `NODE_VERSION=22`
+- **Optional Supabase overrides:** `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (public anon key only; never set `SUPABASE_SERVICE_ROLE_KEY` or AI provider keys in frontend env vars). Defaults fall back to the existing project configuration in `src/app/lib/supabase.ts`.
+
+### Supabase checklist after deploying
+
+1. Add `https://<your-service>.onrender.com/**` (and the exact origin as Site URL if moving off Make) under **Authentication → URL Configuration → Redirect URLs**.
+2. Ensure all three migrations under `supabase/migrations/` (`20260101000000_research_commons.sql`, `20260101000001_workspace_collaboration.sql`, `20260101000002_collaboration_polish.sql`) are applied to the target Supabase project.
+3. Redeploy `make-server-a01f8da9` with all files in `supabase/functions/server/` (`index.tsx`, `kv_store.tsx`, `assistant.ts`, `paper-comments.ts`, `collaboration-helpers.ts`).
+4. If using **Choose from Google Drive**, add `https://<your-service>.onrender.com` to Google Cloud OAuth **Authorized JavaScript origins** and the Picker API key referrer allowlist.
+
 ## Non-production QA fixtures
 
 Create and confirm a dedicated account with a `research-qa+` email prefix. In the **non-production** Supabase SQL Editor, open [`supabase/qa/seed_workspace.sql`](supabase/qa/seed_workspace.sql), replace its placeholder with that exact account email, and run it manually. It appends three `[QA]` projects with paper links, tasks, resources, inbox notes, and activity under that account only; it neither resets projects nor grants anyone additional access. This is not a migration or an app feature. Upload your own synthetic PDF through the signed-in UI to verify private files. Existing metadata-only library entries must be re-uploaded if you need the file contents.
