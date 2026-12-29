@@ -19,7 +19,7 @@ import {
 } from '../utils/documentViewer';
 
 export const docToolbarButton =
-  'inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent';
+  'inline-flex h-8 min-w-8 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent';
 
 function DocKindIcon({ kind }: { kind: UnifiedDocKind }) {
   const meta = formatDocKind(kind);
@@ -32,8 +32,8 @@ function DocKindIcon({ kind }: { kind: UnifiedDocKind }) {
           ? Link2
           : FileText;
   return (
-    <span className={`grid size-8 shrink-0 place-items-center rounded-md ${meta.tint}`} aria-hidden="true">
-      <Icon className="size-4" />
+    <span className={`grid size-7 shrink-0 place-items-center rounded-md ${meta.tint}`} aria-hidden="true">
+      <Icon className="size-3.5" />
     </span>
   );
 }
@@ -43,20 +43,20 @@ function DocumentRuler({ width }: { width?: number }) {
   return (
     <div
       aria-hidden="true"
-      className="doc-viewer-chrome hidden shrink-0 select-none border-b border-border bg-card/85 px-4 md:block"
+      className="doc-viewer-chrome hidden shrink-0 select-none border-b border-border/80 bg-card/70 px-4 md:block"
     >
       <div
-        className="mx-auto flex h-6 items-end justify-between border-x border-border/60 px-12 text-[10px] tabular-nums text-muted-foreground/80"
+        className="mx-auto flex h-5 items-end justify-between border-x border-border/50 px-12 text-xs leading-none tabular-nums text-muted-foreground/70"
         style={width ? { width: `${Math.min(width, 1280)}px`, maxWidth: '100%' } : { maxWidth: '816px' }}
       >
-        <span className="h-2 w-px bg-border" />
+        <span className="h-1.5 w-px bg-border/80" />
         {inches.map(mark => (
-          <div key={mark} className="flex flex-col items-center gap-0.5">
+          <div key={mark} className="flex flex-col items-center gap-0.5 leading-none">
             <span>{mark}</span>
-            <span className="h-1.5 w-px bg-border" />
+            <span className="h-1 w-px bg-border/80" />
           </div>
         ))}
-        <span className="h-2 w-px bg-border" />
+        <span className="h-1.5 w-px bg-border/80" />
       </div>
     </div>
   );
@@ -97,36 +97,45 @@ export function DocumentCanvasShell({
   const sheetWidth = sheetWidthForZoom(zoom);
 
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-muted/65 dark:bg-background">
-      {/* Unified Google Docs-style ribbon toolbar */}
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-muted/50 dark:bg-background">
+      {/* Streamlined single-row document ribbon */}
       <div
         role="toolbar"
         aria-label="Document controls"
-        className="doc-viewer-chrome flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b border-border bg-card px-3 py-1.5 sm:px-4"
+        className="doc-viewer-chrome flex min-h-11 shrink-0 flex-wrap items-center justify-between gap-x-2.5 gap-y-1.5 border-b border-border bg-card/95 px-3 py-1.5 sm:px-4"
       >
-        {/* Left: format identity + optional version/page navigation */}
+        {/* Left: compact format label + version/page navigator */}
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <div className="flex min-w-0 items-center gap-2">
             <DocKindIcon kind={kind} />
-            <div className="min-w-0 leading-tight">
-              <p className="truncate text-sm font-semibold text-foreground">{meta.label}</p>
-              {subtitle && <p className="truncate text-xs text-muted-foreground">{subtitle}</p>}
+            <div className="flex min-w-0 items-baseline gap-1.5 text-xs">
+              <span className="shrink-0 font-semibold text-foreground">{meta.short}</span>
+              {subtitle && (
+                <>
+                  <span aria-hidden="true" className="text-muted-foreground/60">·</span>
+                  <span className="max-w-[11rem] truncate text-muted-foreground">{subtitle}</span>
+                </>
+              )}
             </div>
           </div>
           {leading && (
             <>
-              <span aria-hidden="true" className="hidden h-5 w-px bg-border sm:block" />
+              <span aria-hidden="true" className="hidden h-4 w-px bg-border sm:block" />
               <div className="flex flex-wrap items-center gap-1">{leading}</div>
             </>
           )}
         </div>
 
-        {/* Center/Right: unified zoom + status + actions */}
-        <div className="flex flex-wrap items-center gap-1 sm:gap-1.5">
-          <div role="group" aria-label="Document zoom" className="flex items-center gap-0.5 rounded-md border border-border bg-background p-0.5">
+        {/* Right: compact zoom stepper + optional status + document actions */}
+        <div className="flex flex-wrap items-center gap-1">
+          <div
+            role="group"
+            aria-label="Document zoom"
+            className="flex h-8 items-center rounded-md border border-border bg-background/80 px-0.5"
+          >
             <button
               type="button"
-              className="grid size-9 place-items-center rounded text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-40"
+              className="grid size-7 place-items-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-40"
               aria-label="Zoom out"
               disabled={!canZoom(zoom, 'out')}
               onClick={() => onZoomChange(stepZoom(zoom, 'out'))}
@@ -138,7 +147,7 @@ export function DocumentCanvasShell({
               <select
                 value={zoom}
                 onChange={event => onZoomChange(event.target.value)}
-                className="h-9 appearance-none bg-transparent pl-2 pr-6 text-xs font-semibold tabular-nums text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                className="h-7 appearance-none bg-transparent pl-1.5 pr-5 text-xs font-medium tabular-nums text-foreground focus-visible:outline-2 focus-visible:outline-ring"
               >
                 {VIEWER_ZOOM_OPTIONS.map(option => (
                   <option key={option.value} value={option.value}>
@@ -146,11 +155,14 @@ export function DocumentCanvasShell({
                   </option>
                 ))}
               </select>
-              <ChevronDown className="pointer-events-none absolute right-1.5 size-3.5 text-muted-foreground" aria-hidden="true" />
+              <ChevronDown
+                className="pointer-events-none absolute right-1 size-3 text-muted-foreground"
+                aria-hidden="true"
+              />
             </label>
             <button
               type="button"
-              className="grid size-9 place-items-center rounded text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-40"
+              className="grid size-7 place-items-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-40"
               aria-label="Zoom in"
               disabled={!canZoom(zoom, 'in')}
               onClick={() => onZoomChange(stepZoom(zoom, 'in'))}
@@ -161,17 +173,25 @@ export function DocumentCanvasShell({
 
           {status && (
             <>
-              <span aria-hidden="true" className="hidden h-5 w-px bg-border lg:block" />
+              <span aria-hidden="true" className="mx-0.5 hidden h-4 w-px bg-border lg:block" />
               <div className="px-1.5 text-xs tabular-nums text-muted-foreground">{status}</div>
             </>
           )}
 
-          {(onPrint || actions) && <span aria-hidden="true" className="hidden h-5 w-px bg-border sm:block" />}
+          {(onPrint || actions) && (
+            <span aria-hidden="true" className="mx-0.5 hidden h-4 w-px bg-border sm:block" />
+          )}
 
           {onPrint && (
-            <button type="button" className={docToolbarButton} onClick={onPrint} aria-label="Print document" title="Print">
-              <Printer className="size-4" aria-hidden="true" />
-              <span className="hidden xl:inline">Print</span>
+            <button
+              type="button"
+              className={docToolbarButton}
+              onClick={onPrint}
+              aria-label="Print document"
+              title="Print"
+            >
+              <Printer className="size-3.5" aria-hidden="true" />
+              <span className="hidden 2xl:inline">Print</span>
             </button>
           )}
           {actions}
@@ -179,9 +199,13 @@ export function DocumentCanvasShell({
       </div>
 
       {/* Optional contextual banner (e.g. inline text selection or unsaved warning) */}
-      {banner && <div className="doc-viewer-chrome shrink-0 border-b border-border bg-card px-3 py-2 sm:px-4">{banner}</div>}
+      {banner && (
+        <div className="doc-viewer-chrome shrink-0 border-b border-border bg-card px-3 py-2 sm:px-4">
+          {banner}
+        </div>
+      )}
 
-      {/* Google Docs-style horizontal margin ruler */}
+      {/* Subtle Google Docs-style horizontal margin ruler */}
       {showRuler && <DocumentRuler width={sheetWidth} />}
 
       {/* Scrollable centered document desk */}
@@ -212,7 +236,7 @@ export function DocumentPaperSheet({
   const width = sheetWidthForZoom(zoom, baseWidth);
   return (
     <div
-      className={`doc-paper-sheet mx-auto rounded-[2px] border border-border/80 bg-card text-foreground shadow-sm ${className}`}
+      className={`doc-paper-sheet mx-auto rounded-[2px] border border-border/80 bg-card text-foreground shadow-[0_1px_3px_rgba(0,0,0,0.06),0_6px_18px_rgba(0,0,0,0.04)] dark:shadow-[0_1px_4px_rgba(0,0,0,0.35)] ${className}`}
       style={width ? { width: `${width}px` } : { width: '100%', maxWidth: `${baseWidth}px` }}
     >
       {children}

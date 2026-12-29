@@ -7,35 +7,38 @@ import { Task, TaskStatus } from '../data/tasks';
 import { useTasks } from '../context/AppStore';
 import { useCurrentUser } from '../context/CurrentUser';
 import { recordActivity as logActivity } from '../utils/api';
+import { FilterSegmentedBar, WorkspaceEmptyState, InlineMetaRow } from './ui/WorkspacePrimitives';
 
 const STATUS_FILTERS: Array<{ key: TaskStatus | ''; label: string }> = [
-  { key: '',           label: 'All' },
-  { key: 'Pending',    label: 'Pending' },
+  { key: '',            label: 'All' },
+  { key: 'Pending',     label: 'Pending' },
   { key: 'In Progress', label: 'In Progress' },
-  { key: 'For Review', label: 'For Review' },
-  { key: 'Completed',  label: 'Completed' },
+  { key: 'For Review',  label: 'For Review' },
+  { key: 'Completed',   label: 'Completed' },
 ];
 
 const statusConfig: Record<TaskStatus, {
   icon: React.ReactNode;
-  chip: string;
+  textTone: string;
   next: TaskStatus;
   nextLabel: string;
 }> = {
-  'Pending':     { icon: <Circle className="w-4 h-4 text-gray-300" />,           chip: 'bg-gray-100 text-gray-500',   next: 'In Progress', nextLabel: 'Start' },
-  'In Progress': { icon: <Clock className="w-4 h-4 text-blue-400" />,            chip: 'bg-blue-50 text-blue-600',    next: 'For Review',  nextLabel: 'Submit' },
-  'For Review':  { icon: <AlertCircle className="w-4 h-4 text-amber-400" />,     chip: 'bg-amber-50 text-amber-600',  next: 'Completed',   nextLabel: 'Approve' },
-  'Completed':   { icon: <CheckCircle2 className="w-4 h-4 text-green-500" />,    chip: 'bg-green-50 text-green-600',  next: 'Pending',     nextLabel: 'Reopen' },
+  'Pending':     { icon: <Circle className="h-4 w-4 text-muted-foreground" />,  textTone: 'text-muted-foreground', next: 'In Progress', nextLabel: 'Start task' },
+  'In Progress': { icon: <Clock className="h-4 w-4 text-blue-600" />,           textTone: 'text-blue-600',         next: 'For Review',  nextLabel: 'Submit for review' },
+  'For Review':  { icon: <AlertCircle className="h-4 w-4 text-amber-600" />,    textTone: 'text-amber-600',        next: 'Completed',   nextLabel: 'Approve and complete' },
+  'Completed':   { icon: <CheckCircle2 className="h-4 w-4 text-green-600" />,   textTone: 'text-green-600',        next: 'Pending',     nextLabel: 'Reopen task' },
 };
 
-const priorityConfig: Record<string, string> = {
-  High:   'bg-red-50 text-red-500',
-  Medium: 'bg-amber-50 text-amber-600',
-  Low:    'bg-gray-100 text-gray-500',
+const priorityTone: Record<string, string> = {
+  High:   'text-red-600 font-semibold',
+  Medium: 'text-amber-600 font-medium',
+  Low:    'text-muted-foreground',
 };
 
-const TaskRow = React.forwardRef<HTMLDivElement, { task: Task; projectId: number; highlighted: boolean; onStatusChange: (id: number, next: TaskStatus) => void }>(
-  ({ task, projectId, highlighted, onStatusChange }, ref) => {
+const TaskRow = React.forwardRef<
+  HTMLDivElement,
+  { task: Task; projectId: number; highlighted: boolean; onStatusChange: (id: number, next: TaskStatus) => void }
+>(({ task, projectId, highlighted, onStatusChange }, ref) => {
   const cfg = statusConfig[task.status];
 
   return (
@@ -46,49 +49,55 @@ const TaskRow = React.forwardRef<HTMLDivElement, { task: Task; projectId: number
       layout
       initial={{ opacity: 0, y: 4 }}
       animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.97 }}
+      exit={{ opacity: 0, scale: 0.98 }}
       transition={{ duration: 0.15 }}
-      className={`flex items-start gap-3 px-4 py-3 border-b border-border last:border-0 hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${highlighted ? 'bg-accent' : ''}`}
+      className={`flex items-start gap-2 border-b border-border px-3 py-3 transition-colors last:border-0 hover:bg-muted/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${
+        highlighted ? 'bg-accent/60' : ''
+      }`}
     >
-      {/* Status toggle icon */}
       <button
+        type="button"
         onClick={() => onStatusChange(task.id, cfg.next)}
-        className="mt-0.5 flex-none hover:scale-110 transition-transform"
+        aria-label={`${cfg.nextLabel}: ${task.title}`}
         title={cfg.nextLabel}
+        className="grid size-10 flex-none place-items-center rounded-lg transition-colors hover:bg-muted"
       >
         {cfg.icon}
       </button>
 
-      {/* Title + meta */}
-      <div className="flex-1 min-w-0">
-        <p className={`text-sm font-medium leading-snug ${task.status === 'Completed' ? 'line-through text-gray-400' : 'text-gray-800'}`}>
+      <div className="min-w-0 flex-1 py-1">
+        <p className={`text-sm font-medium leading-snug ${task.status === 'Completed' ? 'line-through text-muted-foreground' : 'text-foreground'}`}>
           {task.title}
         </p>
         {task.description && (
           <p className="mt-0.5 whitespace-pre-wrap wrap-anywhere text-sm text-muted-foreground">{task.description}</p>
         )}
-        <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-          <span className="text-sm text-muted-foreground">{task.due === 'No due date' ? task.due : `Due ${task.due}`} · {task.assignee}</span>
-        </div>
-        {task.paperSource && <Link
-          to={`/project/${projectId}/paper/${encodeURIComponent(task.paperSource.sectionId)}${task.paperSource.commentId ? `?comment=${encodeURIComponent(task.paperSource.commentId)}` : ''}`}
-          className="mt-1 inline-flex min-h-11 items-center rounded-md text-sm font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-        >{task.paperSource.commentId ? 'View comment' : 'View paper section'}: {task.paperSource.sectionTitle}</Link>}
+        <InlineMetaRow
+          className="mt-1.5"
+          items={[
+            <span className={`font-medium ${cfg.textTone}`}>{task.status}</span>,
+            <span className={priorityTone[task.priority] ?? 'text-muted-foreground'}>{task.priority} priority</span>,
+            task.due === 'No due date' ? task.due : `Due ${task.due}`,
+            task.assignee,
+          ]}
+        />
+        {task.paperSource && (
+          <Link
+            to={`/project/${projectId}/paper/${encodeURIComponent(task.paperSource.sectionId)}${task.paperSource.commentId ? `?comment=${encodeURIComponent(task.paperSource.commentId)}` : ''}`}
+            className="mt-1.5 inline-flex min-h-9 items-center rounded-md text-xs font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            {task.paperSource.commentId ? 'View comment' : 'View paper section'}: {task.paperSource.sectionTitle}
+          </Link>
+        )}
       </div>
 
-      {/* Right side: priority + status chip + assignee */}
-      <div className="flex items-center gap-2 flex-none">
-        <span className={`hidden sm:inline-block text-[10px] font-medium px-1.5 py-0.5 rounded ${priorityConfig[task.priority]}`}>
-          {task.priority}
-        </span>
-        <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full whitespace-nowrap ${cfg.chip}`}>
-          {task.status}
-        </span>
+      <div className="flex flex-none items-center gap-2 py-1 pr-1">
         <div
           title={task.assignee}
-          className="w-6 h-6 rounded-full bg-indigo-100 border border-card flex items-center justify-center flex-none"
+          aria-hidden="true"
+          className="flex h-7 w-7 flex-none items-center justify-center rounded-full border border-border bg-accent text-xs font-semibold text-accent-foreground"
         >
-          <span className="text-[8px] font-semibold text-indigo-700">{task.initials}</span>
+          {task.initials}
         </div>
       </div>
     </motion.div>
@@ -98,7 +107,11 @@ TaskRow.displayName = 'TaskRow';
 
 const PRIORITIES = ['Low', 'Medium', 'High'] as const;
 
-const defaultNewTask: { title: string; priority: Task['priority']; due: string } = { title: '', priority: 'Medium', due: '' };
+const defaultNewTask: { title: string; priority: Task['priority']; due: string } = {
+  title: '',
+  priority: 'Medium',
+  due: '',
+};
 
 export function TasksTab({ projectId }: { projectId: number }) {
   const [tasks, setTasks] = useTasks(projectId);
@@ -169,31 +182,38 @@ export function TasksTab({ projectId }: { projectId: number }) {
     }
   };
 
+  const filterOptions = STATUS_FILTERS
+    .filter(({ key }) => key === '' || (counts[key] ?? 0) > 0 || filterStatus === key)
+    .map(({ key, label }) => ({ value: key, label, count: counts[key] ?? 0 }));
+
   return (
     <div className="space-y-4">
       {/* Progress summary */}
-      <div className="bg-white border border-gray-200 rounded-xl px-4 py-3 flex items-center gap-4">
-        <div className="flex-1 min-w-0">
-          <div className="flex justify-between text-xs text-gray-500 mb-1.5">
+      <div className="flex flex-wrap items-center gap-4 rounded-xl border border-border bg-card px-4 py-3.5">
+        <div className="min-w-[200px] flex-1">
+          <div className="mb-1.5 flex justify-between text-xs text-muted-foreground tabular-nums">
             <span className="font-medium">{completedCount} of {tasks.length} tasks completed</span>
-            <span className="font-semibold text-gray-700">{pct}%</span>
+            <span className="font-semibold text-foreground">{pct}%</span>
           </div>
-          <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
+          <div className="h-1.5 overflow-hidden rounded-full bg-muted">
             <motion.div
-              className="h-full bg-blue-500 rounded-full"
+              className="h-full rounded-full bg-primary"
               initial={{ width: 0 }}
               animate={{ width: `${pct}%` }}
-              transition={{ duration: 0.5, ease: 'easeOut' }}
+              transition={{ duration: 0.35, ease: 'easeOut' }}
             />
           </div>
         </div>
         <button
+          type="button"
           onClick={() => { setAddingTask(p => !p); setNewTask(defaultNewTask); }}
-          className={`flex-none flex items-center gap-1.5 text-xs font-medium border rounded-lg px-3 py-1.5 transition-colors ${
-            addingTask ? 'bg-gray-100 text-gray-600 border-gray-200' : 'text-blue-600 border-blue-200 hover:bg-blue-50'
+          className={`flex min-h-10 flex-none items-center gap-1.5 rounded-lg border px-3.5 text-xs font-semibold transition-colors ${
+            addingTask
+              ? 'border-border bg-muted text-foreground hover:bg-secondary'
+              : 'border-primary bg-primary text-primary-foreground hover:opacity-90'
           }`}
         >
-          {addingTask ? <><X className="w-3 h-3" /> Cancel</> : <><Plus className="w-3 h-3" /> Add Task</>}
+          {addingTask ? <><X className="h-3.5 w-3.5" /> Cancel</> : <><Plus className="h-3.5 w-3.5" /> Add Task</>}
         </button>
       </div>
 
@@ -205,32 +225,33 @@ export function TasksTab({ projectId }: { projectId: number }) {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.15 }}
-            className="bg-white border border-blue-200 rounded-xl px-4 py-3 space-y-3"
+            className="space-y-3 rounded-xl border border-primary/40 bg-card px-4 py-4"
           >
-            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">New Task</p>
+            <p className="text-xs font-semibold text-foreground">New task</p>
             <input
               autoFocus
               type="text"
+              aria-label="Task title"
               value={newTask.title}
               onChange={e => setNewTask(p => ({ ...p, title: e.target.value }))}
-              onKeyDown={e => { if (e.key === 'Enter') handleAddTask(); if (e.key === 'Escape') setAddingTask(false); }}
-              placeholder="Task title…"
-              className="w-full text-sm px-3 py-2 border border-gray-200 rounded-lg bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder:text-gray-400"
+              onKeyDown={e => { if (e.key === 'Enter') void handleAddTask(); if (e.key === 'Escape') setAddingTask(false); }}
+              placeholder="What needs to get done?"
+              className="min-h-11 w-full rounded-lg border border-input bg-input-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
             />
-            <div className="flex items-center gap-2 flex-wrap">
-              <div className="flex items-center gap-1.5">
-                <label className="text-[11px] text-gray-400 font-medium">Priority</label>
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-medium text-muted-foreground">Priority</span>
                 <div className="flex gap-1">
                   {PRIORITIES.map(p => (
                     <button
                       key={p}
+                      type="button"
+                      aria-pressed={newTask.priority === p}
                       onClick={() => setNewTask(prev => ({ ...prev, priority: p }))}
-                      className={`text-[10px] font-semibold px-2 py-1 rounded-lg border transition-all ${
+                      className={`min-h-9 rounded-lg border px-2.5 text-xs font-medium transition-colors ${
                         newTask.priority === p
-                          ? p === 'High'   ? 'bg-red-50 text-red-600 border-red-200'
-                          : p === 'Medium' ? 'bg-amber-50 text-amber-600 border-amber-200'
-                          : 'bg-gray-100 text-gray-600 border-gray-200'
-                          : 'bg-white text-gray-400 border-gray-200 hover:bg-gray-50'
+                          ? 'border-primary bg-accent text-accent-foreground'
+                          : 'border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground'
                       }`}
                     >
                       {p}
@@ -238,22 +259,23 @@ export function TasksTab({ projectId }: { projectId: number }) {
                   ))}
                 </div>
               </div>
-              <div className="flex items-center gap-1.5">
-                <label className="text-[11px] text-gray-400 font-medium">Due</label>
+              <label className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+                <span>Due</span>
                 <input
                   type="date"
                   aria-label="Task due date"
                   value={newTask.due}
                   onChange={e => setNewTask(p => ({ ...p, due: e.target.value }))}
-                  className="text-xs px-2 py-1 border border-gray-200 rounded-lg bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-700"
+                  className="min-h-9 rounded-lg border border-input bg-input-background px-2.5 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
                 />
-              </div>
+              </label>
               <button
-                onClick={handleAddTask}
-                disabled={!newTask.title.trim()}
-                className="ml-auto px-4 py-1.5 text-xs font-medium bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                type="button"
+                onClick={() => void handleAddTask()}
+                disabled={!newTask.title.trim() || savingTask}
+                className="ml-auto min-h-10 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:bg-muted disabled:text-muted-foreground"
               >
-                Add Task
+                {savingTask ? 'Adding…' : 'Add Task'}
               </button>
             </div>
           </motion.div>
@@ -261,43 +283,59 @@ export function TasksTab({ projectId }: { projectId: number }) {
       </AnimatePresence>
 
       {/* Status filter */}
-      <div className="flex gap-2 flex-wrap">
-        {STATUS_FILTERS.map(({ key, label }) => {
-          const isActive = filterStatus === key;
-          const count = counts[key] ?? 0;
-          if (key !== '' && count === 0) return null;
-          return (
-            <button
-              key={key}
-              onClick={() => setFilterStatus(isActive && key !== '' ? '' : key as TaskStatus | '')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-all border whitespace-nowrap ${
-                isActive ? 'bg-gray-800 text-white border-gray-800' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
-              }`}
-            >
-              {label}
-              <span className={`ml-1.5 text-[10px] ${isActive ? 'opacity-70' : 'text-gray-400'}`}>{count}</span>
-            </button>
-          );
-        })}
-      </div>
+      {tasks.length > 0 && (
+        <FilterSegmentedBar
+          label="Filter tasks by status"
+          options={filterOptions}
+          value={filterStatus}
+          onChange={setFilterStatus}
+        />
+      )}
 
       {/* Task list */}
       {filtered.length > 0 ? (
-        <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
+        <div className="overflow-hidden rounded-xl border border-border bg-card">
           <AnimatePresence mode="popLayout">
             {filtered.map(task => (
-              <TaskRow key={task.id} task={task} projectId={projectId} highlighted={String(task.id) === linkedId} onStatusChange={handleStatusChange} />
+              <TaskRow
+                key={task.id}
+                task={task}
+                projectId={projectId}
+                highlighted={String(task.id) === linkedId}
+                onStatusChange={handleStatusChange}
+              />
             ))}
           </AnimatePresence>
         </div>
       ) : (
-        <div className="flex flex-col items-center justify-center py-20 text-center">
-          <div className="w-12 h-12 rounded-xl bg-gray-100 flex items-center justify-center mb-4">
-            <CheckCircle2 className="w-5 h-5 text-gray-400" />
-          </div>
-          <p className="font-medium text-gray-700 mb-1">No tasks yet</p>
-          <p className="text-sm text-gray-400 max-w-xs">Add tasks to track your team's research work and progress.</p>
-        </div>
+        <WorkspaceEmptyState
+          icon={<CheckCircle2 className="h-5 w-5" />}
+          title={filterStatus ? `No ${filterStatus.toLowerCase()} tasks` : 'No tasks yet'}
+          description={
+            filterStatus
+              ? 'No tasks currently match this status filter.'
+              : 'Add tasks to coordinate chapter drafts, literature checks, and reviews with your team.'
+          }
+          action={
+            filterStatus ? (
+              <button
+                type="button"
+                onClick={() => setFilterStatus('')}
+                className="min-h-10 rounded-lg border border-border bg-card px-4 text-sm font-medium text-foreground hover:bg-muted"
+              >
+                Show all tasks
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setAddingTask(true)}
+                className="min-h-10 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90"
+              >
+                Add first task
+              </button>
+            )
+          }
+        />
       )}
     </div>
   );

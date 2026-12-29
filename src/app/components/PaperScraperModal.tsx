@@ -663,7 +663,7 @@ export function PaperScraperModal({
                                             setSections(prev => splitSectionAtParagraph(prev, activeSection.id, index));
                                             toast.success('Section split into two chapters');
                                           }}
-                                          className="inline-flex h-7 items-center gap-1 rounded border border-border bg-background px-2 font-sans text-[11px] font-medium text-muted-foreground hover:border-primary hover:text-primary"
+                                          className="inline-flex h-8 items-center gap-1 rounded border border-border bg-background px-2 font-sans text-xs font-medium text-muted-foreground hover:border-primary hover:text-primary"
                                         >
                                           <Scissors className="size-3" aria-hidden="true" /> Split here
                                         </button>

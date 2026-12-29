@@ -92,163 +92,175 @@ export function AddVersionModal({ isOpen, sectionTitle, nextVersion, onClose, on
   return (
     <Dialog.Root open={isOpen} modal={!pickerOpen} onOpenChange={open => { if (!open && !uploading && !pickerOpen) onClose(); }}>
       <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
-          <Dialog.Content
-            className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-xl"
-            onOpenAutoFocus={() => { returnFocus.current = document.activeElement as HTMLElement | null; }}
-            onCloseAutoFocus={event => { event.preventDefault(); if (returnFocus.current?.isConnected) returnFocus.current.focus(); }}
-            onEscapeKeyDown={event => { if (uploading || pickerOpen) event.preventDefault(); }}
-            onInteractOutside={event => { if (uploading || pickerOpen) event.preventDefault(); }}
-          >
-            <div className="flex max-h-[calc(100dvh-2rem)] flex-col overflow-y-auto">
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[2px]" />
+        <Dialog.Content
+          className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-xl"
+          onOpenAutoFocus={() => { returnFocus.current = document.activeElement as HTMLElement | null; }}
+          onCloseAutoFocus={event => { event.preventDefault(); if (returnFocus.current?.isConnected) returnFocus.current.focus(); }}
+          onEscapeKeyDown={event => { if (uploading || pickerOpen) event.preventDefault(); }}
+          onInteractOutside={event => { if (uploading || pickerOpen) event.preventDefault(); }}
+        >
+          <div className="flex max-h-[calc(100dvh-2rem)] flex-col overflow-y-auto">
 
-              {/* Header */}
-              <div className="flex items-start justify-between px-6 py-5 border-b border-gray-100">
-                <div>
-                  <Dialog.Title className="font-serif text-2xl text-foreground">Add version</Dialog.Title>
-                  <Dialog.Description className="mt-1 text-sm text-muted-foreground">{sectionTitle} · v{nextVersion}</Dialog.Description>
-                </div>
-                <button
-                  onClick={onClose} disabled={uploading || pickerOpen} aria-label="Close version form"
-                  className="grid size-11 shrink-0 place-items-center rounded-lg text-foreground hover:bg-muted"
-                >
-                  <X className="w-4 h-4" />
-                </button>
+            {/* Header */}
+            <div className="flex items-start justify-between border-b border-border px-6 py-5">
+              <div>
+                <Dialog.Title className="font-serif text-2xl text-foreground">Add version</Dialog.Title>
+                <Dialog.Description className="mt-1 text-sm text-muted-foreground tabular-nums">{sectionTitle} · v{nextVersion}</Dialog.Description>
               </div>
+              <button
+                type="button"
+                onClick={onClose}
+                disabled={uploading || pickerOpen}
+                aria-label="Close version form"
+                className="grid size-11 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
 
-              {/* Tab toggle */}
-              <div className="px-6 pt-4">
-                <div className="flex bg-gray-100 rounded-xl p-1 gap-1">
-                  {(allowUpload ? ['file', 'link'] as const : ['link'] as const).map(t => (
-                    <button
-                      key={t}
-                      onClick={() => { setError(''); setTab(t); }} disabled={uploading || pickerOpen} aria-pressed={tab === t}
-                      className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg text-sm font-medium ${
-                        tab === t ? 'bg-white shadow-sm text-gray-800' : 'text-gray-500 hover:text-gray-700'
-                      }`}
-                    >
-                      {t === 'file'
-                        ? <><Upload className="w-3 h-3" /> Upload File</>
-                        : <><Link2 className="w-3 h-3" /> Add Link</>
-                      }
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Body */}
-              <div className="px-6 py-5 space-y-4">
-                {tab === 'file' ? (
-                  <>
-                    <Field label="File Type" required>
-                      <div className="flex gap-2">
-                        {FILE_TYPES.map(ft => (
-                          <button
-                            key={ft}
-                            onClick={() => setFile(f => ({ ...f, fileType: ft }))} disabled={uploading} aria-pressed={file.fileType === ft}
-                            className={`min-h-11 flex-1 rounded-lg border-2 text-sm font-semibold ${
-                              file.fileType === ft
-                                ? 'border-blue-500 bg-blue-50 text-blue-600'
-                                : 'border-gray-200 text-gray-500 hover:border-gray-300'
-                            }`}
-                          >
-                            {ft}
-                          </button>
-                        ))}
-                      </div>
-                    </Field>
-
-                    {/* File drop zone */}
-                    <label
-                      onDragOver={e => e.preventDefault()}
-                      onDrop={e => { e.preventDefault(); if (!uploading) chooseFile(e.dataTransfer.files[0] ?? null); }}
-                      className="border-2 border-dashed border-gray-200 rounded-xl p-8 flex flex-col items-center gap-2 text-center hover:border-blue-300 hover:bg-blue-50 focus-within:ring-2 focus-within:ring-blue-600 transition-all cursor-pointer"
-                    >
-                      <input
-                        type="file"
-                        className="sr-only"
-                        aria-label="Choose a paper file"
-                        disabled={uploading}
-                        accept=".pdf,.docx,.pptx"
-                        onChange={e => chooseFile(e.target.files?.[0] ?? null)}
-                      />
-                      <Upload className={`w-6 h-6 ${selectedFile ? 'text-blue-500' : 'text-gray-300'}`} />
-                      {selectedFile ? (
-                        <p className="text-sm font-medium text-blue-600 break-all">{selectedFile.name}</p>
-                      ) : (
-                        <p className="text-sm text-gray-500">
-                          <span className="font-medium text-blue-600">Click to upload</span> or drag & drop
-                        </p>
-                      )}
-                      <p className="text-sm text-muted-foreground">{file.fileType} · up to 20 MB</p>
-                    </label>
-
-                    <Field label="Change note" htmlFor="version-file-note">
-                      <textarea
-                        id="version-file-note"
-                        value={file.changeNote}
-                        onChange={e => setFile(f => ({ ...f, changeNote: e.target.value }))}
-                        placeholder="What changed in this version? (optional)"
-                        rows={2}
-                        className="w-full px-3 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 bg-gray-50 text-gray-800 placeholder-gray-400 resize-none"
-                      />
-                    </Field>
-                  </>
-                ) : (
-                  <>
-                    <DrivePicker onPickerOpen={setPickerOpen} onPick={picked => setLink(current => ({ ...current, ...picked }))} />
-                    <Field label="Paste a link" htmlFor="version-url" required>
-                      <input
-                        id="version-url"
-                        type="url"
-                        value={link.url}
-                        onChange={e => setLink(l => ({ ...l, url: e.target.value, title: '' }))}
-                        placeholder="https://docs.google.com/document/d/..."
-                        autoFocus
-                        className="w-full px-3 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 bg-gray-50 text-gray-800 placeholder-gray-400"
-                      />
-                    </Field>
-
-                    {link.title && <p className="wrap-anywhere text-sm font-medium text-foreground">{link.title}</p>}
-
-                    <Field label="Change note" htmlFor="version-link-note">
-                      <textarea
-                        id="version-link-note"
-                        value={link.changeNote}
-                        onChange={e => setLink(l => ({ ...l, changeNote: e.target.value }))}
-                        placeholder="What changed in this version? (optional)"
-                        rows={2}
-                        className="w-full px-3 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 bg-gray-50 text-gray-800 placeholder-gray-400 resize-none"
-                      />
-                    </Field>
-                  </>
-                )}
-              </div>
-
-              {error && <p role="alert" className="px-6 pb-4 text-sm text-red-700">{error}</p>}
-              {/* Footer */}
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-6 py-4">
-                <p className="text-sm text-muted-foreground">
-                  {canSubmit ? `Will save as v${nextVersion}` : tab === 'link' ? 'Enter a valid URL' : 'Choose a matching file'}
-                </p>
-                <div className="flex items-center gap-3">
+            {/* Tab toggle */}
+            <div className="px-6 pt-4">
+              <div className="flex gap-1 rounded-lg border border-border bg-muted p-1">
+                {(allowUpload ? ['file', 'link'] as const : ['link'] as const).map(t => (
                   <button
-                    onClick={onClose} disabled={uploading || pickerOpen}
-                    className="min-h-11 rounded-lg px-4 text-sm text-foreground hover:bg-muted"
+                    key={t}
+                    type="button"
+                    onClick={() => { setError(''); setTab(t); }}
+                    disabled={uploading || pickerOpen}
+                    aria-pressed={tab === t}
+                    className={`flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-md text-sm font-medium transition-colors ${
+                      tab === t ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'
+                    }`}
                   >
-                    Cancel
+                    {t === 'file'
+                      ? <><Upload className="h-3.5 w-3.5" /> Upload File</>
+                      : <><Link2 className="h-3.5 w-3.5" /> Add Link</>
+                    }
                   </button>
-                  <button
-                    onClick={handleSubmit}
-                    disabled={!canSubmit || uploading || pickerOpen}
-                    className="min-h-11 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground hover:brightness-95 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
-                  >
-                    {uploading ? 'Saving…' : tab === 'file' ? 'Upload' : 'Add Link'}
-                  </button>
-                </div>
+                ))}
               </div>
             </div>
-          </Dialog.Content>
+
+            {/* Body */}
+            <div className="space-y-4 px-6 py-5">
+              {tab === 'file' ? (
+                <>
+                  <Field label="File Type" required>
+                    <div className="flex gap-2">
+                      {FILE_TYPES.map(ft => (
+                        <button
+                          key={ft}
+                          type="button"
+                          onClick={() => setFile(f => ({ ...f, fileType: ft }))}
+                          disabled={uploading}
+                          aria-pressed={file.fileType === ft}
+                          className={`min-h-11 flex-1 rounded-lg border text-sm font-semibold transition-colors ${
+                            file.fileType === ft
+                              ? 'border-primary bg-accent text-accent-foreground'
+                              : 'border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground'
+                          }`}
+                        >
+                          {ft}
+                        </button>
+                      ))}
+                    </div>
+                  </Field>
+
+                  {/* File drop zone */}
+                  <label
+                    onDragOver={e => e.preventDefault()}
+                    onDrop={e => { e.preventDefault(); if (!uploading) chooseFile(e.dataTransfer.files[0] ?? null); }}
+                    className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border border-dashed border-border bg-muted/30 p-7 text-center transition-colors hover:border-primary/60 hover:bg-accent/40 focus-within:ring-2 focus-within:ring-ring"
+                  >
+                    <input
+                      type="file"
+                      className="sr-only"
+                      aria-label="Choose a paper file"
+                      disabled={uploading}
+                      accept=".pdf,.docx,.pptx"
+                      onChange={e => chooseFile(e.target.files?.[0] ?? null)}
+                    />
+                    <Upload className={`h-6 w-6 ${selectedFile ? 'text-primary' : 'text-muted-foreground'}`} />
+                    {selectedFile ? (
+                      <p className="break-all text-sm font-medium text-primary">{selectedFile.name}</p>
+                    ) : (
+                      <p className="text-sm text-muted-foreground">
+                        <span className="font-medium text-primary">Click to upload</span> or drag &amp; drop
+                      </p>
+                    )}
+                    <p className="text-xs text-muted-foreground">{file.fileType} · up to 20 MB</p>
+                  </label>
+
+                  <Field label="Change note" htmlFor="version-file-note">
+                    <textarea
+                      id="version-file-note"
+                      value={file.changeNote}
+                      onChange={e => setFile(f => ({ ...f, changeNote: e.target.value }))}
+                      placeholder="What changed in this version? (optional)"
+                      rows={2}
+                      className="w-full resize-none rounded-lg border border-input bg-input-background px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                    />
+                  </Field>
+                </>
+              ) : (
+                <>
+                  <DrivePicker onPickerOpen={setPickerOpen} onPick={picked => setLink(current => ({ ...current, ...picked }))} />
+                  <Field label="Paste a link" htmlFor="version-url" required>
+                    <input
+                      id="version-url"
+                      type="url"
+                      value={link.url}
+                      onChange={e => setLink(l => ({ ...l, url: e.target.value, title: '' }))}
+                      placeholder="https://docs.google.com/document/d/..."
+                      autoFocus
+                      className="min-h-11 w-full rounded-lg border border-input bg-input-background px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                    />
+                  </Field>
+
+                  {link.title && <p className="wrap-anywhere text-sm font-medium text-foreground">{link.title}</p>}
+
+                  <Field label="Change note" htmlFor="version-link-note">
+                    <textarea
+                      id="version-link-note"
+                      value={link.changeNote}
+                      onChange={e => setLink(l => ({ ...l, changeNote: e.target.value }))}
+                      placeholder="What changed in this version? (optional)"
+                      rows={2}
+                      className="w-full resize-none rounded-lg border border-input bg-input-background px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                    />
+                  </Field>
+                </>
+              )}
+            </div>
+
+            {error && <p role="alert" className="px-6 pb-4 text-sm font-medium text-destructive">{error}</p>}
+            {/* Footer */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-muted/40 px-6 py-4">
+              <p className="text-xs text-muted-foreground tabular-nums">
+                {canSubmit ? `Will save as v${nextVersion}` : tab === 'link' ? 'Enter a valid URL' : 'Choose a matching file'}
+              </p>
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  disabled={uploading || pickerOpen}
+                  className="min-h-11 rounded-lg px-4 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSubmit}
+                  disabled={!canSubmit || uploading || pickerOpen}
+                  className="min-h-11 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
+                >
+                  {uploading ? 'Saving…' : tab === 'file' ? 'Upload' : 'Add Link'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
   );

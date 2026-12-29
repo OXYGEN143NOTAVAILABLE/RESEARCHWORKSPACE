@@ -65,7 +65,7 @@ function PdfPage({ page, scale, lib }: { page: PDFPageProxy; scale: number; lib:
 
   return (
     <div
-      className="doc-paper-sheet relative m-auto shrink-0 rounded-[2px] bg-[#ffffff] shadow-sm ring-1 ring-black/15 dark:ring-white/15"
+      className="doc-paper-sheet relative m-auto shrink-0 rounded-[2px] bg-[#ffffff] shadow-[0_1px_3px_rgba(0,0,0,0.08),0_6px_20px_rgba(0,0,0,0.05)] ring-1 ring-black/10 dark:ring-white/15"
       style={{ width, height, '--total-scale-factor': scale * viewport.userUnit } as CSSProperties}
     >
       <canvas ref={canvasRef} aria-hidden="true" className="block size-full" />
@@ -128,15 +128,15 @@ function PageNavigator({
     <div role="group" aria-label={`${label} navigation`} className="flex items-center gap-0.5">
       <button
         type="button"
-        className="grid size-9 place-items-center rounded-md text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-40"
+        className="grid size-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-40"
         aria-label={`Previous ${label.toLowerCase()}`}
         disabled={page <= 1}
         onClick={() => onJump(page - 1)}
       >
-        <ChevronLeft className="size-4" aria-hidden="true" />
+        <ChevronLeft className="size-3.5" aria-hidden="true" />
       </button>
       <form
-        className="flex items-center gap-1.5 text-xs tabular-nums text-muted-foreground"
+        className="flex items-center gap-1 text-xs tabular-nums text-muted-foreground"
         onSubmit={event => {
           event.preventDefault();
           const target = Number(pageInput);
@@ -155,18 +155,18 @@ function PageNavigator({
           value={pageInput}
           onChange={event => onPageInputChange(event.target.value)}
           onBlur={() => onPageInputChange(String(page))}
-          className="h-9 w-12 rounded-md border border-input bg-background px-1 text-center text-xs font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+          className="h-7 w-11 rounded-md border border-input bg-background px-1 text-center text-xs font-semibold tabular-nums text-foreground focus-visible:outline-2 focus-visible:outline-ring"
         />
-        <span className="whitespace-nowrap">of {count}</span>
+        <span className="whitespace-nowrap text-muted-foreground">/ {count}</span>
       </form>
       <button
         type="button"
-        className="grid size-9 place-items-center rounded-md text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-40"
+        className="grid size-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-40"
         aria-label={`Next ${label.toLowerCase()}`}
         disabled={page >= count}
         onClick={() => onJump(page + 1)}
       >
-        <ChevronRight className="size-4" aria-hidden="true" />
+        <ChevronRight className="size-3.5" aria-hidden="true" />
       </button>
     </div>
   );
@@ -297,7 +297,6 @@ function PdfDesk({ source, subtitle, leading, actions, banner, focusPage }: Unif
           />
         </>
       }
-      status={<span>{count} {count === 1 ? 'page' : 'pages'}</span>}
       actions={actions}
     >
       <div ref={stack} className="flex w-max min-w-full flex-col items-center gap-5 px-3 py-6 sm:px-6 sm:py-8">

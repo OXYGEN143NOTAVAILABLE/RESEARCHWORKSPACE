@@ -400,7 +400,7 @@ export function AskPaperAI({
                       className="size-3.5 shrink-0 accent-primary"
                     />
                     <span className="min-w-0 flex-1 truncate font-medium text-foreground">{opt.label}</span>
-                    <span className="shrink-0 text-[11px] text-muted-foreground">
+                    <span className="shrink-0 text-xs text-muted-foreground">
                       {opt.group}
                       {opt.fileType ? ` · ${opt.fileType}` : ''}
                     </span>
@@ -438,7 +438,7 @@ export function AskPaperAI({
               >
                 <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border/70 pb-2">
                   <p className="font-semibold text-foreground">{turn.question}</p>
-                  <span className="text-[11px] font-medium text-muted-foreground">
+                  <span className="text-xs font-medium text-muted-foreground">
                     {RESEARCH_AI_MODES[turn.mode].label}
                     {turn.passages.length > 0 ? ` · ${turn.passages.length} passages` : ''}
                   </span>
@@ -462,7 +462,7 @@ export function AskPaperAI({
                             ? `${seg.passage.sourceTitle} (${seg.passage.pageLabel})`
                             : `Citation ${seg.label}`
                         }
-                        className={`mx-0.5 inline-flex items-center rounded px-1.5 py-0.5 font-mono text-[11px] font-semibold transition-colors ${
+                        className={`mx-0.5 inline-flex items-center rounded px-1.5 py-0.5 font-mono text-xs font-semibold transition-colors ${
                           activePassageKey === `${turn.id}:${seg.label}`
                             ? 'bg-primary text-primary-foreground'
                             : 'bg-accent text-primary hover:bg-primary/15'
@@ -581,7 +581,7 @@ export function AskPaperAI({
           </label>
 
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               {extractingSources
                 ? 'Extracting passages from selected files…'
                 : 'Only retrieved passages and your question are sent to the provider.'}

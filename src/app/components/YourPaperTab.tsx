@@ -275,7 +275,7 @@ function SectionRow({
                   className={`flex items-center gap-3 px-3 py-2.5 ${i < history.length - 1 ? 'border-b border-border' : ''}`}
                 >
                   <div className="flex size-7 flex-none items-center justify-center rounded border border-border bg-card">
-                    <span className="text-[10px] font-semibold tabular-nums text-muted-foreground">v{v.versionNumber}</span>
+                    <span className="text-xs font-semibold tabular-nums text-muted-foreground">v{v.versionNumber}</span>
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
@@ -502,7 +502,7 @@ export function YourPaperTab({
               <BookOpen className="size-3.5" aria-hidden="true" />
               Unified Manuscript
               {staleState.stale && (
-                <span className="ml-1 text-[11px] font-semibold text-amber-600 dark:text-amber-400">
+                <span className="ml-1 text-xs font-semibold text-amber-600 dark:text-amber-400">
                   · Out of date
                 </span>
               )}

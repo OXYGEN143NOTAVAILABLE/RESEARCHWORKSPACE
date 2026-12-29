@@ -107,7 +107,7 @@ export function LoginPage() {
             <h1 className="font-serif text-4xl leading-tight tracking-tight">{signupSuccess || resetSent ? 'Check your inbox' : mode === 'signup' ? 'Create your account' : mode === 'forgot' ? 'Reset your password' : 'Welcome back'}</h1>
             {mode === 'signin' && <p className="mt-2 text-sm text-muted-foreground">Sign in to pick up where you left off.</p>}
           </div>
-        <div className="rounded-2xl border border-border bg-card p-5 sm:p-7">
+        <div className="rounded-xl border border-border bg-card p-5 sm:p-7">
           {/* Tab switcher — hidden on forgot */}
           {mode !== 'forgot' && !signupSuccess && (
             <div className="mb-6 flex rounded-lg bg-muted p-1">
@@ -140,15 +140,15 @@ export function LoginPage() {
 
           {mode === 'forgot' ? (
             resetSent ? (
-              <div className="text-center py-4">
-                <div className="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <svg className="w-6 h-6 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <div className="py-4 text-center">
+                <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full border border-green-200 bg-green-50">
+                  <svg className="h-6 w-6 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                   </svg>
                 </div>
-                <h2 className="text-base font-semibold text-gray-900 mb-1">Reset email sent</h2>
-                <p className="text-sm text-gray-500 mb-6">
-                  Check <span className="font-medium text-gray-700">{email}</span> for a link to reset your password.
+                <h2 className="mb-1 text-base font-semibold text-foreground">Reset email sent</h2>
+                <p className="mb-6 text-sm text-muted-foreground">
+                  Check <span className="font-medium text-foreground">{email}</span> for a link to reset your password.
                 </p>
                 <button type="button" onClick={() => switchMode('signin')} className={linkClass}>
                   Back to sign in
@@ -194,15 +194,15 @@ export function LoginPage() {
               </form>
             )
           ) : signupSuccess ? (
-            <div className="text-center py-4">
-              <div className="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                <svg className="w-6 h-6 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <div className="py-4 text-center">
+              <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full border border-green-200 bg-green-50">
+                <svg className="h-6 w-6 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                 </svg>
               </div>
-              <h3 className="text-base font-semibold text-gray-900 mb-1">Check your email</h3>
-              <p className="text-sm text-gray-500 mb-6">
-                We sent a confirmation link to <span className="font-medium text-gray-700">{email}</span>.
+              <h3 className="mb-1 text-base font-semibold text-foreground">Check your email</h3>
+              <p className="mb-6 text-sm text-muted-foreground">
+                We sent a confirmation link to <span className="font-medium text-foreground">{email}</span>.
                 Click it to activate your account.
               </p>
               <button

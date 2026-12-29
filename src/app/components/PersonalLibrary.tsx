@@ -17,7 +17,21 @@ import { ResearchProject } from '../data/projects';
 import { useAuth } from '../context/AuthContext';
 import { downloadPrivateFile, safeWebUrl, uploadFile } from '../utils/api';
 import { resourceFileType } from '../utils/resourceUpload';
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuLabel, DropdownMenuItem, DropdownMenuCheckboxItem, DropdownMenuSeparator } from './ui/dropdown-menu';
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuItem,
+  DropdownMenuCheckboxItem,
+  DropdownMenuSeparator,
+} from './ui/dropdown-menu';
+import {
+  WorkspaceSectionHeader,
+  WorkspaceEmptyState,
+  FilterSegmentedBar,
+  InlineMetaRow,
+} from './ui/WorkspacePrimitives';
 import { FilePreviewModal, type PreviewableFile } from './FilePreviewModal';
 import { PaperScraperModal, type ScraperSource } from './PaperScraperModal';
 
@@ -27,16 +41,15 @@ const CAT_STYLES: Record<CatColorKey, {
   rowActive: string;
   iconBg: string;
   iconColor: string;
-  badge: string;
   dot: string;
 }> = {
-  blue:   { rowActive: 'bg-blue-50 text-blue-800',     iconBg: 'bg-blue-100',   iconColor: 'text-blue-500',   badge: 'bg-blue-50 text-blue-600',   dot: 'bg-blue-400' },
-  violet: { rowActive: 'bg-violet-50 text-violet-800', iconBg: 'bg-violet-100', iconColor: 'text-violet-500', badge: 'bg-violet-50 text-violet-600', dot: 'bg-violet-400' },
-  green:  { rowActive: 'bg-green-50 text-green-800',   iconBg: 'bg-green-100',  iconColor: 'text-green-500',  badge: 'bg-green-50 text-green-600',  dot: 'bg-green-400' },
-  teal:   { rowActive: 'bg-teal-50 text-teal-800',     iconBg: 'bg-teal-100',   iconColor: 'text-teal-500',   badge: 'bg-teal-50 text-teal-600',   dot: 'bg-teal-400' },
-  amber:  { rowActive: 'bg-amber-50 text-amber-800',   iconBg: 'bg-amber-100',  iconColor: 'text-amber-500',  badge: 'bg-amber-50 text-amber-600',  dot: 'bg-amber-400' },
-  rose:   { rowActive: 'bg-rose-50 text-rose-800',     iconBg: 'bg-rose-100',   iconColor: 'text-rose-500',   badge: 'bg-rose-50 text-rose-600',   dot: 'bg-rose-400' },
-  slate:  { rowActive: 'bg-slate-100 text-slate-800',  iconBg: 'bg-slate-100',  iconColor: 'text-slate-500',  badge: 'bg-slate-50 text-slate-600', dot: 'bg-slate-400' },
+  blue:   { rowActive: 'bg-accent text-accent-foreground',     iconBg: 'bg-blue-100',   iconColor: 'text-blue-600',   dot: 'bg-blue-500' },
+  violet: { rowActive: 'bg-violet-50 text-violet-800',         iconBg: 'bg-violet-100', iconColor: 'text-violet-600', dot: 'bg-violet-500' },
+  green:  { rowActive: 'bg-green-50 text-green-800',           iconBg: 'bg-green-100',  iconColor: 'text-green-600',  dot: 'bg-green-500' },
+  teal:   { rowActive: 'bg-teal-50 text-teal-800',             iconBg: 'bg-teal-100',   iconColor: 'text-teal-600',   dot: 'bg-teal-500' },
+  amber:  { rowActive: 'bg-amber-50 text-amber-800',           iconBg: 'bg-amber-100',  iconColor: 'text-amber-600',  dot: 'bg-amber-500' },
+  rose:   { rowActive: 'bg-rose-50 text-rose-800',             iconBg: 'bg-rose-100',   iconColor: 'text-rose-600',   dot: 'bg-rose-500' },
+  slate:  { rowActive: 'bg-muted text-foreground',             iconBg: 'bg-muted',      iconColor: 'text-muted-foreground', dot: 'bg-slate-500' },
 };
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
@@ -46,16 +59,16 @@ function extractDomain(url: string) {
 }
 
 function typeIcon(type: LibraryItemType, fileType?: string) {
-  if (type === 'link') return <Link2 className="w-4 h-4 text-indigo-400" />;
-  if (fileType === 'PDF') return <FileText className="w-4 h-4 text-red-400" />;
-  if (fileType === 'DOCX') return <FileText className="w-4 h-4 text-blue-400" />;
-  return <Paperclip className="w-4 h-4 text-gray-400" />;
+  if (type === 'link') return <Link2 className="h-4 w-4 text-primary" />;
+  if (fileType === 'PDF') return <FileText className="h-4 w-4 text-red-600" />;
+  if (fileType === 'DOCX') return <FileText className="h-4 w-4 text-blue-600" />;
+  return <Paperclip className="h-4 w-4 text-muted-foreground" />;
 }
 
 function typeBg(type: LibraryItemType) {
-  if (type === 'link') return 'bg-indigo-50';
+  if (type === 'link') return 'bg-accent';
   if (type === 'paper') return 'bg-red-50';
-  return 'bg-gray-100';
+  return 'bg-muted';
 }
 
 function highlight(text: string, query: string): React.ReactNode {
@@ -65,7 +78,7 @@ function highlight(text: string, query: string): React.ReactNode {
   return (
     <>
       {text.slice(0, idx)}
-      <mark className="bg-amber-100 text-amber-900 rounded px-0.5">{text.slice(idx, idx + query.length)}</mark>
+      <mark className="rounded bg-amber-100 px-0.5 text-amber-900">{text.slice(idx, idx + query.length)}</mark>
       {text.slice(idx + query.length)}
     </>
   );
@@ -127,25 +140,28 @@ function QuickSaveBar({
   }
 
   return (
-    <div className={`bg-white border rounded-2xl overflow-hidden transition-all ${focused ? 'border-blue-300 shadow-sm' : 'border-gray-200'}`}>
-      <div className="flex border-b border-gray-100 px-3 pt-2.5 pb-0">
+    <div className={`overflow-hidden rounded-xl border bg-card transition-colors ${focused ? 'border-primary/60' : 'border-border'}`}>
+      <div className="flex border-b border-border bg-muted/40 px-3 pt-2">
         {(['link', 'file'] as const).map(m => (
           <button
             key={m}
+            type="button"
             disabled={saving}
             aria-pressed={mode === m}
             onClick={() => setMode(m)}
-            className={`flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-t-lg border-b-2 transition-colors ${
-              mode === m ? 'border-blue-500 text-blue-600' : 'border-transparent text-gray-400 hover:text-gray-600'
+            className={`flex min-h-10 items-center gap-1.5 border-b-2 px-3 py-2 text-xs font-medium whitespace-nowrap transition-colors ${
+              mode === m
+                ? 'border-primary text-foreground'
+                : 'border-transparent text-muted-foreground hover:text-foreground'
             }`}
           >
-            {m === 'link' ? <Link2 className="w-3.5 h-3.5" /> : <Paperclip className="w-3.5 h-3.5" />}
+            {m === 'link' ? <Link2 className="h-3.5 w-3.5" /> : <Paperclip className="h-3.5 w-3.5" />}
             {m === 'link' ? 'URL / Paper link' : 'Upload file'}
           </button>
         ))}
       </div>
 
-      <div className="p-3 space-y-2">
+      <div className="space-y-2.5 p-4">
         {mode === 'link' ? (
           <>
             <input
@@ -157,8 +173,7 @@ function QuickSaveBar({
               aria-label="Library link or DOI"
               onKeyDown={e => { if (e.key === 'Enter') void saveItem(); }}
               placeholder="Paste a URL or DOI…"
-              className="w-full text-sm text-gray-800 placeholder:text-gray-400 focus:outline-none"
-              autoFocus
+              className="min-h-10 w-full bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
             />
             {url && (
               <input
@@ -167,15 +182,22 @@ function QuickSaveBar({
                 onChange={e => setTitle(e.target.value)}
                 onKeyDown={e => { if (e.key === 'Enter') void saveItem(); }}
                 placeholder="Title (optional)"
-                className="w-full text-xs text-gray-600 placeholder:text-gray-400 focus:outline-none border-t border-gray-100 pt-2"
+                aria-label="Item title"
+                className="min-h-10 w-full border-t border-border bg-transparent pt-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
               />
             )}
           </>
         ) : (
-          <label className="block text-sm font-semibold">
+          <label className="block space-y-1.5 text-sm font-medium text-foreground">
             <span className="block">Choose a private PDF, DOCX, or PPTX up to 20 MB</span>
-            <input ref={fileInputRef} type="file" accept=".pdf,.docx,.pptx" disabled={saving} className="min-h-11 w-full rounded-lg border border-input px-3 py-2"
-              onChange={event => { setFile(event.target.files?.[0] ?? null); uploaded.current = null; setError(''); }} />
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".pdf,.docx,.pptx"
+              disabled={saving}
+              className="min-h-11 w-full rounded-lg border border-input bg-input-background px-3 py-2 text-sm text-foreground file:mr-2.5 file:rounded-md file:border-0 file:bg-accent file:px-2.5 file:py-1 file:text-xs file:font-medium file:text-accent-foreground"
+              onChange={event => { setFile(event.target.files?.[0] ?? null); uploaded.current = null; setError(''); }}
+            />
           </label>
         )}
 
@@ -186,22 +208,32 @@ function QuickSaveBar({
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           onKeyDown={e => { if (e.key === 'Enter') void saveItem(); }}
+          aria-label="Relevance note"
           placeholder="Why is this relevant? (optional)"
-          className="w-full text-xs text-gray-500 placeholder:text-gray-400 focus:outline-none border-t border-gray-100 pt-2 italic"
+          className="min-h-9 w-full border-t border-border bg-transparent pt-2 text-xs italic text-muted-foreground placeholder:text-muted-foreground/80 focus:outline-none"
         />
 
-        {error && <p role="alert" className="text-sm text-foreground">{error}</p>}
-        <div className="flex flex-wrap items-end justify-between gap-2 border-t border-border pt-2">
-          <label className="min-w-0 text-sm font-semibold">
-            <span className="block">Category</span>
-            <select value={categoryId} disabled={saving} onChange={event => setCategoryId(event.target.value)} className="min-h-11 max-w-full rounded-lg border border-input bg-input-background px-2 text-sm">
+        {error && <p role="alert" className="text-sm font-medium text-destructive">{error}</p>}
+        <div className="flex flex-wrap items-end justify-between gap-3 border-t border-border pt-3">
+          <label className="min-w-0 text-xs font-medium text-muted-foreground">
+            <span className="mb-1 block">Category</span>
+            <select
+              value={categoryId}
+              disabled={saving}
+              onChange={event => setCategoryId(event.target.value)}
+              className="min-h-10 max-w-full rounded-lg border border-input bg-input-background px-3 text-sm text-foreground"
+            >
               <option value="">No category</option>
               {categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}
             </select>
           </label>
-          <button type="button" onClick={() => void saveItem()} disabled={saving || (mode === 'link' ? !url.trim() : !file)}
-            className="min-h-11 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:bg-muted disabled:text-muted-foreground">
-            {saving ? 'Saving…' : 'Save'}
+          <button
+            type="button"
+            onClick={() => void saveItem()}
+            disabled={saving || (mode === 'link' ? !url.trim() : !file)}
+            className="min-h-10 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:bg-muted disabled:text-muted-foreground"
+          >
+            {saving ? 'Saving…' : 'Save to library'}
           </button>
         </div>
       </div>
@@ -243,19 +275,19 @@ function LibraryRow({
   const href = safeWebUrl(item.url ?? '');
 
   return (
-    <div className="flex items-start gap-3 px-4 py-3.5 hover:bg-gray-50 transition-colors group">
-      <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-none mt-0.5 ${typeBg(item.type)}`}>
+    <div className="group flex items-start gap-3 px-4 py-3.5 transition-colors hover:bg-muted/50">
+      <div className={`mt-0.5 flex h-9 w-9 flex-none items-center justify-center rounded-lg ${typeBg(item.type)}`}>
         {typeIcon(item.type, item.fileType)}
       </div>
 
-      <div className="flex-1 min-w-0">
+      <div className="min-w-0 flex-1">
         <div className="flex items-start gap-2">
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-semibold text-gray-800 leading-snug group-hover:text-blue-600 transition-colors">
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold leading-snug text-foreground">
               {highlight(item.title, query)}
             </p>
             {item.why && (
-              <p className="text-xs text-gray-400 mt-0.5 leading-relaxed italic">
+              <p className="mt-0.5 text-xs italic leading-relaxed text-muted-foreground">
                 {highlight(item.why, query)}
               </p>
             )}
@@ -266,10 +298,10 @@ function LibraryRow({
               target="_blank"
               rel="noopener noreferrer"
               onClick={e => e.stopPropagation()}
-              className="grid size-11 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+              className="grid size-10 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
               aria-label={`Open ${item.title} in a new tab`}
             >
-              <ExternalLink className="w-3.5 h-3.5" />
+              <ExternalLink className="h-4 w-4" />
             </a>
           )}
           {item.fileId && (
@@ -280,7 +312,7 @@ function LibraryRow({
                   onClick={() => onExtract(item)}
                   aria-label={`Extract chapters from ${item.title}`}
                   title="Extract chapters (Paper Scraper)"
-                  className="grid size-11 shrink-0 place-items-center rounded-lg text-accent-foreground hover:bg-accent"
+                  className="grid size-10 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
                 >
                   <Scissors className="size-4" aria-hidden="true" />
                 </button>
@@ -290,79 +322,109 @@ function LibraryRow({
                 onClick={() => onPreview(item)}
                 aria-label={`View ${item.title}`}
                 title="View document"
-                className="grid size-11 shrink-0 place-items-center rounded-lg text-accent-foreground hover:bg-accent"
+                className="grid size-10 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
               >
                 <Eye className="size-4" aria-hidden="true" />
               </button>
-              <button type="button" disabled={downloading} onClick={async () => {
-                setDownloading(true);
-                try { await downloadPrivateFile(item.fileId!, item.fileName ?? item.title); }
-                catch { toast.error('Couldn’t download the file. Try again.'); }
-                finally { setDownloading(false); }
-              }} aria-label={`Download ${item.title}`} title="Download original" className="grid size-11 shrink-0 place-items-center rounded-lg hover:bg-accent"><Download className="size-4" aria-hidden="true" /></button>
+              <button
+                type="button"
+                disabled={downloading}
+                onClick={async () => {
+                  setDownloading(true);
+                  try { await downloadPrivateFile(item.fileId!, item.fileName ?? item.title); }
+                  catch { toast.error('Couldn’t download the file. Try again.'); }
+                  finally { setDownloading(false); }
+                }}
+                aria-label={`Download ${item.title}`}
+                title="Download original"
+                className="grid size-10 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:opacity-50"
+              >
+                <Download className="size-4" aria-hidden="true" />
+              </button>
             </div>
           )}
         </div>
 
-        <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-          {assignedCat && (
-            <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${CAT_STYLES[assignedCat.colorKey].badge}`}>
-              {assignedCat.name}
-            </span>
-          )}
-          {item.domain && (
-            <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-500">{item.domain}</span>
-          )}
-          {item.fileType && (
-            <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-red-50 text-red-500">{item.fileType}</span>
-          )}
-          {item.type === 'file' && !item.fileId && <span className="text-sm text-muted-foreground">File not stored</span>}
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <InlineMetaRow
+            items={[
+              assignedCat ? (
+                <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+                  <span className={`size-2 rounded-full ${CAT_STYLES[assignedCat.colorKey].dot}`} aria-hidden="true" />
+                  {assignedCat.name}
+                </span>
+              ) : null,
+              item.domain,
+              item.fileType,
+              item.type === 'file' && !item.fileId ? 'File not stored' : null,
+              ...item.tags.map(tag => `#${tag}`),
+              item.savedAt,
+            ]}
+          />
           {linkedProjects.map(p => (
             <button
               key={p.id}
+              type="button"
               onClick={() => navigate(`/project/${p.id}`)}
-              className="min-h-11 rounded-md bg-accent px-2 text-sm text-accent-foreground hover:underline"
+              className="inline-flex min-h-8 items-center rounded-md bg-accent px-2.5 text-xs font-medium text-accent-foreground transition-colors hover:underline"
             >
               {p.title}
             </button>
           ))}
-          {item.tags.map(tag => (
-            <span key={tag} className="text-[10px] px-1.5 py-0.5 rounded bg-gray-100 text-gray-500">#{tag}</span>
-          ))}
-          <span className="text-[10px] text-gray-400">{item.savedAt}</span>
         </div>
       </div>
 
-      <div className="flex shrink-0 items-center gap-1">
+      <div className="flex shrink-0 items-center gap-0.5">
         <button
+          type="button"
           onClick={() => onBookmark(item.id)}
-          className="grid size-11 place-items-center rounded-lg text-accent-foreground hover:bg-accent"
+          className="grid size-10 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
           aria-label={`Bookmark ${item.title}`}
           aria-pressed={item.bookmarked}
         >
-          {item.bookmarked ? <BookmarkCheck className="w-3.5 h-3.5" /> : <Bookmark className="w-3.5 h-3.5" />}
+          {item.bookmarked ? <BookmarkCheck className="h-4 w-4 text-primary" /> : <Bookmark className="h-4 w-4" />}
         </button>
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button type="button" aria-label={`Actions for ${item.title}`} className="grid size-11 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"><MoreHorizontal className="size-4" aria-hidden="true" /></button>
+            <button
+              type="button"
+              aria-label={`Actions for ${item.title}`}
+              className="grid size-10 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              <MoreHorizontal className="size-4" aria-hidden="true" />
+            </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-60 max-w-[calc(100vw-1rem)]">
             <DropdownMenuLabel>Move to category</DropdownMenuLabel>
-            {categories.map(category => <DropdownMenuItem key={category.id} className="min-h-11"
-              onSelect={() => onCategoryChange(item.id, category.id)}>
-              <span className={`size-2 rounded-full ${CAT_STYLES[category.colorKey].dot}`} aria-hidden="true" />
-              <span className="wrap-anywhere">{category.name}</span>
-              {item.category === category.id && <Check className="ml-auto size-4" aria-label="Selected category" />}
-            </DropdownMenuItem>)}
-            <DropdownMenuItem className="min-h-11" onSelect={() => onCategoryChange(item.id, undefined)}>No category</DropdownMenuItem>
+            {categories.map(category => (
+              <DropdownMenuItem
+                key={category.id}
+                className="min-h-10"
+                onSelect={() => onCategoryChange(item.id, category.id)}
+              >
+                <span className={`size-2 rounded-full ${CAT_STYLES[category.colorKey].dot}`} aria-hidden="true" />
+                <span className="wrap-anywhere">{category.name}</span>
+                {item.category === category.id && <Check className="ml-auto size-4" aria-label="Selected category" />}
+              </DropdownMenuItem>
+            ))}
+            <DropdownMenuItem className="min-h-10" onSelect={() => onCategoryChange(item.id, undefined)}>No category</DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuLabel>Link to project</DropdownMenuLabel>
             {!allProjects.length && <DropdownMenuItem disabled>No projects available</DropdownMenuItem>}
-            {allProjects.map(project => <DropdownMenuCheckboxItem key={project.id} checked={linkedIds.includes(project.id)} className="min-h-11 wrap-anywhere"
-              onSelect={event => event.preventDefault()} onCheckedChange={() => onProjectToggle(item.id, project.id)}>{project.title}</DropdownMenuCheckboxItem>)}
+            {allProjects.map(project => (
+              <DropdownMenuCheckboxItem
+                key={project.id}
+                checked={linkedIds.includes(project.id)}
+                className="min-h-10 wrap-anywhere"
+                onSelect={event => event.preventDefault()}
+                onCheckedChange={() => onProjectToggle(item.id, project.id)}
+              >
+                {project.title}
+              </DropdownMenuCheckboxItem>
+            ))}
             <DropdownMenuSeparator />
-            <DropdownMenuItem className="min-h-11" variant="destructive" onSelect={() => onDelete(item.id)}>
+            <DropdownMenuItem className="min-h-10" variant="destructive" onSelect={() => onDelete(item.id)}>
               <Trash2 className="size-4" /> Remove from library
             </DropdownMenuItem>
           </DropdownMenuContent>
@@ -406,43 +468,41 @@ function CategoriesSidebar({
   onCancelNewCat: () => void;
 }) {
   return (
-    <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden">
-      {/* Header */}
-      <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
-        <div className="flex items-center gap-1.5">
-          <Folder className="w-3.5 h-3.5 text-gray-400" />
-          <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Categories</p>
+    <div className="overflow-hidden rounded-xl border border-border bg-card">
+      <div className="flex items-center justify-between border-b border-border px-4 py-3">
+        <div className="flex items-center gap-2">
+          <Folder className="h-4 w-4 text-muted-foreground" />
+          <p className="text-xs font-semibold text-foreground">Categories</p>
         </div>
         {!showNewCat && (
           <button
+            type="button"
             onClick={onShowNewCat}
-            className="p-1 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-gray-600 transition-colors"
+            aria-label="Create new library category"
             title="New category"
+            className="grid size-9 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="h-4 w-4" />
           </button>
         )}
       </div>
 
-      {/* List */}
-      <div className="p-2 space-y-0.5">
-        {/* All items */}
+      <div className="space-y-0.5 p-2">
         <button
+          type="button"
           onClick={() => onSelectCategory(null)}
-          className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left transition-colors ${
-            !activeCategoryId ? 'bg-gray-100' : 'hover:bg-gray-50'
+          aria-pressed={!activeCategoryId}
+          className={`flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors ${
+            !activeCategoryId ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'
           }`}
         >
-          <div className="w-5 h-5 rounded-md flex items-center justify-center flex-none bg-gray-100">
-            <Library className="w-3 h-3 text-gray-400" />
-          </div>
-          <span className={`flex-1 text-xs truncate ${!activeCategoryId ? 'font-semibold text-gray-800' : 'text-gray-600'}`}>
+          <Library className="h-4 w-4 flex-none" />
+          <span className={`flex-1 truncate text-xs ${!activeCategoryId ? 'font-semibold' : 'font-medium'}`}>
             All items
           </span>
-          <span className="text-[10px] text-gray-400 flex-none">{totalCount}</span>
+          <span className="flex-none text-xs tabular-nums opacity-75">{totalCount}</span>
         </button>
 
-        {/* Category rows */}
         {categories.map(cat => {
           const s = CAT_STYLES[cat.colorKey];
           const count = itemCounts(cat.id);
@@ -450,82 +510,91 @@ function CategoriesSidebar({
           return (
             <button
               key={cat.id}
+              type="button"
+              aria-pressed={isActive}
               onClick={() => onSelectCategory(isActive ? null : cat.id)}
-              className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left transition-colors ${
-                isActive ? s.rowActive : 'hover:bg-gray-50'
+              className={`flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors ${
+                isActive ? s.rowActive : 'text-muted-foreground hover:bg-muted hover:text-foreground'
               }`}
             >
-              <div className={`w-5 h-5 rounded-md flex items-center justify-center flex-none ${s.iconBg} dark:bg-accent`}>
-                <Folder className={`w-3 h-3 ${s.iconColor}`} />
-              </div>
-              <span className={`flex-1 text-xs truncate ${isActive ? 'font-semibold' : 'text-gray-600'}`}>
+              <span className={`size-2.5 flex-none rounded-full ${s.dot}`} aria-hidden="true" />
+              <span className={`flex-1 truncate text-xs ${isActive ? 'font-semibold' : 'font-medium'}`}>
                 {cat.name}
               </span>
-              <span className="text-[10px] text-gray-400 flex-none">{count}</span>
+              <span className="flex-none text-xs tabular-nums opacity-75">{count}</span>
             </button>
           );
         })}
 
-        {/* Uncategorized — only if items exist without a category */}
         {uncatCount > 0 && (
           <button
+            type="button"
+            aria-pressed={activeCategoryId === 'uncategorized'}
             onClick={() => onSelectCategory(activeCategoryId === 'uncategorized' ? null : 'uncategorized')}
-            className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left transition-colors ${
-              activeCategoryId === 'uncategorized' ? 'bg-gray-100' : 'hover:bg-gray-50'
+            className={`flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors ${
+              activeCategoryId === 'uncategorized'
+                ? 'bg-accent text-accent-foreground'
+                : 'text-muted-foreground hover:bg-muted hover:text-foreground'
             }`}
           >
-            <div className="w-5 h-5 rounded-md flex items-center justify-center flex-none bg-gray-100 border border-dashed border-gray-300">
-              <Folder className="w-3 h-3 text-gray-300" />
-            </div>
-            <span className={`flex-1 text-xs italic truncate ${
-              activeCategoryId === 'uncategorized' ? 'font-semibold text-gray-800' : 'text-gray-400'
+            <Folder className="h-4 w-4 flex-none opacity-60" />
+            <span className={`flex-1 truncate text-xs italic ${
+              activeCategoryId === 'uncategorized' ? 'font-semibold' : 'font-medium'
             }`}>
               Uncategorized
             </span>
-            <span className="text-[10px] text-gray-400 flex-none">{uncatCount}</span>
+            <span className="flex-none text-xs tabular-nums opacity-75">{uncatCount}</span>
           </button>
         )}
       </div>
 
-      {/* New category form */}
       {showNewCat && (
-        <div className="px-3 pb-3">
-          <div className="border border-blue-200 rounded-xl p-2.5 bg-blue-50/40">
-            <input
-              autoFocus
-              type="text"
-              value={newCatName}
-              onChange={e => onNewCatName(e.target.value)}
-              onKeyDown={e => {
-                if (e.key === 'Enter') onCreateCategory();
-                if (e.key === 'Escape') onCancelNewCat();
-              }}
-              placeholder="Name…"
-              className="text-xs font-semibold bg-transparent focus:outline-none text-gray-700 placeholder:text-gray-400 w-full mb-2"
-            />
-            <div className="flex flex-wrap items-center gap-1">
-              {CAT_COLOR_KEYS.map(key => (
-                <button
-                  key={key}
-                  onClick={() => onNewCatColor(key)}
-                  aria-label={`${key} category color`}
-                  aria-pressed={newCatColor === key}
-                  className={`grid size-11 place-items-center rounded-md ${newCatColor === key ? 'border border-ring bg-accent' : 'hover:bg-muted'}`}
-                ><span className={`size-3 rounded-full ${CAT_STYLES[key].dot}`} aria-hidden="true" /></button>
-              ))}
-              <div className="flex items-center gap-1.5 ml-auto">
-                <button onClick={onCancelNewCat} className="text-[10px] text-gray-400 hover:text-gray-600 transition-colors">
-                  Cancel
-                </button>
-                <button
-                  onClick={onCreateCategory}
-                  disabled={!newCatName.trim()}
-                  className="text-[10px] font-semibold text-blue-600 hover:text-blue-700 disabled:opacity-40 transition-colors"
-                >
-                  Add
-                </button>
-              </div>
-            </div>
+        <div className="border-t border-border bg-muted/30 p-3">
+          <input
+            autoFocus
+            type="text"
+            aria-label="New category name"
+            value={newCatName}
+            onChange={e => onNewCatName(e.target.value)}
+            onKeyDown={e => {
+              if (e.key === 'Enter') onCreateCategory();
+              if (e.key === 'Escape') onCancelNewCat();
+            }}
+            placeholder="Category name…"
+            className="mb-2.5 min-h-9 w-full rounded-lg border border-input bg-input-background px-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
+          />
+          <div className="flex flex-wrap items-center gap-1">
+            {CAT_COLOR_KEYS.map(key => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => onNewCatColor(key)}
+                aria-label={`${key} category color`}
+                aria-pressed={newCatColor === key}
+                className={`grid size-9 place-items-center rounded-md transition-colors ${
+                  newCatColor === key ? 'border border-ring bg-accent' : 'hover:bg-muted'
+                }`}
+              >
+                <span className={`size-3 rounded-full ${CAT_STYLES[key].dot}`} aria-hidden="true" />
+              </button>
+            ))}
+          </div>
+          <div className="mt-2.5 flex items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={onCancelNewCat}
+              className="min-h-9 rounded-lg px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={onCreateCategory}
+              disabled={!newCatName.trim()}
+              className="min-h-9 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:opacity-40"
+            >
+              Add
+            </button>
           </div>
         </div>
       )}
@@ -629,127 +698,105 @@ export function PersonalLibrary() {
     : filter === 'all' ? 'All items'
     : FILTERS.find(f => f.key === filter)?.label ?? 'Items';
 
+  const filterOptions = FILTERS
+    .filter(f => f.key === 'all' || counts[f.key] > 0 || filter === f.key)
+    .map(f => ({ value: f.key, label: f.label, count: counts[f.key] }));
+
   return (
-    <div className="min-h-screen bg-gray-50">
-      <main className="py-8 px-6 max-w-5xl mx-auto">
-        <div className="space-y-5">
+    <div className="min-h-screen bg-background">
+      <main className="mx-auto max-w-5xl px-6 py-8">
+        <div className="space-y-6">
+          <WorkspaceSectionHeader
+            title="Personal Library"
+            subtitle="Your private shelf of manuscripts, links, and source files — ready to preview or extract into chapters."
+            count={items.length}
+            serifTitle
+          />
 
-          {/* Header */}
-          <div className="flex items-center gap-2.5">
-            <Library className="w-5 h-5 text-indigo-500 flex-none" />
-            <div>
-              <h1 className="text-2xl font-semibold text-gray-800">Personal Library</h1>
-              <p className="text-sm text-gray-400">
-                Your shelf of papers, links, and files — organized by category.
-              </p>
-            </div>
-          </div>
-
-          {/* Quick save bar — full width */}
           <QuickSaveBar onSave={handleSave} categories={categories} />
 
-          {/* Two-column layout: items left, categories right */}
-          <div className="flex flex-col lg:flex-row gap-4 items-start">
-
-            {/* ── Left: search + filters + item list ── */}
-            <div className="flex-1 min-w-0 space-y-3">
-              {/* Search */}
+          <div className="flex flex-col items-start gap-5 lg:flex-row">
+            <div className="w-full min-w-0 flex-1 space-y-3.5">
               <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <input
                   ref={searchRef}
                   type="text"
+                  aria-label="Search personal library"
                   value={query}
                   onChange={e => setQuery(e.target.value)}
-                  placeholder="Search by title, notes, domain, tags…"
-                  className="w-full pl-9 pr-8 py-2.5 text-sm bg-white border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent placeholder:text-gray-400"
+                  placeholder="Search by title, notes, domain, or tags…"
+                  className="min-h-11 w-full rounded-xl border border-input bg-card py-2.5 pl-10 pr-11 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
                 />
                 {query && (
                   <button
+                    type="button"
                     aria-label="Clear library search"
                     onClick={() => { setQuery(''); searchRef.current?.focus(); }}
                     className="absolute right-0 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-lg text-muted-foreground hover:text-foreground"
                   >
-                    <X className="w-3.5 h-3.5" />
+                    <X className="h-4 w-4" />
                   </button>
                 )}
               </div>
 
-              {/* Type filter chips + active category breadcrumb */}
-              <div className="flex items-center gap-2 flex-wrap">
-                {FILTERS.map(f => {
-                  const count = counts[f.key];
-                  if (f.key !== 'all' && count === 0) return null;
-                  return (
-                    <button
-                      key={f.key}
-                      onClick={() => setFilter(f.key)}
-                      className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border transition-all ${
-                        filter === f.key
-                          ? 'bg-gray-800 text-white border-gray-800'
-                          : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
-                      }`}
-                    >
-                      {f.label}
-                      <span className={`text-[10px] font-semibold ${filter === f.key ? 'opacity-70' : 'text-gray-400'}`}>
-                        {count}
-                      </span>
-                    </button>
-                  );
-                })}
+              <div className="flex flex-wrap items-center gap-2.5">
+                <FilterSegmentedBar
+                  label="Filter library items by type"
+                  options={filterOptions}
+                  value={filter}
+                  onChange={setFilter}
+                />
 
                 {activeCategoryId && (
-                  <div className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border ${
-                    activeCategoryId === 'uncategorized' || !activeCat
-                      ? 'bg-gray-100 border-gray-300 text-gray-600'
-                      : `${CAT_STYLES[activeCat.colorKey].rowActive} border-transparent`
-                  }`}>
-                    <Folder className="w-3 h-3" />
-                    {activeCategoryId === 'uncategorized' ? 'Uncategorized' : activeCat?.name}
-                    <button aria-label="Clear category filter" onClick={() => setActiveCategoryId(null)} className="grid size-11 place-items-center rounded-lg hover:bg-muted">
-                      <X className="w-3 h-3" />
+                  <div className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-border bg-accent pl-3 pr-1 text-xs font-medium text-accent-foreground">
+                    <Folder className="h-3.5 w-3.5" />
+                    <span>{activeCategoryId === 'uncategorized' ? 'Uncategorized' : activeCat?.name}</span>
+                    <button
+                      type="button"
+                      aria-label="Clear category filter"
+                      onClick={() => setActiveCategoryId(null)}
+                      className="grid size-8 place-items-center rounded-md hover:bg-card/60"
+                    >
+                      <X className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 )}
               </div>
 
-              {/* Item list */}
               {filtered.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-20 text-center bg-white border border-gray-200 rounded-2xl">
-                  <div className="w-12 h-12 rounded-xl bg-indigo-50 flex items-center justify-center mb-4">
-                    <Library className="w-5 h-5 text-indigo-400" />
-                  </div>
-                  <h3 className="font-medium text-gray-700 mb-1">
-                    {q ? 'Nothing matched' : activeCategoryId ? 'No items in this category' : 'Your library is empty'}
-                  </h3>
-                  <p className="text-sm text-gray-400 max-w-xs">
-                    {q
-                      ? `No results for "${query}".`
+                <WorkspaceEmptyState
+                  icon={<Library className="h-5 w-5" />}
+                  title={q ? 'No matching items' : activeCategoryId ? 'No items in this category' : 'Your library is empty'}
+                  description={
+                    q
+                      ? `Nothing matched "${query}". Try different keywords or clear your filters.`
                       : activeCategoryId
-                        ? 'Save items and assign them to this category.'
-                        : 'Save a paper link or upload a file to start your library.'}
-                  </p>
-                  {(q || activeCategoryId) && (
-                    <button
-                      onClick={() => { setQuery(''); setActiveCategoryId(null); }}
-                      className="mt-3 text-xs text-blue-600 hover:underline"
-                    >
-                      Clear filters
-                    </button>
-                  )}
-                </div>
+                        ? 'Save links or files above and assign them to this category.'
+                        : 'Save a paper link or upload a private PDF/DOCX manuscript to start building your shelf.'
+                  }
+                  action={
+                    (q || activeCategoryId || filter !== 'all') ? (
+                      <button
+                        type="button"
+                        onClick={() => { setQuery(''); setActiveCategoryId(null); setFilter('all'); }}
+                        className="min-h-10 rounded-lg border border-border bg-card px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+                      >
+                        Clear filters
+                      </button>
+                    ) : undefined
+                  }
+                />
               ) : (
-                <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden">
-                  <div className="flex items-center justify-between px-4 py-2.5 border-b border-gray-100 bg-gray-50/60">
-                    <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">
-                      {listLabel}
-                    </p>
-                    <span className="text-[10px] text-gray-400">
+                <div className="overflow-hidden rounded-xl border border-border bg-card">
+                  <div className="flex items-center justify-between border-b border-border bg-muted/50 px-4 py-2.5">
+                    <p className="text-xs font-semibold text-foreground">{listLabel}</p>
+                    <span className="text-xs text-muted-foreground tabular-nums">
                       {filtered.length} item{filtered.length !== 1 ? 's' : ''}
                       {(q || filter !== 'all' || activeCategoryId) ? ' · filtered' : ''}
                     </span>
                   </div>
-                  <div className="divide-y divide-gray-50">
+                  <div className="divide-y divide-border">
                     <AnimatePresence mode="popLayout">
                       {filtered.map(item => (
                         <motion.div
@@ -799,8 +846,7 @@ export function PersonalLibrary() {
               )}
             </div>
 
-            {/* ── Right: categories sidebar ── */}
-            <div className="w-full lg:w-52 flex-none">
+            <div className="w-full flex-none lg:w-56">
               <CategoriesSidebar
                 categories={categories}
                 activeCategoryId={activeCategoryId}
@@ -818,7 +864,6 @@ export function PersonalLibrary() {
                 onCancelNewCat={() => { setShowNewCat(false); setNewCatName(''); }}
               />
             </div>
-
           </div>
         </div>
       </main>

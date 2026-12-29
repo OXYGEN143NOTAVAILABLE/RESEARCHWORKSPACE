@@ -349,7 +349,7 @@ export function UnifiedManuscriptView({
                           </div>
                         </div>
 
-                        <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+                        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                           {hasContent ? (
                             <select
                               aria-label={`Version for ${section.title}`}
@@ -361,7 +361,7 @@ export function UnifiedManuscriptView({
                                   [section.id]: Number(event.target.value),
                                 }))
                               }
-                              className="h-7 max-w-[10rem] rounded border border-input bg-background px-1.5 text-[11px] font-medium text-foreground focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
+                              className="h-8 max-w-[10rem] rounded border border-input bg-background px-2 text-xs font-medium text-foreground focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
                             >
                               {section.versions.map((version, vIndex) => (
                                 <option key={version.versionNumber} value={version.versionNumber}>

@@ -564,7 +564,7 @@ function OverviewTab({
                       className="flex items-center justify-between gap-3 px-4 py-2.5 sm:px-5"
                     >
                       <div className="flex min-w-0 items-center gap-2.5">
-                        <span className="grid size-7 shrink-0 place-items-center rounded-full border border-border bg-muted text-[10px] font-semibold text-foreground">
+                        <span className="grid size-7 shrink-0 place-items-center rounded-full border border-border bg-muted text-xs font-semibold text-foreground">
                           {member.initials}
                         </span>
                         <span className="truncate text-sm font-medium text-foreground">
@@ -604,7 +604,7 @@ function OverviewTab({
                       <span className="font-semibold">{item.author}</span> {item.action}
                       {item.detail && <span className="text-muted-foreground"> — {item.detail}</span>}
                     </p>
-                    <p className="mt-1 text-[11px] tabular-nums text-muted-foreground">
+                    <p className="mt-1 text-xs tabular-nums text-muted-foreground">
                       {item.timestamp || item.time}
                     </p>
                   </li>
@@ -760,7 +760,7 @@ export function ProjectWorkspace() {
               </button>
               {switcherOpen && (
                 <div className="absolute left-0 top-full z-50 mt-2 w-72 overflow-hidden rounded-xl border border-border bg-card py-1.5 shadow-lg">
-                  <p className="px-3 pb-1.5 pt-1 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+                  <p className="px-3 pb-1.5 pt-1 text-xs font-semibold text-muted-foreground">
                     Switch project
                   </p>
                   {otherProjects.length === 0 ? (
@@ -787,7 +787,7 @@ export function ProjectWorkspace() {
                         </div>
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-medium text-foreground">{p.title}</p>
-                          <p className="truncate text-[11px] text-muted-foreground">
+                          <p className="truncate text-xs text-muted-foreground">
                             {p.field} · {p.status}
                           </p>
                         </div>
@@ -807,12 +807,12 @@ export function ProjectWorkspace() {
                   title={m.name}
                   className="flex size-7 items-center justify-center rounded-full border-2 border-background bg-muted"
                 >
-                  <span className="text-[10px] font-semibold text-foreground">{m.initials}</span>
+                  <span className="text-xs font-semibold text-foreground">{m.initials}</span>
                 </div>
               ))}
               {project.members.length > 4 && (
                 <div className="flex size-7 items-center justify-center rounded-full border-2 border-background bg-muted">
-                  <span className="text-[10px] font-semibold tabular-nums text-muted-foreground">
+                  <span className="text-xs font-semibold tabular-nums text-muted-foreground">
                     +{project.members.length - 4}
                   </span>
                 </div>

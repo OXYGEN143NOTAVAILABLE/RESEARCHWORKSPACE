@@ -259,7 +259,7 @@ function ActiveManuscriptBanner({ project }: { project: ResearchProject }) {
                   <span className="block truncate text-xs font-semibold text-foreground group-hover:text-primary">
                     {section.title}
                   </span>
-                  <span className="mt-0.5 block truncate text-[11px] tabular-nums text-muted-foreground">
+                  <span className="mt-0.5 block truncate text-xs tabular-nums text-muted-foreground">
                     {paperVersionLabel(version)}
                   </span>
                 </span>
@@ -594,7 +594,7 @@ function RecentActivityRail({ myProjects }: { myProjects: ResearchProject[] }) {
                   {entry.action}
                   {entry.detail && <span> · {entry.detail}</span>}
                 </span>
-                <span className="mt-0.5 block text-[11px] tabular-nums text-muted-foreground">
+                <span className="mt-0.5 block text-xs tabular-nums text-muted-foreground">
                   {entry.timestamp || entry.time}
                 </span>
               </span>

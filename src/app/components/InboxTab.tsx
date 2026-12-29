@@ -10,7 +10,14 @@ import { InboxItem, InboxItemType } from '../data/inbox';
 import { useInboxItems, useResources, useTasks } from '../context/AppStore';
 import { useCurrentUser } from '../context/CurrentUser';
 import { recordActivity, safeWebUrl } from '../utils/api';
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from './ui/dropdown-menu';
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+} from './ui/dropdown-menu';
+import { WorkspaceEmptyState, InlineMetaRow } from './ui/WorkspacePrimitives';
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
 
@@ -49,9 +56,9 @@ function QuickAddBar({ onAdd }: { onAdd: (item: InboxItem) => Promise<void> }) {
   }
 
   const modes: Array<{ key: InboxItemType; label: string; icon: React.ReactNode }> = [
-    { key: 'note', label: 'Note',  icon: <StickyNote className="w-3.5 h-3.5" /> },
-    { key: 'link', label: 'Link',  icon: <Link2 className="w-3.5 h-3.5" /> },
-    { key: 'file', label: 'File',  icon: <Paperclip className="w-3.5 h-3.5" /> },
+    { key: 'note', label: 'Note',  icon: <StickyNote className="h-3.5 w-3.5" /> },
+    { key: 'link', label: 'Link',  icon: <Link2 className="h-3.5 w-3.5" /> },
+    { key: 'file', label: 'File',  icon: <Paperclip className="h-3.5 w-3.5" /> },
   ];
 
   const handleSaveNote = () => {
@@ -106,17 +113,18 @@ function QuickAddBar({ onAdd }: { onAdd: (item: InboxItem) => Promise<void> }) {
   };
 
   return (
-    <div className={`bg-white border rounded-2xl transition-all overflow-hidden ${focused ? 'border-blue-300 shadow-sm' : 'border-gray-200'}`}>
-      {/* Mode tabs */}
-      <div className="flex items-center gap-0 border-b border-gray-100 px-3 pt-2.5 pb-0">
+    <div className={`overflow-hidden rounded-xl border bg-card transition-colors ${focused ? 'border-primary/60' : 'border-border'}`}>
+      <div className="flex items-center gap-0 border-b border-border bg-muted/40 px-3 pt-2">
         {modes.map(m => (
           <button
             key={m.key}
+            type="button"
+            aria-pressed={mode === m.key}
             onClick={() => { setMode(m.key); if (m.key === 'note') setTimeout(() => textareaRef.current?.focus(), 50); }}
-            className={`flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-t-lg border-b-2 transition-colors whitespace-nowrap ${
+            className={`flex min-h-10 items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2 text-xs font-medium transition-colors ${
               mode === m.key
-                ? 'border-blue-500 text-blue-600'
-                : 'border-transparent text-gray-400 hover:text-gray-600'
+                ? 'border-primary text-foreground'
+                : 'border-transparent text-muted-foreground hover:text-foreground'
             }`}
           >
             {m.icon}{m.label}
@@ -124,94 +132,100 @@ function QuickAddBar({ onAdd }: { onAdd: (item: InboxItem) => Promise<void> }) {
         ))}
       </div>
 
-      {/* Input area */}
-      <div className="p-3">
+      <div className="p-4">
         {mode === 'note' && (
           <div>
             <textarea
               ref={textareaRef}
               value={noteText}
+              aria-label="Quick research note"
               onChange={e => setNoteText(e.target.value)}
               onFocus={() => setFocused(true)}
               onBlur={() => setFocused(false)}
-              onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); handleSaveNote(); }}}
-              placeholder={"What's on your mind? First line becomes the title if you write multiple lines.\nPress ⌘ Enter to save."}
+              onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); handleSaveNote(); } }}
+              placeholder={"What's on your mind? First line becomes the title if you write multiple lines.\nPress Ctrl/⌘ + Enter to save."}
               rows={3}
-              className="w-full text-sm text-gray-800 placeholder:text-gray-400 resize-none focus:outline-none leading-relaxed"
+              className="w-full resize-none bg-transparent text-sm leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none"
             />
-            <div className="flex items-center justify-between mt-2">
-              <p className="text-[10px] text-gray-400">No category required · save now, organize later</p>
+            <div className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-3">
+              <p className="text-xs text-muted-foreground">No category required · save now, organize later</p>
               <button
+                type="button"
                 onClick={handleSaveNote}
                 disabled={!noteText.trim()}
-                className="px-3 py-1.5 text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-40 rounded-lg transition-colors"
+                className="min-h-10 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:bg-muted disabled:text-muted-foreground"
               >
-                Save
+                Save note
               </button>
             </div>
           </div>
         )}
 
         {mode === 'link' && (
-          <div className="space-y-2">
+          <div className="space-y-2.5">
             <input
               type="url"
+              aria-label="Inbox link URL"
               value={linkUrl}
               onChange={e => setLinkUrl(e.target.value)}
               onFocus={() => setFocused(true)}
               onBlur={() => setFocused(false)}
               onKeyDown={e => e.key === 'Enter' && handleSaveLink()}
               placeholder="Paste a URL…"
-              className="w-full text-sm text-gray-800 placeholder:text-gray-400 focus:outline-none"
+              className="min-h-10 w-full bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
               autoFocus
             />
             {linkUrl && (
               <>
                 <input
                   type="text"
+                  aria-label="Link title"
                   value={linkTitle}
                   onChange={e => setLinkTitle(e.target.value)}
                   onKeyDown={e => e.key === 'Enter' && handleSaveLink()}
                   placeholder="Title (optional)"
-                  className="w-full text-xs text-gray-600 placeholder:text-gray-400 focus:outline-none border-t border-gray-100 pt-2"
+                  className="min-h-10 w-full border-t border-border bg-transparent pt-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
                 />
                 <input
                   type="text"
+                  aria-label="Link relevance note"
                   value={linkWhy}
                   onChange={e => setLinkWhy(e.target.value)}
                   onKeyDown={e => e.key === 'Enter' && handleSaveLink()}
                   placeholder="Why is this relevant? (optional)"
-                  className="w-full text-xs text-gray-500 placeholder:text-gray-400 focus:outline-none border-t border-gray-100 pt-2 italic"
+                  className="min-h-9 w-full border-t border-border bg-transparent pt-2 text-xs italic text-muted-foreground placeholder:text-muted-foreground/80 focus:outline-none"
                 />
               </>
             )}
-            <div className="flex items-center justify-between pt-1">
-              <p className="text-[10px] text-gray-400">Title and category can be added later</p>
+            <div className="flex items-center justify-between gap-3 border-t border-border pt-3">
+              <p className="text-xs text-muted-foreground">Title and category can be added later</p>
               <button
+                type="button"
                 onClick={handleSaveLink}
                 disabled={!linkUrl.trim()}
-                className="px-3 py-1.5 text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-40 rounded-lg transition-colors"
+                className="min-h-10 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:bg-muted disabled:text-muted-foreground"
               >
-                Save
+                Save link
               </button>
             </div>
           </div>
         )}
 
         {mode === 'file' && (
-          <div className="space-y-2">
-            <label className="flex flex-col items-center justify-center py-5 border-2 border-dashed border-gray-200 rounded-xl cursor-pointer hover:border-blue-300 hover:bg-blue-50 transition-colors group">
-              <Paperclip className="w-5 h-5 text-gray-300 group-hover:text-blue-400 mb-2 transition-colors" />
-              <p className="text-sm font-medium text-gray-500 group-hover:text-blue-600">Click to upload a file</p>
-              <p className="text-[10px] text-gray-400 mt-0.5">PDF, DOCX, XLSX, images, anything</p>
-              <input type="file" className="hidden" onChange={handleFileChange} />
+          <div className="space-y-2.5">
+            <label className="group flex cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed border-border bg-muted/30 py-6 transition-colors hover:border-primary/50 hover:bg-accent/40">
+              <Paperclip className="mb-2 h-5 w-5 text-muted-foreground transition-colors group-hover:text-primary" />
+              <p className="text-sm font-medium text-foreground">Click to attach a file reference</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">PDF, DOCX, XLSX, images, or notes</p>
+              <input type="file" className="sr-only" onChange={handleFileChange} />
             </label>
             <input
               type="text"
+              aria-label="File relevance note"
               value={fileWhy}
               onChange={e => setFileWhy(e.target.value)}
               placeholder="Why is this relevant? (optional)"
-              className="w-full text-xs text-gray-500 placeholder:text-gray-400 focus:outline-none border-t border-gray-100 pt-2 italic"
+              className="min-h-9 w-full border-t border-border bg-transparent pt-2 text-xs italic text-muted-foreground placeholder:text-muted-foreground/80 focus:outline-none"
             />
           </div>
         )}
@@ -221,11 +235,6 @@ function QuickAddBar({ onAdd }: { onAdd: (item: InboxItem) => Promise<void> }) {
 }
 
 // ─── item card ────────────────────────────────────────────────────────────────
-
-const fileTypeBg: Record<string, string> = {
-  PDF: 'bg-red-50 text-red-600', DOCX: 'bg-blue-50 text-blue-600',
-  XLSX: 'bg-green-50 text-green-600', PPTX: 'bg-orange-50 text-orange-600',
-};
 
 function InboxCard({
   item,
@@ -263,23 +272,11 @@ function InboxCard({
     finally { setSavingTag(false); }
   }
 
-  const borderColor = item.type === 'note'
-    ? 'border-amber-100 hover:border-amber-200'
-    : item.type === 'link'
-      ? 'border-indigo-100 hover:border-indigo-200'
-      : 'border-gray-200 hover:border-gray-300';
-
-  const headerBg = item.type === 'note'
-    ? 'bg-amber-50'
-    : item.type === 'link'
-      ? 'bg-indigo-50'
-      : 'bg-gray-50';
-
   const typeIcon = item.type === 'note'
-    ? <StickyNote className="w-3.5 h-3.5 text-amber-500" />
+    ? <StickyNote className="h-3.5 w-3.5 text-amber-600" />
     : item.type === 'link'
-      ? <Link2 className="w-3.5 h-3.5 text-indigo-500" />
-      : <Paperclip className="w-3.5 h-3.5 text-gray-500" />;
+      ? <Link2 className="h-3.5 w-3.5 text-primary" />
+      : <Paperclip className="h-3.5 w-3.5 text-muted-foreground" />;
 
   const typeLabel = item.type === 'note' ? 'Note' : item.type === 'link' ? 'Link' : 'File';
 
@@ -294,100 +291,126 @@ function InboxCard({
   return (
     <motion.div
       layout
-      initial={{ opacity: 0, y: 8 }}
+      initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.97 }}
-      transition={{ duration: 0.18 }}
-      className={`bg-white border rounded-2xl overflow-hidden transition-colors ${borderColor}`}
+      exit={{ opacity: 0, scale: 0.98 }}
+      transition={{ duration: 0.16 }}
+      className="overflow-hidden rounded-xl border border-border bg-card transition-colors"
     >
-      {/* Card header */}
-      <div className={`flex items-center justify-between px-4 py-2.5 ${headerBg}`}>
+      <div className="flex items-center justify-between border-b border-border bg-muted/40 px-4 py-2">
         <div className="flex items-center gap-2">
           {typeIcon}
-          <span className="text-[11px] font-semibold text-gray-500">{typeLabel}</span>
-          {item.fileType && (
-            <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded ${fileTypeBg[item.fileType] ?? 'bg-gray-100 text-gray-500'}`}>
-              {item.fileType}
-            </span>
-          )}
-          {item.bookmarked && <BookmarkCheck className="w-3 h-3 text-amber-500" />}
+          <InlineMetaRow
+            items={[
+              <span className="font-semibold text-foreground">{typeLabel}</span>,
+              item.fileType,
+              item.bookmarked ? (
+                <span className="inline-flex items-center gap-1 text-primary">
+                  <BookmarkCheck className="h-3.5 w-3.5" />
+                  Bookmarked
+                </span>
+              ) : null,
+            ]}
+          />
         </div>
-        <div className="flex items-center gap-1">
-          <span className="text-[10px] text-gray-400">{timeAgo(item.createdAt)}</span>
+        <div className="flex items-center gap-1.5">
+          <span className="text-xs text-muted-foreground tabular-nums">{timeAgo(item.createdAt)}</span>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button ref={menuTrigger} type="button" aria-label={`Actions for ${item.title || typeLabel.toLowerCase()}`} className="grid size-11 place-items-center rounded-lg text-foreground hover:bg-muted"><MoreHorizontal className="size-4" aria-hidden="true" /></button>
+              <button
+                ref={menuTrigger}
+                type="button"
+                aria-label={`Actions for ${item.title || typeLabel.toLowerCase()}`}
+                className="grid size-10 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              >
+                <MoreHorizontal className="size-4" aria-hidden="true" />
+              </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" onCloseAutoFocus={event => { if (tagging) { event.preventDefault(); tagInput.current?.focus(); } }}>
-              {menuActions.map(action => <DropdownMenuItem key={action.label} onSelect={action.onClick} className="min-h-11">{action.icon}{action.label}</DropdownMenuItem>)}
+              {menuActions.map(action => (
+                <DropdownMenuItem key={action.label} onSelect={action.onClick} className="min-h-10">
+                  {action.icon}{action.label}
+                </DropdownMenuItem>
+              ))}
               <DropdownMenuSeparator />
-              <DropdownMenuItem className="min-h-11" variant="destructive" onSelect={() => onDelete(item.id)}><Trash2 className="size-4" /> Delete</DropdownMenuItem>
+              <DropdownMenuItem className="min-h-10" variant="destructive" onSelect={() => onDelete(item.id)}>
+                <Trash2 className="size-4" /> Delete
+              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
       </div>
 
-      {/* Card body */}
-      <div className="px-4 py-3">
-        {tagging && <form onSubmit={submitTag} className="mb-3 flex flex-wrap items-end gap-2"
-          onKeyDown={event => { if (event.key === 'Escape' && !savingTag) closeTag(); }}>
-          <label className="block min-w-0 flex-1 text-sm font-semibold">
-            <span className="block">New tag</span>
-            <input ref={tagInput} value={tag} onChange={event => setTag(event.target.value)} required maxLength={40} disabled={savingTag}
-              className="min-h-11 w-full rounded-lg border border-input bg-input-background px-3 text-sm" />
-          </label>
-          <button type="button" disabled={savingTag} onClick={closeTag} className="min-h-11 rounded-lg px-3 text-sm hover:bg-muted">Cancel</button>
-          <button type="submit" disabled={savingTag} className="min-h-11 rounded-lg bg-primary px-3 text-sm text-primary-foreground">{savingTag ? 'Saving…' : 'Save tag'}</button>
-        </form>}
+      <div className="px-4 py-3.5">
+        {tagging && (
+          <form
+            onSubmit={submitTag}
+            className="mb-3 flex flex-wrap items-end gap-2"
+            onKeyDown={event => { if (event.key === 'Escape' && !savingTag) closeTag(); }}
+          >
+            <label className="block min-w-0 flex-1 text-xs font-medium text-muted-foreground">
+              <span className="mb-1 block">New tag</span>
+              <input
+                ref={tagInput}
+                value={tag}
+                onChange={event => setTag(event.target.value)}
+                required
+                maxLength={40}
+                disabled={savingTag}
+                className="min-h-10 w-full rounded-lg border border-input bg-input-background px-3 text-sm text-foreground"
+              />
+            </label>
+            <button type="button" disabled={savingTag} onClick={closeTag} className="min-h-10 rounded-lg px-3 text-sm text-muted-foreground hover:bg-muted hover:text-foreground">Cancel</button>
+            <button type="submit" disabled={savingTag} className="min-h-10 rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground">{savingTag ? 'Saving…' : 'Save tag'}</button>
+          </form>
+        )}
         {item.title && (
-          <p className="text-sm font-semibold text-gray-800 leading-snug mb-1">{item.title}</p>
+          <p className="mb-1 text-sm font-semibold leading-snug text-foreground">{item.title}</p>
         )}
         {item.content && (
-          <p className="text-sm text-gray-600 leading-relaxed line-clamp-3">{item.content}</p>
+          <p className="line-clamp-3 text-sm leading-relaxed text-muted-foreground">{item.content}</p>
         )}
         {item.type === 'link' && item.url && (
           <a
             href={item.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 text-xs text-indigo-500 hover:text-indigo-700 mt-1 transition-colors"
+            className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
           >
-            <ExternalLink className="w-3 h-3" />
+            <ExternalLink className="h-3.5 w-3.5" />
             {item.domain ?? item.url}
           </a>
         )}
         {item.type === 'file' && item.fileName && !item.title && (
-          <p className="text-xs text-gray-500 font-mono">{item.fileName}</p>
+          <p className="font-mono text-xs text-muted-foreground">{item.fileName}</p>
         )}
 
-        {/* Tags */}
         {item.tags.length > 0 && (
-          <div className="flex flex-wrap gap-1.5 mt-2.5">
-            {item.tags.map(tag => (
-              <span key={tag} className="text-[10px] px-2 py-0.5 rounded-full bg-gray-100 text-gray-500">
-                #{tag}
-              </span>
-            ))}
-          </div>
+          <InlineMetaRow
+            className="mt-2.5"
+            items={item.tags.map(t => `#${t}`)}
+          />
         )}
       </div>
 
-      {/* Smart suggestion */}
       {item.suggestion && (
-        <div className="mx-4 mb-3 flex items-center gap-2 px-3 py-2 bg-blue-50 border border-blue-100 rounded-xl">
-          <Lightbulb className="w-3.5 h-3.5 text-blue-400 flex-none" />
-          <p className="text-xs text-blue-700 flex-1">{item.suggestion.text}</p>
+        <div className="mx-4 mb-3.5 flex items-center gap-2.5 rounded-lg border border-border bg-accent/60 px-3 py-2">
+          <Lightbulb className="h-4 w-4 flex-none text-accent-foreground" />
+          <p className="flex-1 text-xs text-foreground">{item.suggestion.text}</p>
           <button
+            type="button"
             onClick={() => onPromote(item.id, item.suggestion!.destination)}
-            className="text-[10px] font-semibold text-blue-600 hover:text-blue-800 whitespace-nowrap transition-colors"
+            className="min-h-9 whitespace-nowrap rounded-md px-2.5 text-xs font-semibold text-primary transition-colors hover:bg-card"
           >
             {item.suggestion.action}
           </button>
           <button
+            type="button"
+            aria-label="Dismiss suggestion"
             onClick={() => onDismissSuggestion(item.id)}
-            className="text-gray-400 hover:text-gray-600 transition-colors"
+            className="grid size-9 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-card hover:text-foreground"
           >
-            <X className="w-3 h-3" />
+            <X className="h-3.5 w-3.5" />
           </button>
         </div>
       )}
@@ -470,8 +493,7 @@ export function InboxTab({ projectId }: { projectId: number }) {
       setTasks(prev => [task, ...prev]);
       toast.success(`Task created: "${task.title}"`);
     } else if (destination === 'paper') {
-      // Tag for paper reference — no strict section slot to insert into
-      toast.success(`Flagged for paper`, { description: 'Find it in Resources under "Paper Material".' });
+      toast.success('Flagged for paper', { description: 'Find it in Resources under "Related Literature".' });
       const resource: any = {
         id: `r-${Date.now()}`,
         title: item.title ?? item.fileName ?? 'Paper reference',
@@ -491,35 +513,43 @@ export function InboxTab({ projectId }: { projectId: number }) {
 
   return (
     <div className="space-y-4">
-      {/* Quick-add */}
       <QuickAddBar onAdd={handleAdd} />
 
-      {/* Search + tag filters */}
       {items.length > 0 && (
-        <div className="flex flex-col sm:flex-row gap-2">
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
           <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400 pointer-events-none" />
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <input
               type="text"
+              aria-label="Search inbox items"
               value={query}
               onChange={e => setQuery(e.target.value)}
               placeholder="Search notes, links, files…"
-              className="w-full pl-8 pr-3 py-2 text-sm bg-white border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder:text-gray-400"
+              className="min-h-11 w-full rounded-xl border border-input bg-card py-2 pl-10 pr-11 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
             />
             {query && (
-              <button aria-label="Clear Inbox search" onClick={() => setQuery('')} className="absolute right-0 top-1/2 grid size-11 -translate-y-1/2 place-items-center text-muted-foreground hover:text-foreground">
-                <X className="w-3.5 h-3.5" />
+              <button
+                type="button"
+                aria-label="Clear Inbox search"
+                onClick={() => setQuery('')}
+                className="absolute right-0 top-1/2 grid size-11 -translate-y-1/2 place-items-center text-muted-foreground hover:text-foreground"
+              >
+                <X className="h-4 w-4" />
               </button>
             )}
           </div>
           {allTags.length > 0 && (
-            <div className="flex items-center gap-1.5 flex-wrap">
+            <div className="flex flex-wrap items-center gap-1.5">
               {allTags.map(tag => (
                 <button
                   key={tag}
+                  type="button"
+                  aria-pressed={tagFilter === tag}
                   onClick={() => setTagFilter(tagFilter === tag ? '' : tag)}
-                  className={`text-[11px] px-2.5 py-1.5 rounded-lg border transition-all ${
-                    tagFilter === tag ? 'bg-gray-800 text-white border-gray-800' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
+                  className={`min-h-9 rounded-lg border px-3 text-xs font-medium transition-colors ${
+                    tagFilter === tag
+                      ? 'border-primary bg-primary text-primary-foreground'
+                      : 'border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground'
                   }`}
                 >
                   #{tag}
@@ -530,27 +560,30 @@ export function InboxTab({ projectId }: { projectId: number }) {
         </div>
       )}
 
-      {/* Item count / empty */}
       {items.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-16 text-center">
-          <div className="w-12 h-12 rounded-2xl bg-amber-50 flex items-center justify-center mb-4">
-            <StickyNote className="w-5 h-5 text-amber-400" />
-          </div>
-          <h3 className="font-medium text-gray-700 mb-1">Your Inbox is empty</h3>
-          <p className="text-sm text-gray-400 max-w-xs">
-            Save notes, links, and files here — no category required. Organize them when it feels right.
-          </p>
-        </div>
+        <WorkspaceEmptyState
+          icon={<StickyNote className="h-5 w-5" />}
+          title="Your Inbox is empty"
+          description="Capture raw notes, links, and files here — no category required. Promote them into tasks or resources when ready."
+        />
       ) : filtered.length === 0 ? (
-        <div className="py-12 text-center">
-          <p className="text-sm text-gray-500">No items match your search.</p>
-          <button onClick={() => { setQuery(''); setTagFilter(''); }} className="mt-2 text-xs text-blue-600 hover:underline">
-            Clear filters
-          </button>
-        </div>
+        <WorkspaceEmptyState
+          icon={<Search className="h-5 w-5" />}
+          title="No matching items"
+          description="Nothing in your Inbox matched the active search or tag filter."
+          action={
+            <button
+              type="button"
+              onClick={() => { setQuery(''); setTagFilter(''); }}
+              className="min-h-10 rounded-lg border border-border bg-card px-4 text-sm font-medium text-foreground hover:bg-muted"
+            >
+              Clear filters
+            </button>
+          }
+        />
       ) : (
         <div className="space-y-3">
-          <p className="text-xs text-gray-400">
+          <p className="text-xs text-muted-foreground tabular-nums">
             {filtered.length} item{filtered.length !== 1 ? 's' : ''}
             {q || tagFilter ? ' · filtered' : ''}
           </p>

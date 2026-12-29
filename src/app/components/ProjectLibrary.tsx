@@ -9,6 +9,7 @@ import { ResearchProject } from '../data/projects';
 import { useProjects } from '../context/ProjectsContext';
 import { useCurrentUser } from '../context/CurrentUser';
 import { displayProjectProgress, formatProjectProgress } from '../utils/projectProgress';
+import { InlineMetaRow, WorkspaceEmptyState } from './ui/WorkspacePrimitives';
 
 const statusFilters = [
   { key: '', label: 'All' },
@@ -18,40 +19,48 @@ const statusFilters = [
   { key: 'Completed', label: 'Completed' },
 ];
 
-const statusColors: Record<string, string> = {
-  Active:    'bg-green-100 text-green-700',
-  Planning:  'bg-blue-100 text-blue-700',
-  'On Hold': 'bg-amber-100 text-amber-700',
-  Completed: 'bg-gray-100 text-gray-600',
+const statusTone: Record<string, { dot: string; text: string }> = {
+  Active:    { dot: 'bg-green-500', text: 'text-green-600' },
+  Planning:  { dot: 'bg-blue-500',  text: 'text-blue-600' },
+  'On Hold': { dot: 'bg-amber-500', text: 'text-amber-600' },
+  Completed: { dot: 'bg-muted-foreground', text: 'text-muted-foreground' },
 };
 
 function ProjectRow({ project }: { project: ResearchProject }) {
   const progress = displayProjectProgress(project);
+  const tone = statusTone[project.status] ?? { dot: 'bg-muted-foreground', text: 'text-muted-foreground' };
   return (
     <Link
       to={`/project/${project.id}`}
-      className="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left hover:bg-muted focus-visible:-outline-offset-2 sm:gap-4 sm:px-5"
+      className="flex min-h-16 w-full items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-muted/50 focus-visible:-outline-offset-2 sm:gap-4 sm:px-5"
     >
-      {/* Title + meta */}
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2 mb-0.5 flex-wrap">
-          <p className="min-w-0 wrap-anywhere text-sm font-semibold text-foreground">
-            {project.title}
-          </p>
-          <span className={`flex-none rounded-full px-2 py-0.5 text-xs font-medium ${statusColors[project.status] ?? ''}`}>
-            {project.status}
-          </span>
-        </div>
-        <p className="wrap-anywhere text-sm text-muted-foreground">{project.field} · {project.lastUpdated}</p>
+      <div className="min-w-0 flex-1">
+        <p className="min-w-0 wrap-anywhere text-sm font-semibold text-foreground">
+          {project.title}
+        </p>
+        <InlineMetaRow
+          className="mt-1"
+          items={[
+            <span className={`inline-flex items-center gap-1.5 font-medium ${tone.text}`}>
+              <span className={`size-1.5 rounded-full ${tone.dot}`} aria-hidden="true" />
+              {project.status}
+            </span>,
+            project.field,
+            project.lastUpdated,
+          ]}
+        />
       </div>
 
-      {/* Progress */}
-      {progress == null ? <span className="hidden text-sm text-muted-foreground sm:block">{formatProjectProgress(project)}</span> : <div className="hidden sm:flex flex-col items-end gap-1 flex-none w-20">
-        <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-          <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${progress}%` }} />
+      {progress == null ? (
+        <span className="hidden text-xs text-muted-foreground tabular-nums sm:block">{formatProjectProgress(project)}</span>
+      ) : (
+        <div className="hidden w-20 flex-none flex-col items-end gap-1 sm:flex">
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+            <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${progress}%` }} />
+          </div>
+          <span className="text-xs text-muted-foreground tabular-nums">{formatProjectProgress(project)}</span>
         </div>
-        <span className="text-sm text-muted-foreground">{formatProjectProgress(project)}</span>
-      </div>}
+      )}
 
       {/* Members */}
       <div className="hidden flex-none -space-x-1.5 lg:flex">
@@ -169,9 +178,9 @@ export function ProjectLibrary() {
         {/* Page header */}
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="min-w-0">
-            <p className="text-sm font-semibold text-muted-foreground">Workspace</p>
-            <h1 className="mt-2 font-serif text-4xl leading-tight tracking-tight text-gray-900 sm:text-5xl">Research projects</h1>
-            <p className="mt-2 text-sm text-gray-700">Find a project or create one to start organizing your research.</p>
+            <p className="text-xs font-semibold text-muted-foreground">Workspace</p>
+            <h1 className="mt-1.5 font-serif text-3xl leading-tight tracking-tight text-foreground text-balance sm:text-4xl">Research projects</h1>
+            <p className="mt-2 text-sm text-muted-foreground">Find a project or create one to start organizing your research.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {(projectList.length > 0 || status === 'error') && <Link to="/projects/import" className="inline-flex min-h-11 items-center rounded-lg border border-input bg-card px-4 text-sm font-semibold hover:bg-muted">Bring in existing research</Link>}
@@ -202,9 +211,10 @@ export function ProjectLibrary() {
         {status === 'ready' && projectList.length > 0 && <section aria-label="Find projects" className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3 sm:p-4">
         <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(0,auto)]">
           <div className="relative min-w-0">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <input
-              type="search" aria-label="Search projects"
+              type="search"
+              aria-label="Search projects"
               ref={searchRef}
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
@@ -212,8 +222,13 @@ export function ProjectLibrary() {
               className="min-h-11 w-full rounded-lg border border-input bg-input-background py-2 pl-9 pr-12 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-search-cancel-button]:hidden"
             />
             {searchQuery && (
-              <button onClick={() => { setSearchQuery(''); searchRef.current?.focus(); }} aria-label="Clear search" className="absolute right-0 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-md text-gray-700 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-ring">
-                <X className="w-3.5 h-3.5" />
+              <button
+                type="button"
+                onClick={() => { setSearchQuery(''); searchRef.current?.focus(); }}
+                aria-label="Clear search"
+                className="absolute right-0 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                <X className="h-3.5 w-3.5" />
               </button>
             )}
           </div>
@@ -255,7 +270,7 @@ export function ProjectLibrary() {
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2">
-          <p role="status" className="text-sm text-gray-700">
+          <p role="status" className="text-xs text-muted-foreground tabular-nums">
             {hasActiveFilters
               ? `${filteredProjects.length} of ${projectList.length} projects`
               : `${baseList.length} project${baseList.length !== 1 ? 's' : ''}`}
@@ -291,26 +306,42 @@ export function ProjectLibrary() {
             </div>
           </div>
         ) : (
-          <div className="flex flex-col items-start rounded-xl border border-border bg-card p-6 sm:p-9">
-            <div className="w-12 h-12 rounded-2xl bg-gray-100 flex items-center justify-center mb-4">
-              <FolderOpen className="size-5 text-accent-foreground" />
-            </div>
-            <h2 className="mb-1 text-lg font-semibold text-gray-900">{projectList.length ? 'No matching projects' : 'No projects yet'}</h2>
-            <p className="mb-4 max-w-sm break-words text-sm text-gray-700">
-              {searchQuery
+          <WorkspaceEmptyState
+            icon={<FolderOpen className="size-5" />}
+            title={projectList.length ? 'No matching projects' : 'No projects yet'}
+            description={
+              searchQuery
                 ? `No results for "${searchQuery}".`
-                : hasActiveFilters ? 'No projects match the current filters.' : 'Create a project to organize tasks, sources, and drafts together.'}
-            </p>
-            {(hasActiveFilters || !projectList.length) && <div className="flex flex-wrap gap-2">
-              <button
-                onClick={hasActiveFilters ? handleClearFilters : () => setIsCreateOpen(true)}
-                className={`min-h-11 rounded-lg px-4 text-sm font-semibold ${hasActiveFilters ? 'border border-input text-foreground hover:bg-muted' : 'bg-primary text-primary-foreground hover:brightness-90'}`}
-              >
-                {hasActiveFilters ? 'Clear all filters' : 'Create project'}
-              </button>
-              {!projectList.length && <Link to="/projects/import" className="inline-flex min-h-11 items-center rounded-lg border border-input px-4 text-sm font-semibold hover:bg-muted">Bring in existing research</Link>}
-            </div>}
-          </div>
+                : hasActiveFilters
+                  ? 'No projects match the current filters.'
+                  : 'Create a project to organize tasks, sources, and chapter drafts together.'
+            }
+            action={
+              (hasActiveFilters || !projectList.length) ? (
+                <button
+                  type="button"
+                  onClick={hasActiveFilters ? handleClearFilters : () => setIsCreateOpen(true)}
+                  className={`min-h-11 rounded-lg px-4 text-sm font-semibold ${
+                    hasActiveFilters
+                      ? 'border border-border bg-card text-foreground hover:bg-muted'
+                      : 'bg-primary text-primary-foreground hover:opacity-90'
+                  }`}
+                >
+                  {hasActiveFilters ? 'Clear all filters' : 'Create project'}
+                </button>
+              ) : undefined
+            }
+            secondaryAction={
+              !projectList.length ? (
+                <Link
+                  to="/projects/import"
+                  className="inline-flex min-h-11 items-center rounded-lg border border-border bg-card px-4 text-sm font-semibold text-foreground hover:bg-muted"
+                >
+                  Bring in existing research
+                </Link>
+              ) : undefined
+            }
+          />
         )}
       </main>
 

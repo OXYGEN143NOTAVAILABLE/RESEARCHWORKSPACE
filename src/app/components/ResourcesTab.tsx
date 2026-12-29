@@ -1,6 +1,6 @@
 import React, { useId, useState, useRef } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
-import { FileText, Link2, ExternalLink, Filter, FileSpreadsheet, Archive, FlaskConical, Search, X, Upload, Download, Eye } from 'lucide-react';
+import { FileText, Link2, ExternalLink, FileSpreadsheet, Archive, FlaskConical, Search, X, Upload, Download, Eye } from 'lucide-react';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
 import { RESOURCE_CATEGORIES, Resource } from '../data/resources';
@@ -11,18 +11,19 @@ import { downloadPrivateFile, recordActivity as logActivity, safeWebUrl, uploadF
 import { saveResourceFile, type ResourceUploadDraft } from '../utils/resourceUpload';
 import { ReferenceChecker, type ReviewedLink } from './ReferenceChecker';
 import { FilePreviewModal, type PreviewableFile } from './FilePreviewModal';
+import { FilterSegmentedBar, WorkspaceEmptyState, InlineMetaRow } from './ui/WorkspacePrimitives';
 
 interface ResourcesTabProps {
   projectId: number;
 }
 
-const fileTypeConfig: Record<string, { color: string; bg: string; icon: React.ReactNode }> = {
-  PDF:  { color: 'text-red-600',    bg: 'bg-red-50',    icon: <FileText className="w-4 h-4 text-red-400" /> },
-  DOCX: { color: 'text-blue-600',   bg: 'bg-blue-50',   icon: <FileText className="w-4 h-4 text-blue-400" /> },
-  XLSX: { color: 'text-green-600',  bg: 'bg-green-50',  icon: <FileSpreadsheet className="w-4 h-4 text-green-400" /> },
-  PPTX: { color: 'text-orange-600', bg: 'bg-orange-50', icon: <FileText className="w-4 h-4 text-orange-400" /> },
-  ZIP:  { color: 'text-gray-600',   bg: 'bg-gray-100',  icon: <Archive className="w-4 h-4 text-gray-400" /> },
-  SAV:  { color: 'text-purple-600', bg: 'bg-purple-50', icon: <FlaskConical className="w-4 h-4 text-purple-400" /> },
+const fileTypeConfig: Record<string, { bg: string; icon: React.ReactNode }> = {
+  PDF:  { bg: 'bg-red-50',    icon: <FileText className="h-4 w-4 text-red-600" /> },
+  DOCX: { bg: 'bg-blue-50',   icon: <FileText className="h-4 w-4 text-blue-600" /> },
+  XLSX: { bg: 'bg-green-50',  icon: <FileSpreadsheet className="h-4 w-4 text-green-600" /> },
+  PPTX: { bg: 'bg-orange-50', icon: <FileText className="h-4 w-4 text-orange-600" /> },
+  ZIP:  { bg: 'bg-muted',     icon: <Archive className="h-4 w-4 text-muted-foreground" /> },
+  SAV:  { bg: 'bg-purple-50', icon: <FlaskConical className="h-4 w-4 text-purple-600" /> },
 };
 
 function ResourceRow({ resource, query = '', onPreview }: { resource: Resource; query?: string; onPreview: (resource: Resource) => void }) {
@@ -32,9 +33,9 @@ function ResourceRow({ resource, query = '', onPreview }: { resource: Resource; 
   const href = isLink ? safeWebUrl(resource.url) : null;
   const ft = resource.fileType ? fileTypeConfig[resource.fileType] : null;
   const icon = isLink
-    ? <Link2 className="w-4 h-4 text-indigo-400" />
-    : (ft?.icon ?? <FileText className="w-4 h-4 text-gray-400" />);
-  const iconBg = isLink ? 'bg-indigo-50' : (ft?.bg ?? 'bg-gray-100');
+    ? <Link2 className="h-4 w-4 text-primary" />
+    : (ft?.icon ?? <FileText className="h-4 w-4 text-muted-foreground" />);
+  const iconBg = isLink ? 'bg-accent' : (ft?.bg ?? 'bg-muted');
 
   async function downloadFile() {
     if (!resource.fileId || downloading) return;
@@ -50,14 +51,12 @@ function ResourceRow({ resource, query = '', onPreview }: { resource: Resource; 
   }
 
   return (
-    <div className="flex items-start gap-3 px-4 py-3.5 hover:bg-muted transition-colors">
-      {/* Type icon */}
-      <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-none mt-0.5 ${iconBg}`}>
+    <div className="flex items-start gap-3 px-4 py-3.5 transition-colors hover:bg-muted/50">
+      <div className={`mt-0.5 flex h-9 w-9 flex-none items-center justify-center rounded-lg ${iconBg}`}>
         {icon}
       </div>
 
-      {/* Main content */}
-      <div className="flex-1 min-w-0">
+      <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="wrap-anywhere text-sm font-semibold leading-snug text-foreground">
@@ -70,49 +69,54 @@ function ResourceRow({ resource, query = '', onPreview }: { resource: Resource; 
             )}
           </div>
 
-          {/* Link open button */}
           {href && (
             <a
               href={href}
               target="_blank"
               rel="noopener noreferrer"
-              className="grid size-11 shrink-0 place-items-center rounded-lg text-accent-foreground hover:bg-accent"
+              className="grid size-10 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
               aria-label={`Open ${resource.title} in a new tab`}
             >
-              <ExternalLink className="w-3.5 h-3.5" />
+              <ExternalLink className="h-4 w-4" />
             </a>
           )}
-          {isLink && !href && <span className="text-sm text-muted-foreground">Link unavailable</span>}
+          {isLink && !href && <span className="text-xs text-muted-foreground">Link unavailable</span>}
           {!isLink && (resource.fileId
-            ? <div className="flex shrink-0 items-center gap-0.5">
-                <button type="button" onClick={() => onPreview(resource)}
-                  aria-label={`View ${resource.title}`} title="View document"
-                  className="grid size-11 shrink-0 place-items-center rounded-lg text-accent-foreground hover:bg-accent">
+            ? (
+              <div className="flex shrink-0 items-center gap-0.5">
+                <button
+                  type="button"
+                  onClick={() => onPreview(resource)}
+                  aria-label={`View ${resource.title}`}
+                  title="View document"
+                  className="grid size-10 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+                >
                   <Eye className="size-4" aria-hidden="true" />
                 </button>
-                <button type="button" disabled={downloading} onClick={() => void downloadFile()}
-                  aria-label={`${downloading ? 'Downloading' : 'Download'} ${resource.title}`} title="Download original"
-                  className="grid size-11 shrink-0 place-items-center rounded-lg text-accent-foreground hover:bg-accent disabled:text-muted-foreground">
+                <button
+                  type="button"
+                  disabled={downloading}
+                  onClick={() => void downloadFile()}
+                  aria-label={`${downloading ? 'Downloading' : 'Download'} ${resource.title}`}
+                  title="Download original"
+                  className="grid size-10 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:opacity-50"
+                >
                   <Download className="size-4" aria-hidden="true" />
                 </button>
               </div>
-            : <span className="text-sm text-muted-foreground">File not stored</span>)}
+            )
+            : <span className="text-xs text-muted-foreground">File not stored</span>)}
         </div>
-        {downloadError && <p role="alert" className="text-sm text-foreground">{downloadError}</p>}
+        {downloadError && <p role="alert" className="mt-1 text-xs font-medium text-destructive">{downloadError}</p>}
 
-        {/* Meta row */}
-        <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-          {isLink ? (
-            <span className="rounded bg-accent px-1.5 py-0.5 text-xs font-medium text-accent-foreground">Link</span>
-          ) : resource.fileType ? (
-            <span className="rounded bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
-              {resource.fileType}
-            </span>
-          ) : null}
-          <span className="text-sm text-muted-foreground">
-            Added by {resource.addedBy?.split(' ')[0] || 'Unknown'}{resource.addedAt && ` · ${resource.addedAt}`}
-          </span>
-        </div>
+        <InlineMetaRow
+          className="mt-1.5"
+          items={[
+            isLink ? 'Web link' : resource.fileType,
+            `Added by ${resource.addedBy?.split(' ')[0] || 'Unknown'}`,
+            resource.addedAt,
+          ]}
+        />
       </div>
     </div>
   );
@@ -125,7 +129,7 @@ function highlight(text: string, query: string): React.ReactNode {
   return (
     <>
       {text.slice(0, idx)}
-      <mark className="bg-amber-100 text-amber-900 rounded px-0.5">{text.slice(idx, idx + query.length)}</mark>
+      <mark className="rounded bg-amber-100 px-0.5 text-amber-900">{text.slice(idx, idx + query.length)}</mark>
       {text.slice(idx + query.length)}
     </>
   );
@@ -145,7 +149,6 @@ export function ResourcesTab({ projectId }: ResourcesTabProps) {
   const searchRef = useRef<HTMLInputElement>(null);
   const currentUser = useCurrentUser();
 
-  // Add-link modal state
   const [linkModalOpen, setLinkModalOpen] = useState(false);
   const [savingLink, setSavingLink] = useState(false);
   const [linkError, setLinkError] = useState('');
@@ -153,7 +156,6 @@ export function ResourcesTab({ projectId }: ResourcesTabProps) {
   const linkTrigger = useRef<HTMLButtonElement>(null);
   const linkFieldId = useId();
 
-  // Upload-file modal state
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
   const [uploadForm, setUploadForm] = useState(defaultUpload);
   const [uploadError, setUploadError] = useState('');
@@ -256,258 +258,277 @@ export function ResourcesTab({ projectId }: ResourcesTabProps) {
     return acc;
   }, {});
 
-  // Group by category when showing all
   const grouped: Array<{ category: string; items: Resource[] }> = activeCategory
     ? [{ category: activeCategory, items: filtered }]
     : categories
         .map(c => ({ category: c, items: afterSearch.filter(r => (r.category || 'General Resources') === c) }))
         .filter(g => g.items.length > 0);
 
+  const filterOptions = [
+    { value: '', label: 'All', count: afterSearch.length },
+    ...categories
+      .filter(c => counts[c] > 0 || c === activeCategory)
+      .map(c => ({ value: c, label: c, count: counts[c] })),
+  ];
+
   return (
     <>
-    <div className="space-y-4">
-      {/* Search bar */}
-      <div className="relative">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
-        <input
-          ref={searchRef}
-          type="search"
-          aria-label="Search project resources"
-          value={query}
-          onChange={e => setQuery(e.target.value)}
-          placeholder="Search resources by title, description, or category…"
-          className="min-h-11 w-full rounded-xl border border-input bg-input-background py-2.5 pl-9 pr-12 text-sm text-foreground placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
-        />
-        {query && (
-          <button
-            onClick={() => { setQuery(''); searchRef.current?.focus(); }}
-            aria-label="Clear resource search"
-            className="absolute right-0 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-lg text-muted-foreground hover:text-foreground"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        )}
-      </div>
-
-      {/* Toolbar */}
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        {status === 'ready' && <div className="flex items-center gap-2 flex-wrap">
-          <Filter className="w-3.5 h-3.5 text-gray-400 flex-none" />
-          <button
-            onClick={() => setActiveCategory('')}
-            aria-pressed={!activeCategory}
-            className={`px-3 py-1.5 text-xs font-medium rounded-lg border transition-all ${
-              activeCategory === '' ? 'bg-gray-800 text-white border-gray-800' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
-            }`}
-          >
-            All <span className={`ml-1 ${activeCategory === '' ? 'opacity-70' : 'text-gray-400'}`}>{afterSearch.length}</span>
-          </button>
-          {categories.filter(c => counts[c] > 0 || c === activeCategory).map(c => (
+      <div className="space-y-4">
+        {/* Search bar */}
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <input
+            ref={searchRef}
+            type="search"
+            aria-label="Search project resources"
+            value={query}
+            onChange={e => setQuery(e.target.value)}
+            placeholder="Search resources by title, description, or category…"
+            className="min-h-11 w-full rounded-xl border border-input bg-card py-2.5 pl-10 pr-12 text-sm text-foreground placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
+          />
+          {query && (
             <button
-              key={c}
-              onClick={() => setActiveCategory(activeCategory === c ? '' : c)}
-              aria-pressed={activeCategory === c}
-              className={`px-3 py-1.5 text-xs font-medium rounded-lg border transition-all whitespace-nowrap ${
-                activeCategory === c ? 'bg-gray-800 text-white border-gray-800' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
-              }`}
+              type="button"
+              onClick={() => { setQuery(''); searchRef.current?.focus(); }}
+              aria-label="Clear resource search"
+              className="absolute right-0 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-lg text-muted-foreground hover:text-foreground"
             >
-              {c} <span className={`ml-1 ${activeCategory === c ? 'opacity-70' : 'text-gray-400'}`}>{counts[c]}</span>
-            </button>
-          ))}
-        </div>}
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={() => setCheckerOpen(open => !open)} aria-expanded={checkerOpen} className="min-h-11 rounded-lg border border-input bg-card px-3 text-sm font-semibold hover:bg-muted">
-            {checkerOpen ? 'Hide reference checker' : 'Check references'}
-          </button>
-          <button
-            ref={linkTrigger}
-            disabled={status !== 'ready'}
-            onClick={() => { setLinkForm(defaultLink); setLinkError(''); setLinkModalOpen(true); }}
-            className="flex min-h-11 items-center gap-1.5 rounded-lg border border-input bg-card px-3 text-sm hover:bg-muted disabled:text-muted-foreground"
-          >
-            <Link2 className="w-3 h-3" /> Add link
-          </button>
-          <button
-            ref={uploadTrigger}
-            disabled={status !== 'ready'}
-            onClick={() => { uploadAttempt.current = {}; setUploadForm(defaultUpload); setUploadError(''); setUploadModalOpen(true); }}
-            className="flex min-h-11 items-center gap-1.5 rounded-lg border border-input bg-card px-3 text-sm hover:bg-muted disabled:text-muted-foreground"
-          >
-            <Upload className="size-4" aria-hidden="true" /> Upload
-          </button>
-        </div>
-      </div>
-
-      {checkerOpen && <ReferenceChecker key={projectId} projectId={projectId} onSave={status === 'ready' ? saveCheckedLinks : undefined} />}
-
-      {/* Grouped resource list */}
-      {status === 'loading' ? (
-        <p role="status" className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">Loading project resources…</p>
-      ) : status === 'error' ? (
-        <div className="space-y-3 rounded-xl border border-border bg-card p-4">
-          <p role="alert" className="text-sm text-foreground">Couldn’t load project resources. Try again before adding links or files.</p>
-          <button type="button" onClick={() => void retry().catch(() => {})} className="min-h-11 rounded-lg border border-input px-3 text-sm font-semibold hover:bg-muted">Retry</button>
-        </div>
-      ) : filtered.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-20 text-center">
-          <div className="w-12 h-12 rounded-xl bg-gray-100 flex items-center justify-center mb-4">
-            <Link2 className="w-5 h-5 text-gray-400" />
-          </div>
-          <h3 className="font-medium text-foreground mb-1">{q || activeCategory ? 'No results found' : 'No resources yet'}</h3>
-          <p className="text-sm text-gray-400 max-w-xs">
-            {q
-              ? `Nothing matched "${query}". Try different keywords.`
-              : activeCategory ? 'No resources in this category.' : 'Add files or external links you use for this research.'
-            }
-          </p>
-          {(q || activeCategory) && (
-            <button onClick={() => { setQuery(''); setActiveCategory(''); }} className="mt-3 min-h-11 px-3 text-sm font-semibold text-accent-foreground hover:underline">
-              Clear filters
+              <X className="h-4 w-4" />
             </button>
           )}
         </div>
-      ) : (
-        <div className="space-y-4">
-          <AnimatePresence mode="popLayout">
-            {grouped.map(group => (
-              <motion.div
-                key={group.category}
-                layout
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
-                transition={{ duration: 0.18 }}
-                className="bg-white border border-gray-200 rounded-xl overflow-hidden"
-              >
-                {/* Category header */}
-                <div className="flex items-center justify-between px-4 py-2.5 border-b border-gray-100 bg-gray-50/60">
-                  <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">
-                    {group.category}
-                  </p>
-                  <span className="text-[10px] text-gray-400">{group.items.length} item{group.items.length !== 1 ? 's' : ''}</span>
-                </div>
 
-                {/* Rows */}
-                <div className="divide-y divide-gray-50">
-                  {group.items.map(r => (
-                    <ResourceRow
-                      key={r.id}
-                      resource={r}
-                      query={query}
-                      onPreview={item => {
-                        if (!item.fileId) return;
-                        setPreviewFile({
-                          fileId: item.fileId,
-                          title: item.title,
-                          fileType: item.fileType,
-                          fileName: item.fileName,
-                          subtitle: [item.category, item.addedBy].filter(Boolean).join(' · '),
-                          projectId,
-                        });
-                      }}
-                    />
-                  ))}
-                </div>
-              </motion.div>
-            ))}
-          </AnimatePresence>
+        {/* Toolbar */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {status === 'ready' && (
+            <FilterSegmentedBar
+              label="Filter project resources by category"
+              options={filterOptions}
+              value={activeCategory}
+              onChange={setActiveCategory}
+            />
+          )}
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setCheckerOpen(open => !open)}
+              aria-expanded={checkerOpen}
+              className="min-h-10 rounded-lg border border-border bg-card px-3.5 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+            >
+              {checkerOpen ? 'Hide reference checker' : 'Check references'}
+            </button>
+            <button
+              ref={linkTrigger}
+              type="button"
+              disabled={status !== 'ready'}
+              onClick={() => { setLinkForm(defaultLink); setLinkError(''); setLinkModalOpen(true); }}
+              className="flex min-h-10 items-center gap-1.5 rounded-lg border border-border bg-card px-3.5 text-sm font-medium text-foreground transition-colors hover:bg-muted disabled:text-muted-foreground"
+            >
+              <Link2 className="h-3.5 w-3.5" /> Add link
+            </button>
+            <button
+              ref={uploadTrigger}
+              type="button"
+              disabled={status !== 'ready'}
+              onClick={() => { uploadAttempt.current = {}; setUploadForm(defaultUpload); setUploadError(''); setUploadModalOpen(true); }}
+              className="flex min-h-10 items-center gap-1.5 rounded-lg bg-primary px-3.5 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:bg-muted disabled:text-muted-foreground"
+            >
+              <Upload className="size-4" aria-hidden="true" /> Upload
+            </button>
+          </div>
         </div>
-      )}
-    </div>
-    {/* Add-link modal */}
-    <Dialog.Root open={linkModalOpen} onOpenChange={open => { if (!savingLink) setLinkModalOpen(open); }}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
-        <Dialog.Content
-          className="fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-border bg-card p-5 text-foreground shadow-xl"
-          onCloseAutoFocus={event => { event.preventDefault(); linkTrigger.current?.focus(); }}
-        >
-          <Dialog.Title className="text-lg font-semibold">Add link</Dialog.Title>
-          <Dialog.Description className="mt-1 text-sm text-muted-foreground">Save a web page to this project’s resources.</Dialog.Description>
-          <form onSubmit={addLink} className="mt-4 space-y-3">
-            <fieldset disabled={savingLink} className="space-y-3">
-              <div className="space-y-1">
-                <label htmlFor={linkFieldId} className="block text-sm font-semibold">URL</label>
-                <input id={linkFieldId} type="url" required value={linkForm.url} onChange={event => { setLinkError(''); setLinkForm(form => ({ ...form, url: event.target.value })); }} placeholder="https://…" className="min-h-11 w-full rounded-lg border border-input bg-input-background px-3 text-sm placeholder:text-muted-foreground" />
-              </div>
-              <label className="block space-y-1 text-sm">
-                <span className="block font-semibold">Title</span>
-                <input value={linkForm.title} onChange={event => setLinkForm(form => ({ ...form, title: event.target.value }))} placeholder="Uses the domain if left blank" className="min-h-11 w-full rounded-lg border border-input bg-input-background px-3 text-sm placeholder:text-muted-foreground" />
-              </label>
-              <label className="block space-y-1 text-sm">
-                <span className="block font-semibold">Category</span>
-                <select value={linkForm.category} onChange={event => setLinkForm(form => ({ ...form, category: event.target.value }))} className="min-h-11 w-full rounded-lg border border-input bg-input-background px-3 text-sm">
-                  {RESOURCE_CATEGORIES.map(category => <option key={category}>{category}</option>)}
-                </select>
-              </label>
-              <label className="block space-y-1 text-sm">
-                <span className="block font-semibold">Notes</span>
-                <textarea value={linkForm.description} onChange={event => setLinkForm(form => ({ ...form, description: event.target.value }))} rows={2} className="min-h-11 w-full rounded-lg border border-input bg-input-background p-3 text-sm" />
-              </label>
-            </fieldset>
-            {linkError && <p role="alert" className="text-sm font-semibold">{linkError}</p>}
-            <div className="flex flex-wrap justify-end gap-2">
-              <Dialog.Close asChild><button type="button" disabled={savingLink} className="min-h-11 rounded-lg px-4 text-sm hover:bg-muted">Cancel</button></Dialog.Close>
-              <button type="submit" disabled={savingLink} className="min-h-11 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:bg-muted disabled:text-muted-foreground">{savingLink ? 'Saving…' : 'Add link'}</button>
-            </div>
-          </form>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
 
-    <Dialog.Root open={uploadModalOpen} onOpenChange={open => { if (!uploadInFlight.current) setUploadModalOpen(open); }}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
-        <Dialog.Content
-          className="fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-border bg-card p-5 text-foreground shadow-xl"
-          onCloseAutoFocus={event => { event.preventDefault(); uploadTrigger.current?.focus(); }}
-        >
-          <Dialog.Title className="text-lg font-semibold">Upload a resource</Dialog.Title>
-          <Dialog.Description className="mt-1 text-sm text-muted-foreground">Add a private PDF, DOCX, or PPTX up to 20 MB.</Dialog.Description>
-          <form onSubmit={submitUpload} className="mt-4 space-y-3">
-            <fieldset disabled={uploading} className="space-y-3">
-              <label className="block space-y-1 text-sm font-semibold">
-                <span className="block">File</span>
-                <input type="file" accept=".pdf,.docx,.pptx" required disabled={!!uploadAttempt.current.fileId}
-                  className={`${resourceControl} file:mr-2 file:rounded-md file:border-0 file:bg-accent file:px-2 file:py-1 file:text-accent-foreground`}
-                  onChange={event => {
-                    const file = event.currentTarget.files?.[0] ?? null;
-                    setUploadError('');
-                    setUploadForm(form => ({ ...form, file }));
-                  }} />
-              </label>
-              <label className="block space-y-1 text-sm font-semibold">
-                <span className="block">Title</span>
-                <input className={resourceControl} value={uploadForm.title} placeholder={uploadForm.file?.name || 'Uses the filename if left blank'}
-                  onChange={event => setUploadForm(form => ({ ...form, title: event.target.value }))} />
-              </label>
-              <label className="block space-y-1 text-sm font-semibold">
-                <span className="block">Category</span>
-                <select className={resourceControl} value={uploadForm.category}
-                  onChange={event => setUploadForm(form => ({ ...form, category: event.target.value }))}>
-                  {RESOURCE_CATEGORIES.map(category => <option key={category}>{category}</option>)}
-                </select>
-              </label>
-              <label className="block space-y-1 text-sm font-semibold">
-                <span className="block">Notes</span>
-                <textarea className={resourceControl} rows={2} value={uploadForm.description}
-                  onChange={event => setUploadForm(form => ({ ...form, description: event.target.value }))} />
-              </label>
-            </fieldset>
-            {uploadError && <p role="alert" className="text-sm font-semibold">{uploadError}</p>}
-            <div className="flex flex-wrap justify-end gap-2">
-              <Dialog.Close asChild><button type="button" disabled={uploading} className="min-h-11 rounded-lg px-4 text-sm hover:bg-muted">Cancel</button></Dialog.Close>
-              <button type="submit" disabled={uploading || !uploadForm.file}
-                className="min-h-11 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:bg-muted disabled:text-muted-foreground">
-                {uploading ? 'Saving…' : uploadAttempt.current.fileId ? 'Retry save' : 'Upload'}
+        {checkerOpen && <ReferenceChecker key={projectId} projectId={projectId} onSave={status === 'ready' ? saveCheckedLinks : undefined} />}
+
+        {/* Grouped resource list */}
+        {status === 'loading' ? (
+          <p role="status" className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">Loading project resources…</p>
+        ) : status === 'error' ? (
+          <WorkspaceEmptyState
+            tone="error"
+            title="Couldn’t load project resources"
+            description="Try again before adding links or files so your updates stay in sync."
+            action={
+              <button
+                type="button"
+                onClick={() => void retry().catch(() => {})}
+                className="min-h-10 rounded-lg border border-border bg-card px-4 text-sm font-medium text-foreground hover:bg-muted"
+              >
+                Retry
               </button>
-            </div>
-          </form>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
-    <FilePreviewModal file={previewFile} onClose={() => setPreviewFile(null)} />
+            }
+          />
+        ) : filtered.length === 0 ? (
+          <WorkspaceEmptyState
+            icon={<Link2 className="h-5 w-5" />}
+            title={q || activeCategory ? 'No matching resources' : 'No resources yet'}
+            description={
+              q
+                ? `Nothing matched "${query}". Try different keywords.`
+                : activeCategory
+                  ? 'No resources saved in this category yet.'
+                  : 'Add web links, bibliography sources, or private files used by your research team.'
+            }
+            action={
+              (q || activeCategory) ? (
+                <button
+                  type="button"
+                  onClick={() => { setQuery(''); setActiveCategory(''); }}
+                  className="min-h-10 rounded-lg border border-border bg-card px-4 text-sm font-medium text-foreground hover:bg-muted"
+                >
+                  Clear filters
+                </button>
+              ) : undefined
+            }
+          />
+        ) : (
+          <div className="space-y-4">
+            <AnimatePresence mode="popLayout">
+              {grouped.map(group => (
+                <motion.div
+                  key={group.category}
+                  layout
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  transition={{ duration: 0.18 }}
+                  className="overflow-hidden rounded-xl border border-border bg-card"
+                >
+                  <div className="flex items-center justify-between border-b border-border bg-muted/50 px-4 py-2.5">
+                    <p className="text-xs font-semibold text-foreground">{group.category}</p>
+                    <span className="text-xs text-muted-foreground tabular-nums">
+                      {group.items.length} item{group.items.length !== 1 ? 's' : ''}
+                    </span>
+                  </div>
+
+                  <div className="divide-y divide-border">
+                    {group.items.map(r => (
+                      <ResourceRow
+                        key={r.id}
+                        resource={r}
+                        query={query}
+                        onPreview={item => {
+                          if (!item.fileId) return;
+                          setPreviewFile({
+                            fileId: item.fileId,
+                            title: item.title,
+                            fileType: item.fileType,
+                            fileName: item.fileName,
+                            subtitle: [item.category, item.addedBy].filter(Boolean).join(' · '),
+                            projectId,
+                          });
+                        }}
+                      />
+                    ))}
+                  </div>
+                </motion.div>
+              ))}
+            </AnimatePresence>
+          </div>
+        )}
+      </div>
+
+      {/* Add-link modal */}
+      <Dialog.Root open={linkModalOpen} onOpenChange={open => { if (!savingLink) setLinkModalOpen(open); }}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[2px]" />
+          <Dialog.Content
+            className="fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-border bg-card p-6 text-foreground shadow-xl"
+            onCloseAutoFocus={event => { event.preventDefault(); linkTrigger.current?.focus(); }}
+          >
+            <Dialog.Title className="font-serif text-xl font-semibold">Add link</Dialog.Title>
+            <Dialog.Description className="mt-1 text-sm text-muted-foreground">Save a web page to this project’s resources.</Dialog.Description>
+            <form onSubmit={addLink} className="mt-4 space-y-3">
+              <fieldset disabled={savingLink} className="space-y-3">
+                <div className="space-y-1">
+                  <label htmlFor={linkFieldId} className="block text-sm font-medium">URL</label>
+                  <input id={linkFieldId} type="url" required value={linkForm.url} onChange={event => { setLinkError(''); setLinkForm(form => ({ ...form, url: event.target.value })); }} placeholder="https://…" className={resourceControl} />
+                </div>
+                <label className="block space-y-1 text-sm">
+                  <span className="block font-medium">Title</span>
+                  <input value={linkForm.title} onChange={event => setLinkForm(form => ({ ...form, title: event.target.value }))} placeholder="Uses the domain if left blank" className={resourceControl} />
+                </label>
+                <label className="block space-y-1 text-sm">
+                  <span className="block font-medium">Category</span>
+                  <select value={linkForm.category} onChange={event => setLinkForm(form => ({ ...form, category: event.target.value }))} className={resourceControl}>
+                    {RESOURCE_CATEGORIES.map(category => <option key={category}>{category}</option>)}
+                  </select>
+                </label>
+                <label className="block space-y-1 text-sm">
+                  <span className="block font-medium">Notes</span>
+                  <textarea value={linkForm.description} onChange={event => setLinkForm(form => ({ ...form, description: event.target.value }))} rows={2} className={resourceControl} />
+                </label>
+              </fieldset>
+              {linkError && <p role="alert" className="text-sm font-medium text-destructive">{linkError}</p>}
+              <div className="flex flex-wrap justify-end gap-2 pt-2">
+                <Dialog.Close asChild><button type="button" disabled={savingLink} className="min-h-10 rounded-lg px-4 text-sm text-muted-foreground hover:bg-muted hover:text-foreground">Cancel</button></Dialog.Close>
+                <button type="submit" disabled={savingLink} className="min-h-10 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground disabled:bg-muted disabled:text-muted-foreground">{savingLink ? 'Saving…' : 'Add link'}</button>
+              </div>
+            </form>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+
+      {/* Upload-file modal */}
+      <Dialog.Root open={uploadModalOpen} onOpenChange={open => { if (!uploadInFlight.current) setUploadModalOpen(open); }}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[2px]" />
+          <Dialog.Content
+            className="fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-border bg-card p-6 text-foreground shadow-xl"
+            onCloseAutoFocus={event => { event.preventDefault(); uploadTrigger.current?.focus(); }}
+          >
+            <Dialog.Title className="font-serif text-xl font-semibold">Upload a resource</Dialog.Title>
+            <Dialog.Description className="mt-1 text-sm text-muted-foreground">Add a private PDF, DOCX, or PPTX up to 20 MB.</Dialog.Description>
+            <form onSubmit={submitUpload} className="mt-4 space-y-3">
+              <fieldset disabled={uploading} className="space-y-3">
+                <label className="block space-y-1 text-sm font-medium">
+                  <span className="block">File</span>
+                  <input
+                    type="file"
+                    accept=".pdf,.docx,.pptx"
+                    required
+                    disabled={!!uploadAttempt.current.fileId}
+                    className={`${resourceControl} file:mr-2 file:rounded-md file:border-0 file:bg-accent file:px-2 file:py-1 file:text-xs file:font-medium file:text-accent-foreground`}
+                    onChange={event => {
+                      const file = event.currentTarget.files?.[0] ?? null;
+                      setUploadError('');
+                      setUploadForm(form => ({ ...form, file }));
+                    }}
+                  />
+                </label>
+                <label className="block space-y-1 text-sm font-medium">
+                  <span className="block">Title</span>
+                  <input className={resourceControl} value={uploadForm.title} placeholder={uploadForm.file?.name || 'Uses the filename if left blank'} onChange={event => setUploadForm(form => ({ ...form, title: event.target.value }))} />
+                </label>
+                <label className="block space-y-1 text-sm font-medium">
+                  <span className="block">Category</span>
+                  <select className={resourceControl} value={uploadForm.category} onChange={event => setUploadForm(form => ({ ...form, category: event.target.value }))}>
+                    {RESOURCE_CATEGORIES.map(category => <option key={category}>{category}</option>)}
+                  </select>
+                </label>
+                <label className="block space-y-1 text-sm font-medium">
+                  <span className="block">Notes</span>
+                  <textarea className={resourceControl} rows={2} value={uploadForm.description} onChange={event => setUploadForm(form => ({ ...form, description: event.target.value }))} />
+                </label>
+              </fieldset>
+              {uploadError && <p role="alert" className="text-sm font-medium text-destructive">{uploadError}</p>}
+              <div className="flex flex-wrap justify-end gap-2 pt-2">
+                <Dialog.Close asChild><button type="button" disabled={uploading} className="min-h-10 rounded-lg px-4 text-sm text-muted-foreground hover:bg-muted hover:text-foreground">Cancel</button></Dialog.Close>
+                <button
+                  type="submit"
+                  disabled={uploading || !uploadForm.file}
+                  className="min-h-10 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground disabled:bg-muted disabled:text-muted-foreground"
+                >
+                  {uploading ? 'Saving…' : uploadAttempt.current.fileId ? 'Retry save' : 'Upload'}
+                </button>
+              </div>
+            </form>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+
+      <FilePreviewModal file={previewFile} onClose={() => setPreviewFile(null)} />
     </>
   );
 }
