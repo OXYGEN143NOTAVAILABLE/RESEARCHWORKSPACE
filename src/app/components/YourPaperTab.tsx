@@ -8,9 +8,13 @@ import {
   Download,
   ExternalLink,
   FileText,
+  History,
   Link2,
+  MoreHorizontal,
+  Pencil,
   Plus,
   RotateCcw,
+  Trash2,
   Upload,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -26,6 +30,14 @@ import { usePaperSections } from '../context/AppStore';
 import { AddVersionModal } from './AddVersionModal';
 import { useCurrentUser } from '../context/CurrentUser';
 import { recordActivity as logActivity, safeWebUrl } from '../utils/api';
+import { formatWorkspaceTimestamp } from '../utils/formatDate';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from './ui/dropdown-menu';
 import {
   exportChapterMarkdown,
   getCanonicalChapters,
@@ -57,6 +69,8 @@ interface SectionRowProps {
   onRestore: (sectionId: string, version: PaperVersion) => void;
   onMoveCanonical: (sectionId: string, direction: -1 | 1) => void;
   onToggleInclude: (sectionId: string) => void;
+  onRename: (sectionId: string, nextTitle: string) => Promise<void>;
+  onDeleteCustom: (sectionId: string) => Promise<void>;
 }
 
 function SectionRow({
@@ -68,13 +82,19 @@ function SectionRow({
   onRestore,
   onMoveCanonical,
   onToggleInclude,
+  onRename,
+  onDeleteCustom,
 }: SectionRowProps) {
   const [expanded, setExpanded] = useState(false);
+  const [renaming, setRenaming] = useState(false);
+  const [renameValue, setRenameValue] = useState(section.title);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const current = section.versions[0];
   const originalUrl = current?.type === 'link' ? safeWebUrl(current.url) : null;
   const history = section.versions.slice(1);
   const isEmpty = section.versions.length === 0;
   const isCanonical = isCanonicalChapterSection(section);
+  const isCustom = section.sectionType === 'custom';
   const included = section.includeInManuscript !== false;
   const mapping = current?.sourceMapping ?? section.sourceMapping;
   const pageSpan =
@@ -96,168 +116,229 @@ function SectionRow({
     toast.success(`Exported ${section.title} as Markdown`);
   };
 
+  const submitRename = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const trimmed = renameValue.trim();
+    if (!trimmed || trimmed === section.title) {
+      setRenaming(false);
+      setRenameValue(section.title);
+      return;
+    }
+    await onRename(section.id, trimmed);
+    setRenaming(false);
+  };
+
   return (
     <div className="border-b border-border last:border-0">
-      <div className="flex flex-wrap items-center gap-3 px-4 py-3">
+      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 px-4 py-3 transition-colors hover:bg-muted/35 sm:grid-cols-[auto_minmax(12rem,1.2fr)_minmax(0,1.4fr)_auto] sm:gap-x-4">
+        {/* Format icon */}
         <div className="flex-none">
           {isEmpty ? (
-            <div className="flex size-8 items-center justify-center rounded-lg border-2 border-dashed border-border">
-              <Plus className="size-3.5 text-muted-foreground" aria-hidden="true" />
-            </div>
+            <FileText className="size-4 text-muted-foreground/50" aria-hidden="true" />
           ) : current?.type === 'link' ? (
-            <div className="flex size-8 items-center justify-center rounded-lg bg-accent text-primary">
-              <Link2 className="size-4" aria-hidden="true" />
-            </div>
+            <Link2 className="size-4 text-primary" aria-hidden="true" />
           ) : (
-            <div className="flex size-8 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-              <FileText className="size-4" aria-hidden="true" />
-            </div>
+            <FileText className="size-4 text-muted-foreground" aria-hidden="true" />
           )}
         </div>
 
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-            {isEmpty ? (
-              <span className="text-sm font-medium text-muted-foreground">{section.title}</span>
-            ) : (
-              <Link
-                to={`/project/${projectId}/paper/${encodeURIComponent(section.id)}`}
-                className="inline-flex min-h-10 items-center rounded-md text-sm font-semibold text-foreground underline-offset-4 hover:text-primary hover:underline"
-              >
-                {section.title}
-              </Link>
-            )}
-            {!isEmpty && (
-              <span className="text-xs tabular-nums text-muted-foreground">
-                {versionFormatLabel(current)} · {paperVersionLabel(current)} · {current.uploadedAt}
-                {pageSpan ? ` · ${pageSpan}` : ''}
-                {isCanonical && !included ? ' · Excluded from manuscript' : ''}
-              </span>
-            )}
-          </div>
-          {!isEmpty && current.changeNote && (
-            <p className="mt-0.5 truncate text-xs text-muted-foreground">{current.changeNote}</p>
-          )}
-          {isEmpty && <p className="text-xs text-muted-foreground">No version yet</p>}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1">
-          {isCanonical && canonicalCount > 1 && (
-            <div className="mr-1 flex items-center">
+        {/* Column 1: Chapter / section title */}
+        <div className="min-w-0">
+          {renaming ? (
+            <form onSubmit={submitRename} className="flex flex-wrap items-center gap-1.5">
+              <input
+                type="text"
+                aria-label="Rename section"
+                value={renameValue}
+                onChange={e => setRenameValue(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key === 'Escape') {
+                    setRenaming(false);
+                    setRenameValue(section.title);
+                  }
+                }}
+                autoFocus
+                className="h-8 min-w-[10rem] flex-1 rounded-md border border-input bg-background px-2.5 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+              />
               <button
-                type="button"
-                disabled={canonicalIndex <= 0}
-                onClick={() => onMoveCanonical(section.id, -1)}
-                aria-label={`Move ${section.title} up`}
-                title="Move up"
-                className="grid size-9 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-30"
+                type="submit"
+                disabled={!renameValue.trim()}
+                className="min-h-8 rounded-md bg-primary px-2.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-45"
               >
-                <ArrowUp className="size-3.5" aria-hidden="true" />
+                Save
               </button>
               <button
                 type="button"
-                disabled={canonicalIndex >= canonicalCount - 1}
-                onClick={() => onMoveCanonical(section.id, 1)}
-                aria-label={`Move ${section.title} down`}
-                title="Move down"
-                className="grid size-9 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-30"
+                onClick={() => {
+                  setRenaming(false);
+                  setRenameValue(section.title);
+                }}
+                className="min-h-8 rounded-md px-2 text-xs text-muted-foreground hover:bg-muted"
               >
-                <ArrowDown className="size-3.5" aria-hidden="true" />
+                Cancel
               </button>
-            </div>
-          )}
-
-          {isCanonical && !isEmpty && (
-            <button
-              type="button"
-              onClick={() => onToggleInclude(section.id)}
-              aria-pressed={included}
-              title={included ? 'Included in Unified Manuscript (click to exclude)' : 'Excluded from Unified Manuscript (click to include)'}
-              className={`inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-xs font-medium transition-colors hover:bg-muted ${
-                included ? 'text-foreground' : 'text-muted-foreground'
+            </form>
+          ) : (
+            <Link
+              to={`/project/${projectId}/paper/${encodeURIComponent(section.id)}`}
+              className={`inline-flex min-h-9 max-w-full items-center truncate rounded-md text-sm underline-offset-4 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring ${
+                isEmpty ? 'font-medium text-muted-foreground' : 'font-semibold text-foreground'
               }`}
             >
-              <BookOpen className="size-3.5" aria-hidden="true" />
-              <span className="hidden md:inline">{included ? 'In manuscript' : 'Excluded'}</span>
-            </button>
+              <span className="truncate">{section.title}</span>
+            </Link>
           )}
+        </div>
 
-          {!isEmpty && current.type === 'draft' && (
-            <button
-              type="button"
-              onClick={handleExportChapter}
-              className="grid size-10 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
-              aria-label={`Export ${section.title} as Markdown`}
-              title="Export chapter (.md)"
-            >
-              <Download className="size-4" aria-hidden="true" />
-            </button>
+        {/* Column 2: Latest change note ("commit message") — desktop */}
+        <p className="hidden min-w-0 truncate text-xs text-muted-foreground sm:block">
+          {isEmpty ? (
+            'No version yet'
+          ) : current.changeNote ? (
+            current.changeNote
+          ) : (
+            <span>
+              {versionFormatLabel(current)}
+              {pageSpan ? ` · ${pageSpan}` : ''}
+              {isCanonical && !included ? ' · Excluded' : ''}
+            </span>
           )}
+        </p>
 
-          {originalUrl && (
-            <a
-              href={originalUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={e => e.stopPropagation()}
-              className="grid size-10 place-items-center rounded-lg text-accent-foreground hover:bg-accent"
-              aria-label={`Open original for ${section.title} in a new tab`}
-              title="Open original"
-            >
-              <ExternalLink className="size-4" aria-hidden="true" />
-            </a>
-          )}
-
+        {/* Column 3: Version / updated time + Upload + overflow menu */}
+        <div className="flex shrink-0 items-center gap-1.5">
           {!isEmpty && (
-            <button
-              type="button"
-              onClick={e => {
-                e.stopPropagation();
-                onAddVersion(section.id);
-              }}
-              className="grid size-10 place-items-center rounded-lg text-accent-foreground hover:bg-accent"
-              aria-label={`Add version for ${section.title}`}
-              title="Add new version"
-            >
-              <Upload className="size-4" aria-hidden="true" />
-            </button>
-          )}
-
-          {isEmpty && (
-            <>
-              <Link
-                to={`/project/${projectId}/paper/${encodeURIComponent(section.id)}`}
-                className="inline-flex min-h-10 items-center whitespace-nowrap rounded-lg px-2.5 text-sm font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-              >
-                Write draft
-              </Link>
-              <button
-                type="button"
-                onClick={() => onAddVersion(section.id)}
-                className="inline-flex min-h-10 items-center gap-1 whitespace-nowrap rounded-lg border border-input px-3 text-xs font-semibold text-foreground transition-colors hover:bg-muted"
-              >
-                <Plus className="size-3.5" aria-hidden="true" /> Add
-              </button>
-            </>
+            <span className="hidden text-xs tabular-nums text-muted-foreground lg:inline">
+              {paperVersionLabel(current)} · {formatWorkspaceTimestamp(current.uploadedAt)}
+            </span>
           )}
 
           {history.length > 0 && (
             <button
               type="button"
               aria-expanded={expanded}
-              onClick={e => {
-                e.stopPropagation();
-                setExpanded(p => !p);
-              }}
-              className="inline-flex min-h-10 items-center gap-1 whitespace-nowrap rounded-lg px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+              onClick={() => setExpanded(p => !p)}
+              className="inline-flex min-h-9 items-center gap-1 whitespace-nowrap rounded-md px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
               aria-label={`Version history for ${section.title}`}
+              title="Toggle version history"
             >
-              <ChevronDown className={`size-3.5 transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`} aria-hidden="true" />
-              <span className="hidden tabular-nums sm:inline">{history.length} older</span>
+              <span className="tabular-nums">{history.length} older</span>
+              <ChevronDown className={`size-3 transition-transform duration-150 ${expanded ? 'rotate-180' : ''}`} aria-hidden="true" />
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={() => onAddVersion(section.id)}
+            className="grid size-9 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-ring"
+            aria-label={`Upload version for ${section.title}`}
+            title="Upload version"
+          >
+            <Upload className="size-4" aria-hidden="true" />
+          </button>
+
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                aria-label={`More actions for ${section.title}`}
+                className="grid size-9 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                <MoreHorizontal className="size-4" aria-hidden="true" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-52">
+              {history.length > 0 && (
+                <DropdownMenuItem onSelect={() => setExpanded(p => !p)}>
+                  <History className="size-4" aria-hidden="true" />
+                  <span>{expanded ? 'Hide history' : `Version history (${history.length} older)`}</span>
+                </DropdownMenuItem>
+              )}
+              {originalUrl && (
+                <DropdownMenuItem asChild>
+                  <a href={originalUrl} target="_blank" rel="noopener noreferrer">
+                    <ExternalLink className="size-4" aria-hidden="true" />
+                    <span>Open original link</span>
+                  </a>
+                </DropdownMenuItem>
+              )}
+              {!isEmpty && current.type === 'draft' && (
+                <DropdownMenuItem onSelect={handleExportChapter}>
+                  <Download className="size-4" aria-hidden="true" />
+                  <span>Export Markdown (.md)</span>
+                </DropdownMenuItem>
+              )}
+              {isCanonical && !isEmpty && (
+                <DropdownMenuItem onSelect={() => onToggleInclude(section.id)}>
+                  <BookOpen className="size-4" aria-hidden="true" />
+                  <span>{included ? 'Exclude from manuscript' : 'Include in manuscript'}</span>
+                </DropdownMenuItem>
+              )}
+              {isCanonical && canonicalCount > 1 && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem disabled={canonicalIndex <= 0} onSelect={() => onMoveCanonical(section.id, -1)}>
+                    <ArrowUp className="size-4" aria-hidden="true" />
+                    <span>Move up</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem disabled={canonicalIndex >= canonicalCount - 1} onSelect={() => onMoveCanonical(section.id, 1)}>
+                    <ArrowDown className="size-4" aria-hidden="true" />
+                    <span>Move down</span>
+                  </DropdownMenuItem>
+                </>
+              )}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onSelect={() => {
+                  setRenameValue(section.title);
+                  setRenaming(true);
+                }}
+              >
+                <Pencil className="size-4" aria-hidden="true" />
+                <span>Rename section</span>
+              </DropdownMenuItem>
+              {isCustom && (
+                <DropdownMenuItem
+                  className="text-destructive focus:text-destructive"
+                  onSelect={() => setConfirmDelete(true)}
+                >
+                  <Trash2 className="size-4" aria-hidden="true" />
+                  <span>Remove section</span>
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+
+        {/* Mobile compact meta row */}
+        <div className="col-start-2 col-end-4 truncate text-xs text-muted-foreground sm:hidden">
+          {isEmpty
+            ? 'No version yet'
+            : `${paperVersionLabel(current)} · ${formatWorkspaceTimestamp(current.uploadedAt)}${current.changeNote ? ` · ${current.changeNote}` : ''}`}
         </div>
       </div>
+
+      {confirmDelete && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-destructive/20 bg-destructive/5 px-4 py-2.5 text-xs">
+          <span className="font-medium text-destructive">Remove “{section.title}” from this paper?</span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setConfirmDelete(false)}
+              className="min-h-8 rounded-md px-2.5 font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() => void onDeleteCustom(section.id).finally(() => setConfirmDelete(false))}
+              className="min-h-8 rounded-md bg-destructive px-2.5 font-semibold text-destructive-foreground hover:opacity-90"
+            >
+              Remove
+            </button>
+          </div>
+        </div>
+      )}
 
       <AnimatePresence>
         {expanded && (
@@ -280,7 +361,7 @@ function SectionRow({
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
                       <span className="font-semibold text-foreground">{versionFormatLabel(v)}</span>
-                      <span>· {paperVersionLabel(v)} · {v.uploadedAt}</span>
+                      <span>· {paperVersionLabel(v)} · {formatWorkspaceTimestamp(v.uploadedAt)}</span>
                     </div>
                     {v.changeNote && (
                       <p className="mt-0.5 truncate text-xs text-muted-foreground">{v.changeNote}</p>
@@ -442,6 +523,27 @@ export function YourPaperTab({
     }
   };
 
+  const handleRenameSection = async (sectionId: string, nextTitle: string) => {
+    try {
+      await setSections(prev =>
+        prev.map(s => (s.id === sectionId ? { ...s, title: nextTitle } : s)),
+      );
+      toast.success(`Renamed to "${nextTitle}"`);
+    } catch {
+      toast.error('Could not rename section.');
+    }
+  };
+
+  const handleDeleteCustomSection = async (sectionId: string) => {
+    const target = sections.find(s => s.id === sectionId);
+    try {
+      await setSections(prev => prev.filter(s => s.id !== sectionId));
+      toast.success(`Removed "${target?.title ?? 'section'}"`);
+    } catch {
+      toast.error('Could not remove section.');
+    }
+  };
+
   if (status === 'loading') {
     return (
       <p role="status" className="text-sm text-muted-foreground">
@@ -515,32 +617,24 @@ export function YourPaperTab({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {!shared && (
-            <Link
-              to="/commons/publish"
-              className="inline-flex min-h-11 items-center whitespace-nowrap rounded-lg border border-input bg-card px-3 text-sm font-semibold text-foreground hover:bg-muted"
-            >
-              Publish a public link
-            </Link>
-          )}
           {viewMode === 'chapters' && (
             <>
               <button
                 type="button"
                 onClick={() => setAddingSection(prev => !prev)}
-                className="inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-lg border border-input bg-card px-3 text-sm font-semibold text-foreground hover:bg-muted"
+                className="inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-lg border border-input bg-card px-3 text-sm font-medium text-foreground hover:bg-muted"
               >
                 <Plus className="size-3.5" aria-hidden="true" /> Add section
               </button>
               <button
                 type="button"
                 onClick={() => {
-                  const first = visibleSections.find(s => s.versions.length === 0) ?? visibleSections[0];
+                  const first = visibleSections[0];
                   if (first) openModal(first.id);
                 }}
-                className="inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
+                className="inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-lg bg-primary px-3.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
               >
-                <Upload className="size-3.5" aria-hidden="true" /> Add version
+                <Upload className="size-3.5" aria-hidden="true" /> Upload version
               </button>
             </>
           )}
@@ -587,6 +681,12 @@ export function YourPaperTab({
           )}
 
           <div className="overflow-hidden rounded-xl border border-border bg-card">
+            <div className="hidden grid-cols-[auto_minmax(12rem,1.2fr)_minmax(0,1.4fr)_auto] items-center gap-x-4 border-b border-border bg-muted/40 px-4 py-2 text-xs font-medium text-muted-foreground sm:grid">
+              <span className="size-4" aria-hidden="true" />
+              <span>Chapter / section</span>
+              <span>Latest change</span>
+              <span>Version &amp; actions</span>
+            </div>
             {visibleSections.map(section => {
               const canonicalIndex = canonicalChapters.findIndex(c => c.id === section.id);
               return (
@@ -600,6 +700,8 @@ export function YourPaperTab({
                   onRestore={handleRestore}
                   onMoveCanonical={handleMoveCanonical}
                   onToggleInclude={handleToggleInclude}
+                  onRename={handleRenameSection}
+                  onDeleteCustom={handleDeleteCustomSection}
                 />
               );
             })}
@@ -625,6 +727,9 @@ export function YourPaperTab({
           onClose={() => setModalOpen(false)}
           onAdd={handleAdd}
           allowUpload={!shared}
+          sectionOptions={visibleSections.map(s => ({ id: s.id, title: s.title }))}
+          selectedSectionId={activeSection.id}
+          onSectionChange={setActiveSectionId}
         />
       )}
     </div>

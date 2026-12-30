@@ -5,6 +5,7 @@ import { PaperVersion } from '../data/paper';
 import { safeWebUrl, uploadFile } from '../utils/api';
 import { useCurrentUser } from '../context/CurrentUser';
 import { DrivePicker } from './DrivePicker';
+import { WorkspaceSelect } from './ui/WorkspacePrimitives';
 
 type Tab = 'file' | 'link';
 
@@ -17,12 +18,25 @@ interface AddVersionModalProps {
   onClose: () => void;
   onAdd: (version: PaperVersion) => Promise<void>;
   allowUpload?: boolean;
+  sectionOptions?: Array<{ id: string; title: string }>;
+  selectedSectionId?: string;
+  onSectionChange?: (sectionId: string) => void;
 }
 
 const emptyFile = { fileType: 'PDF', changeNote: '' };
 const emptyLink = { url: '', changeNote: '', title: '' };
 
-export function AddVersionModal({ isOpen, sectionTitle, nextVersion, onClose, onAdd, allowUpload = true }: AddVersionModalProps) {
+export function AddVersionModal({
+  isOpen,
+  sectionTitle,
+  nextVersion,
+  onClose,
+  onAdd,
+  allowUpload = true,
+  sectionOptions,
+  selectedSectionId,
+  onSectionChange,
+}: AddVersionModalProps) {
   const [tab, setTab] = useState<Tab>(allowUpload ? 'file' : 'link');
   const [pickerOpen, setPickerOpen] = useState(false);
   const [file, setFile] = useState(emptyFile);
@@ -48,7 +62,13 @@ export function AddVersionModal({ isOpen, sectionTitle, nextVersion, onClose, on
   }, [isOpen, allowUpload]);
 
   const linkUrl = safeWebUrl(link.url);
-  const canSubmit = tab === 'file' ? allowUpload && !!selectedFile && selectedFile.name.toLowerCase().endsWith(`.${file.fileType.toLowerCase()}`) : !!linkUrl;
+  const detectedFileType = FILE_TYPES.find(ft => selectedFile?.name.toLowerCase().endsWith(`.${ft.toLowerCase()}`));
+  const validFile =
+    !!selectedFile &&
+    !!detectedFileType &&
+    selectedFile.size > 0 &&
+    selectedFile.size <= 20 * 1024 * 1024;
+  const canSubmit = tab === 'file' ? allowUpload && validFile : !!linkUrl;
   const chooseFile = (picked: File | null) => {
     setStoredFileId(undefined);
     setSelectedFile(picked);
@@ -59,7 +79,7 @@ export function AddVersionModal({ isOpen, sectionTitle, nextVersion, onClose, on
 
   const handleSubmit = async () => {
     if (!canSubmit || uploading) return;
-    if (tab === 'file' && (!selectedFile?.size || selectedFile.size > 20 * 1024 * 1024)) {
+    if (tab === 'file' && !validFile) {
       setError('Choose a non-empty PDF, DOCX, or PPTX up to 20 MB.');
       return;
     }
@@ -75,8 +95,8 @@ export function AddVersionModal({ isOpen, sectionTitle, nextVersion, onClose, on
       title: tab === 'link' ? link.title.trim() || undefined : undefined,
     };
     try {
-      if (tab === 'file' && selectedFile) {
-        base.fileType = file.fileType;
+      if (tab === 'file' && selectedFile && detectedFileType) {
+        base.fileType = detectedFileType;
         base.fileId = storedFileId ?? await uploadFile(selectedFile);
         setStoredFileId(base.fileId);
       }
@@ -105,7 +125,7 @@ export function AddVersionModal({ isOpen, sectionTitle, nextVersion, onClose, on
             {/* Header */}
             <div className="flex items-start justify-between border-b border-border px-6 py-5">
               <div>
-                <Dialog.Title className="font-serif text-2xl text-foreground">Add version</Dialog.Title>
+                <Dialog.Title className="font-serif text-2xl text-foreground">Upload version</Dialog.Title>
                 <Dialog.Description className="mt-1 text-sm text-muted-foreground tabular-nums">{sectionTitle} · v{nextVersion}</Dialog.Description>
               </div>
               <button
@@ -144,30 +164,25 @@ export function AddVersionModal({ isOpen, sectionTitle, nextVersion, onClose, on
 
             {/* Body */}
             <div className="space-y-4 px-6 py-5">
+              {sectionOptions && sectionOptions.length > 1 && selectedSectionId && onSectionChange && (
+                <Field label="Chapter / Section">
+                  <WorkspaceSelect
+                    value={selectedSectionId}
+                    onValueChange={value => {
+                      setError('');
+                      onSectionChange(value);
+                    }}
+                    disabled={uploading || pickerOpen}
+                    ariaLabel="Target chapter or section"
+                    options={sectionOptions.map(s => ({ value: s.id, label: s.title }))}
+                    triggerClassName="min-h-10 w-full text-sm font-normal"
+                  />
+                </Field>
+              )}
+
               {tab === 'file' ? (
                 <>
-                  <Field label="File Type" required>
-                    <div className="flex gap-2">
-                      {FILE_TYPES.map(ft => (
-                        <button
-                          key={ft}
-                          type="button"
-                          onClick={() => setFile(f => ({ ...f, fileType: ft }))}
-                          disabled={uploading}
-                          aria-pressed={file.fileType === ft}
-                          className={`min-h-11 flex-1 rounded-lg border text-sm font-semibold transition-colors ${
-                            file.fileType === ft
-                              ? 'border-primary bg-accent text-accent-foreground'
-                              : 'border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground'
-                          }`}
-                        >
-                          {ft}
-                        </button>
-                      ))}
-                    </div>
-                  </Field>
-
-                  {/* File drop zone */}
+                  {/* File drop zone (type auto-detected from file extension) */}
                   <label
                     onDragOver={e => e.preventDefault()}
                     onDrop={e => { e.preventDefault(); if (!uploading) chooseFile(e.dataTransfer.files[0] ?? null); }}
@@ -183,21 +198,23 @@ export function AddVersionModal({ isOpen, sectionTitle, nextVersion, onClose, on
                     />
                     <Upload className={`h-6 w-6 ${selectedFile ? 'text-primary' : 'text-muted-foreground'}`} />
                     {selectedFile ? (
-                      <p className="break-all text-sm font-medium text-primary">{selectedFile.name}</p>
+                      <p className="break-all text-sm font-medium text-primary">
+                        {selectedFile.name}{detectedFileType ? ` (${detectedFileType})` : ''}
+                      </p>
                     ) : (
                       <p className="text-sm text-muted-foreground">
                         <span className="font-medium text-primary">Click to upload</span> or drag &amp; drop
                       </p>
                     )}
-                    <p className="text-xs text-muted-foreground">{file.fileType} · up to 20 MB</p>
+                    <p className="text-xs text-muted-foreground">PDF, DOCX, or PPTX · up to 20 MB</p>
                   </label>
 
-                  <Field label="Change note" htmlFor="version-file-note">
+                  <Field label="What changed?" htmlFor="version-file-note">
                     <textarea
                       id="version-file-note"
                       value={file.changeNote}
                       onChange={e => setFile(f => ({ ...f, changeNote: e.target.value }))}
-                      placeholder="What changed in this version? (optional)"
+                      placeholder="e.g., Revised methodology after adviser feedback"
                       rows={2}
                       className="w-full resize-none rounded-lg border border-input bg-input-background px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
                     />
@@ -220,12 +237,12 @@ export function AddVersionModal({ isOpen, sectionTitle, nextVersion, onClose, on
 
                   {link.title && <p className="wrap-anywhere text-sm font-medium text-foreground">{link.title}</p>}
 
-                  <Field label="Change note" htmlFor="version-link-note">
+                  <Field label="What changed?" htmlFor="version-link-note">
                     <textarea
                       id="version-link-note"
                       value={link.changeNote}
                       onChange={e => setLink(l => ({ ...l, changeNote: e.target.value }))}
-                      placeholder="What changed in this version? (optional)"
+                      placeholder="e.g., Updated Chapter 2 sources in Google Docs"
                       rows={2}
                       className="w-full resize-none rounded-lg border border-input bg-input-background px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
                     />

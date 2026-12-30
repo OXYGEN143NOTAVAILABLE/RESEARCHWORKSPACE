@@ -38,30 +38,6 @@ function DocKindIcon({ kind }: { kind: UnifiedDocKind }) {
   );
 }
 
-function DocumentRuler({ width }: { width?: number }) {
-  const inches = [1, 2, 3, 4, 5, 6, 7];
-  return (
-    <div
-      aria-hidden="true"
-      className="doc-viewer-chrome hidden shrink-0 select-none border-b border-border/80 bg-card/70 px-4 md:block"
-    >
-      <div
-        className="mx-auto flex h-5 items-end justify-between border-x border-border/50 px-12 text-xs leading-none tabular-nums text-muted-foreground/70"
-        style={width ? { width: `${Math.min(width, 1280)}px`, maxWidth: '100%' } : { maxWidth: '816px' }}
-      >
-        <span className="h-1.5 w-px bg-border/80" />
-        {inches.map(mark => (
-          <div key={mark} className="flex flex-col items-center gap-0.5 leading-none">
-            <span>{mark}</span>
-            <span className="h-1 w-px bg-border/80" />
-          </div>
-        ))}
-        <span className="h-1.5 w-px bg-border/80" />
-      </div>
-    </div>
-  );
-}
-
 export interface DocumentCanvasShellProps {
   kind: UnifiedDocKind;
   subtitle?: string;
@@ -83,7 +59,6 @@ export function DocumentCanvasShell({
   subtitle,
   zoom,
   onZoomChange,
-  showRuler = true,
   leading,
   status,
   actions,
@@ -94,11 +69,10 @@ export function DocumentCanvasShell({
   children,
 }: DocumentCanvasShellProps) {
   const meta = formatDocKind(kind);
-  const sheetWidth = sheetWidthForZoom(zoom);
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-muted/50 dark:bg-background">
-      {/* Streamlined single-row document ribbon */}
+      {/* Quiet single-row viewer toolbar */}
       <div
         role="toolbar"
         aria-label="Document controls"
@@ -110,7 +84,7 @@ export function DocumentCanvasShell({
             <DocKindIcon kind={kind} />
             <div className="flex min-w-0 items-baseline gap-1.5 text-xs">
               <span className="shrink-0 font-semibold text-foreground">{meta.short}</span>
-              {subtitle && (
+              {subtitle && !leading && (
                 <>
                   <span aria-hidden="true" className="text-muted-foreground/60">·</span>
                   <span className="max-w-[11rem] truncate text-muted-foreground">{subtitle}</span>
@@ -193,9 +167,6 @@ export function DocumentCanvasShell({
           {banner}
         </div>
       )}
-
-      {/* Subtle Google Docs-style horizontal margin ruler */}
-      {showRuler && <DocumentRuler width={sheetWidth} />}
 
       {/* Scrollable centered document desk */}
       <div

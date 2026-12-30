@@ -3,6 +3,7 @@ import { Link, useParams, useNavigate, useSearchParams } from 'react-router';
 import {
   ArrowLeft, ChevronRight, ChevronLeft, ExternalLink, MessageSquare, MessageSquareText,
   CheckCircle2, Plus, FileText, FilePenLine, Link2, PanelLeft, PanelRight, Download, ListPlus, Layers,
+  MoreHorizontal, Upload, Printer,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useProjects } from '../context/ProjectsContext';
@@ -14,6 +15,13 @@ import { getFile, recordActivity, safeWebUrl } from '../utils/api';
 import { UnifiedFileViewer, readerControl } from './PaperFilePreview';
 import { DocumentCanvasShell, DocumentPaperSheet, docToolbarButton } from './DocumentCanvasShell';
 import { WorkspaceSelect } from './ui/WorkspacePrimitives';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from './ui/dropdown-menu';
+import { AddVersionModal } from './AddVersionModal';
 import { MentionComposer, PaperTaskDialog, type PaperTaskDraft } from './PaperTeamActions';
 import type { ProjectMember } from '../data/projects';
 import type { Task } from '../data/tasks';
@@ -486,59 +494,51 @@ function ExternalSectionView({
 }
 
 function EmptySectionView({
+  title,
   onUpload,
   onStartDraft,
   creatingDraft,
+  canUpload = true,
 }: {
+  title: string;
   onUpload: () => void;
   onStartDraft: () => void;
   creatingDraft: boolean;
+  canUpload?: boolean;
 }) {
-  const [zoom, setZoom] = useState('fit');
   return (
-    <DocumentCanvasShell
-      kind="FILE"
-      subtitle="No version yet"
-      zoom={zoom}
-      onZoomChange={setZoom}
-      ariaLabel="Empty section document"
-      actions={
-        <button type="button" className={docToolbarButton} disabled={creatingDraft} onClick={onStartDraft}>
-          <FilePenLine className="size-4" aria-hidden="true" />
-          <span>{creatingDraft ? 'Creating…' : 'Create workspace draft'}</span>
-        </button>
-      }
-    >
-      <div className="px-3 py-6 sm:px-6 sm:py-8">
-        <DocumentPaperSheet zoom={zoom} className="flex min-h-[65dvh] flex-col items-center justify-center gap-3 px-6 py-12 text-center sm:px-14">
-          <span className="grid size-12 place-items-center rounded-lg border border-border bg-muted text-muted-foreground">
-            <FileText className="size-5" aria-hidden="true" />
-          </span>
-          <h2 className="font-serif text-xl font-semibold text-foreground">No version yet</h2>
-          <p className="max-w-md text-sm leading-relaxed text-muted-foreground">
-            Start writing directly in a workspace draft, or upload a PDF, Word document, presentation, or link from the Paper tab.
-          </p>
-          <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
-            <button
-              type="button"
-              disabled={creatingDraft}
-              onClick={onStartDraft}
-              className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
-            >
-              <FilePenLine className="size-4" aria-hidden="true" />
-              {creatingDraft ? 'Creating…' : 'Create workspace draft'}
-            </button>
-            <button
-              type="button"
-              onClick={onUpload}
-              className="min-h-11 rounded-lg border border-input bg-card px-4 text-sm font-medium text-foreground hover:bg-muted"
-            >
-              Go to Paper tab to upload
-            </button>
-          </div>
-        </DocumentPaperSheet>
+    <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto bg-background px-6 py-12">
+      <div className="flex w-full max-w-md flex-col items-center gap-3 text-center">
+        <span className="grid size-12 place-items-center rounded-xl border border-border bg-card text-muted-foreground">
+          <FileText className="size-5" aria-hidden="true" />
+        </span>
+        <h2 className="font-serif text-2xl font-semibold text-foreground">
+          No version in {title} yet
+        </h2>
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          Upload a PDF, Word document, presentation, or link to start tracking versions here.
+        </p>
+        <div className="mt-2 flex flex-wrap items-center justify-center gap-2.5">
+          <button
+            type="button"
+            onClick={onUpload}
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            <Upload className="size-4" aria-hidden="true" />
+            {canUpload ? 'Upload file or link' : 'Add linked version'}
+          </button>
+          <button
+            type="button"
+            disabled={creatingDraft}
+            onClick={onStartDraft}
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3.5 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            <FilePenLine className="size-4" aria-hidden="true" />
+            {creatingDraft ? 'Creating…' : 'Or write a plain-text draft'}
+          </button>
+        </div>
       </div>
-    </DocumentCanvasShell>
+    </div>
   );
 }
 
@@ -644,7 +644,8 @@ export function PaperWorkspace() {
     saveComments(previous => ({ ...previous, [threadKey]: update(previous[threadKey] ?? []) }));
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
   const [navOpen, setNavOpen] = useState(true);
-  const [commentsOpen, setCommentsOpen] = useState(true);
+  const [commentsOpen, setCommentsOpen] = useState(() => !!linkedComment);
+  const [uploadOpen, setUploadOpen] = useState(false);
   const [compactPane, setCompactPane] = useState<'document' | 'sections' | 'comments'>('document');
   const [wide, setWide] = useState(() => window.matchMedia('(min-width: 72rem)').matches);
   const [reviewTab, setReviewTab] = useState<'comments' | 'ai'>('comments');
@@ -893,18 +894,15 @@ export function PaperWorkspace() {
           <h1 className="truncate font-semibold text-foreground">{section.title}</h1>
         </div>
 
-        {/* Quiet studio utility controls */}
+        {/* Quiet repository studio controls */}
         <div className="flex shrink-0 items-center gap-1.5">
           <button
             type="button"
-            data-paper-task-trigger
-            onClick={() => setTaskDraft({ sectionKey })}
-            className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-input bg-background px-3 text-xs font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
-            aria-label="Add task for this paper section"
-            title="Add task"
+            onClick={() => setUploadOpen(true)}
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-ring"
           >
-            <ListPlus className="size-3.5 text-primary" aria-hidden="true" />
-            <span className="hidden md:inline">Add task</span>
+            <Upload className="size-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline">{project.shared ? 'Add link' : 'Upload version'}</span>
           </button>
 
           <span aria-hidden="true" className="mx-0.5 hidden h-4 w-px bg-border sm:block" />
@@ -939,6 +937,37 @@ export function PaperWorkspace() {
               </span>
             )}
           </button>
+
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                aria-label="More section actions"
+                title="More actions"
+                className="grid size-9 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                <MoreHorizontal className="size-4" aria-hidden="true" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-52">
+              <DropdownMenuItem data-paper-task-trigger onSelect={() => setTaskDraft({ sectionKey })}>
+                <ListPlus className="size-4" aria-hidden="true" />
+                <span>Add task for section</span>
+              </DropdownMenuItem>
+              {currentVersion?.type !== 'draft' && (
+                <DropdownMenuItem disabled={creatingDraft} onSelect={() => void startDraft()}>
+                  <FilePenLine className="size-4" aria-hidden="true" />
+                  <span>{creatingDraft ? 'Creating draft…' : 'Create plain-text draft'}</span>
+                </DropdownMenuItem>
+              )}
+              {currentVersion && (
+                <DropdownMenuItem onSelect={() => window.print()}>
+                  <Printer className="size-4" aria-hidden="true" />
+                  <span>Print</span>
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </header>
 
@@ -983,19 +1012,6 @@ export function PaperWorkspace() {
               />
             ) : undefined;
 
-            const createDraftAction = currentVersion?.type !== 'draft' ? (
-              <button
-                type="button"
-                className={docToolbarButton}
-                disabled={creatingDraft}
-                onClick={() => void startDraft()}
-                title="Create editable draft"
-              >
-                <FilePenLine className="size-3.5" aria-hidden="true" />
-                <span className="hidden lg:inline">{creatingDraft ? 'Creating…' : 'Create draft'}</span>
-              </button>
-            ) : undefined;
-
             const hasSelectionBanner = !!(selection && selection.anchor.version === currentVersion?.versionNumber);
             const hasMissingAnchor = !!(visibleAnchor && documentVisible && anchorState === 'missing' && visibleAnchor.kind !== 'draft');
             const documentBanner = (hasSelectionBanner || hasMissingAnchor) ? (
@@ -1036,7 +1052,9 @@ export function PaperWorkspace() {
               <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
                 {!currentVersion && (
                   <EmptySectionView
-                    onUpload={() => navigate(`/project/${project.id}?tab=paper`)}
+                    title={section.title}
+                    canUpload={!project.shared}
+                    onUpload={() => setUploadOpen(true)}
                     onStartDraft={() => void startDraft()}
                     creatingDraft={creatingDraft}
                   />
@@ -1046,7 +1064,6 @@ export function PaperWorkspace() {
                   <ExternalSectionView
                     version={currentVersion}
                     leading={versionControl}
-                    extraActions={createDraftAction}
                     banner={documentBanner}
                   />
                 )}
@@ -1064,7 +1081,6 @@ export function PaperWorkspace() {
                       projectId={project.id}
                       focusPage={focusPage}
                       leading={versionControl}
-                      extraActions={createDraftAction}
                       banner={documentBanner}
                     />
                   </div>
@@ -1240,6 +1256,41 @@ export function PaperWorkspace() {
         onClose={() => setTaskDraft(undefined)}
         onSave={savePaperTask}
       />}
+      <AddVersionModal
+        isOpen={uploadOpen}
+        sectionTitle={section.title}
+        nextVersion={1 + Math.max(0, ...section.versions.map(v => v.versionNumber))}
+        onClose={() => setUploadOpen(false)}
+        allowUpload={!project.shared}
+        onAdd={async version => {
+          let versionNumber = version.versionNumber;
+          await saveSections(prev =>
+            prev.map(s =>
+              s.id === section.id
+                ? {
+                    ...s,
+                    versions: [
+                      {
+                        ...version,
+                        versionNumber: (versionNumber = 1 + Math.max(0, ...s.versions.map(v => v.versionNumber))),
+                      },
+                      ...s.versions,
+                    ],
+                  }
+                : s,
+            ),
+          );
+          setVersionChoice(undefined);
+          toast.success(`v${versionNumber} added to ${section.title}`);
+          void recordActivity(project.id, {
+            type: 'upload',
+            author: currentUser.name,
+            initials: currentUser.initials,
+            action: version.type === 'link' ? 'added a linked version' : 'uploaded a version',
+            detail: `${section.title} v${versionNumber}`,
+          });
+        }}
+      />
     </div>
   );
 }
