@@ -280,7 +280,7 @@ export function compareMetadataDiscrepancies(citationText: string, report: Refer
   const discrepancies: string[] = [];
   const primarySignal = report.signals.find(
     signal =>
-      (signal.source === 'Crossref' || signal.source === 'DataCite') &&
+      (signal.source === 'Crossref' || signal.source === 'DataCite' || signal.source === 'OpenAlex') &&
       (signal.state === 'found' || signal.label === 'Possible title match') &&
       (signal.detail || report.metadata),
   );
@@ -420,4 +420,73 @@ export function compareMetadataDiscrepancies(citationText: string, report: Refer
   }
 
   return discrepancies;
+}
+
+/**
+ * Flags entries that likely cite the same work with slightly different formatting
+ * or metadata (same first author + same publication year + overlapping title words,
+ * or a short author-year stub alongside a full entry). Never merges different years.
+ */
+export function detectPossibleDuplicates(entries: ParsedReference[]): Map<number, number[]> {
+  const map = new Map<number, Set<number>>();
+  const link = (i: number, j: number) => {
+    let a = map.get(i);
+    if (!a) { a = new Set(); map.set(i, a); }
+    a.add(j + 1);
+    let b = map.get(j);
+    if (!b) { b = new Set(); map.set(j, b); }
+    b.add(i + 1);
+  };
+
+  const signatures = entries.map(entry => {
+    const cleaned = stripReferencePrefix(entry.citation);
+    const authorRaw = extractFirstAuthor(cleaned);
+    const author = authorRaw ? normalizeText(authorRaw) : '';
+    const year = cleaned.match(YEAR_TOKEN)?.[0]?.slice(0, 4) ?? '';
+    const withoutUrls = cleaned
+      .replace(/(?:https?:\/\/|www\.)[^\s<>"'“”]+/gi, ' ')
+      .replace(/\b10\d?\.\d{4,9}\/[^\s<>"'“”]+/gi, ' ');
+    const afterYear = withoutUrls.replace(/^.*?\((?:(?:19|20)\d{2}[a-z]?|n\.d\.)\)\.?\s*/i, '');
+    const titleWords = Array.from(
+      new Set(
+        (afterYear === withoutUrls ? '' : afterYear)
+          .normalize('NFKD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .toLowerCase()
+          .split(/[^a-z0-9]+/)
+          .filter(word => word.length >= 4 && !TITLE_STOPWORDS.has(word) && !/^\d+$/.test(word)),
+      ),
+    );
+    return { author, year, titleWords, wordSet: new Set(titleWords) };
+  });
+
+  for (let i = 0; i < signatures.length; i++) {
+    const a = signatures[i];
+    if (a.author.length < 3 || !a.year) continue;
+    for (let j = i + 1; j < signatures.length; j++) {
+      const b = signatures[j];
+      if (a.author !== b.author || a.year !== b.year) continue;
+      if (a.titleWords.length >= 3 && b.titleWords.length >= 3) {
+        let overlap = 0;
+        for (const word of a.titleWords) {
+          if (b.wordSet.has(word)) overlap++;
+        }
+        const minLen = Math.min(a.titleWords.length, b.titleWords.length);
+        if (overlap >= 3 && overlap / minLen >= 0.55) {
+          link(i, j);
+        }
+      } else if (
+        (a.titleWords.length === 0 && b.titleWords.length >= 3) ||
+        (b.titleWords.length === 0 && a.titleWords.length >= 3)
+      ) {
+        link(i, j);
+      }
+    }
+  }
+
+  const result = new Map<number, number[]>();
+  for (const [idx, set] of map.entries()) {
+    result.set(idx, Array.from(set).sort((x, y) => x - y));
+  }
+  return result;
 }

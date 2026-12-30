@@ -51,6 +51,59 @@ function buildMetadata(source: 'Crossref' | 'DataCite', item: Record<string, any
   };
 }
 
+function safeHttpUrl(raw: string): string | undefined {
+  try {
+    const url = new URL(raw);
+    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return undefined;
+    return url.href;
+  } catch {
+    return undefined;
+  }
+}
+
+function buildOpenAlexMetadata(item: Record<string, any>): { metadata: ReferenceMetadata; landingUrl?: string } {
+  const title = text(item.display_name ?? item.title) || undefined;
+  const rawAuthorships = Array.isArray(item.authorships) ? item.authorships : [];
+  const authors: { family?: string; given?: string; full: string }[] = [];
+  for (const entry of rawAuthorships.slice(0, 20)) {
+    const full = text(entry?.author?.display_name);
+    if (!full) continue;
+    const parts = full.split(/\s+/).filter(Boolean);
+    const family = parts.length > 0 ? parts[parts.length - 1] : undefined;
+    const given = parts.length > 1 ? parts.slice(0, -1).join(' ') : undefined;
+    authors.push({ family, given, full });
+  }
+  const rawDoi = text(item.doi);
+  const doi = rawDoi ? rawDoi.replace(/^https?:\/\/(?:dx\.)?doi\.org\//i, '').toLowerCase() : undefined;
+  const yearVal = Number(item.publication_year);
+  const journal = text(item.primary_location?.source?.display_name) || undefined;
+  const volume = text(item.biblio?.volume) || undefined;
+  const issue = text(item.biblio?.issue) || undefined;
+  const page = [text(item.biblio?.first_page), text(item.biblio?.last_page)].filter(Boolean).join('-') || undefined;
+  const landingUrl = safeHttpUrl(
+    text(item.doi) || text(item.primary_location?.landing_page_url) || text(item.id),
+  );
+  return {
+    metadata: {
+      title,
+      authors,
+      authorCount: rawAuthorships.length || undefined,
+      year: yearVal > 0 ? yearVal : undefined,
+      journal,
+      volume,
+      issue,
+      page,
+      doi: doi && doiPattern.test(doi) ? doi : undefined,
+    },
+    landingUrl,
+  };
+}
+
+function buildOpenAlexQuery(citation: string): string {
+  const stripped = citation.replace(/^.*?\((?:(?:19|20)\d{2}[a-z]?|n\.d\.)\)\.?\s*/i, '').trim();
+  return (stripped.length >= 16 ? stripped : citation).slice(0, 220);
+}
+
 function looksLikeShortStub(value: string): boolean {
   const trimmed = value.trim();
   if (trimmed.length < 25) return true;
@@ -139,7 +192,78 @@ async function checkDoi(doi: string, fetcher: typeof fetch): Promise<ReferenceRe
       return { signals, title: metadata.title, metadata };
     } catch { incomplete = true; }
   }
-  return { signals: [{ source: 'Crossref / DataCite', state: incomplete ? 'unavailable' : 'review', label: incomplete ? 'DOI lookup incomplete' : 'DOI not found in these registries', detail: 'This does not rule out registration with another agency.' }] };
+  try {
+    const oaUrl = new URL(`https://api.openalex.org/works/https://doi.org/${doi.split('/').map(encodeURIComponent).join('/')}`);
+    oaUrl.searchParams.set('select', 'id,doi,display_name,publication_year,authorships,primary_location,biblio');
+    const data = await lookup(oaUrl, fetcher);
+    if (data && typeof data === 'object') {
+      const { metadata } = buildOpenAlexMetadata(data);
+      if (metadata.doi && metadata.doi.toLowerCase() === doi.toLowerCase()) {
+        const authorsSummary = metadata.authors ? formatAuthorsSummary(metadata.authors, metadata.authorCount ?? metadata.authors.length) : '';
+        return {
+          title: metadata.title,
+          metadata,
+          signals: [{
+            source: 'OpenAlex',
+            state: 'found',
+            label: 'DOI registration found',
+            href: doiUrl(doi),
+            detail: [metadata.title, authorsSummary, metadata.journal, metadata.year ? String(metadata.year) : ''].filter(Boolean).join(' · '),
+          }],
+        };
+      }
+    }
+  } catch { incomplete = true; }
+  return { signals: [{ source: 'Crossref / DataCite / OpenAlex', state: incomplete ? 'unavailable' : 'review', label: incomplete ? 'DOI lookup incomplete' : 'DOI not found in these registries', detail: 'This does not rule out registration with another agency.' }] };
+}
+
+async function suggestWithOpenAlex(
+  citation: string,
+  words: string,
+  citationWordCount: number,
+  hasYear: boolean,
+  fetcher: typeof fetch,
+): Promise<ReferenceReport | 'none' | 'unavailable'> {
+  try {
+    const url = new URL('https://api.openalex.org/works');
+    url.search = new URLSearchParams({
+      search: buildOpenAlexQuery(citation),
+      'per-page': '3',
+      select: 'id,doi,display_name,publication_year,authorships,primary_location,biblio',
+    }).toString();
+    const data = await lookup(url, fetcher);
+    const candidates = data?.results;
+    if (!Array.isArray(candidates)) throw new Error('Invalid response');
+    const matches = candidates.filter((item: Record<string, any>) => {
+      const title = normalized(text(item?.display_name ?? item?.title));
+      const titleWordCount = title.split(' ').filter(Boolean).length;
+      const hasExtraContext = hasYear || citationWordCount >= titleWordCount + 2;
+      return title.length >= 12 && hasExtraContext && ` ${words} `.includes(` ${title} `);
+    });
+    if (matches.length === 1) {
+      const { metadata, landingUrl } = buildOpenAlexMetadata(matches[0]);
+      const suggestedUrl = metadata.doi ? doiUrl(metadata.doi) : landingUrl;
+      const authorsSummary = metadata.authors ? formatAuthorsSummary(metadata.authors, metadata.authorCount ?? metadata.authors.length) : '';
+      return {
+        title: metadata.title,
+        suggestedUrl,
+        metadata,
+        signals: [{
+          source: 'OpenAlex',
+          state: 'review',
+          label: 'Possible title match',
+          href: suggestedUrl,
+          detail: [metadata.title, authorsSummary, metadata.journal, metadata.year, 'Compare author and year before using this result.'].filter(Boolean).join(' · '),
+        }],
+      };
+    }
+    if (matches.length > 1) {
+      return { signals: [{ source: 'OpenAlex', state: 'review', label: 'Multiple possible title matches', detail: 'Add a DOI or public URL to check a specific record.' }] };
+    }
+    return 'none';
+  } catch {
+    return 'unavailable';
+  }
 }
 
 async function suggestCitation(citation: string, fetcher: typeof fetch): Promise<ReferenceReport> {
@@ -156,6 +280,9 @@ async function suggestCitation(citation: string, fetcher: typeof fetch): Promise
     };
   }
   const source = 'Crossref';
+  const words = normalized(citation);
+  const citationWordCount = words.split(' ').filter(Boolean).length;
+  let crossrefFailed = false;
   try {
     const url = new URL('https://api.crossref.org/works');
     url.search = new URLSearchParams({
@@ -164,8 +291,6 @@ async function suggestCitation(citation: string, fetcher: typeof fetch): Promise
       select: 'DOI,title,author,container-title,issued,published-online,published-print,volume,issue,page,publisher',
     }).toString();
     const data = await lookup(url, fetcher);
-    const words = normalized(citation);
-    const citationWordCount = words.split(' ').filter(Boolean).length;
     const candidates = data?.message?.items;
     if (!Array.isArray(candidates)) throw new Error('Invalid response');
     const matches = candidates.filter(item => {
@@ -189,10 +314,21 @@ async function suggestCitation(citation: string, fetcher: typeof fetch): Promise
         }],
       };
     }
-    return { signals: [{ source, state: 'review', label: matches.length > 1 ? 'Multiple possible title matches' : 'No clear title match', detail: 'Add a DOI or public URL to check a specific record.' }] };
+    if (matches.length > 1) {
+      return { signals: [{ source, state: 'review', label: 'Multiple possible title matches', detail: 'Add a DOI or public URL to check a specific record.' }] };
+    }
   } catch {
-    return { signals: [{ source, state: 'unavailable', label: 'Citation search unavailable' }] };
+    crossrefFailed = true;
   }
+
+  const openAlexResult = await suggestWithOpenAlex(citation, words, citationWordCount, hasYear, fetcher);
+  if (openAlexResult !== 'none' && openAlexResult !== 'unavailable') {
+    return openAlexResult;
+  }
+  if (crossrefFailed && openAlexResult === 'unavailable') {
+    return { signals: [{ source: 'Crossref / OpenAlex', state: 'unavailable', label: 'Citation search unavailable' }] };
+  }
+  return { signals: [{ source: 'Crossref / OpenAlex', state: 'review', label: 'No clear title match', detail: 'Add a DOI or public URL to check a specific record.' }] };
 }
 
 export async function checkReference(input: unknown, fetcher: typeof fetch = fetch): Promise<ReferenceReport> {

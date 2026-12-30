@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   compareMetadataDiscrepancies,
+  detectPossibleDuplicates,
   parseReferences,
   REFERENCE_LIMIT,
   splitReferenceBlocks,
@@ -418,4 +419,94 @@ test('compareMetadataDiscrepancies detects title, initial, sole-author, incomple
   );
   assert.ok(wahyudiWarnings.some(w => w.startsWith('Year mismatch:')));
   assert.ok(wahyudiWarnings.some(w => w.startsWith('Issue mismatch:')));
+});
+
+test('detectPossibleDuplicates catches same-year variants and stubs without merging different years', () => {
+  const { entries } = parseReferences([
+    'Fitri, I. N., & Dewanto, A. (2017). Development and analysis of desktop-based learning media of computer assembly simulation. Jurnal Elektronika, 6(6).',
+    'Fitri, I., & Dewanto, A. (2017). Development and analysis of desktop-based learning media of computer assembly simulation. E-JPTE, 7(1), 1–10.',
+    'Checa et al. (2023).',
+    'Checa, D., Miguel-Alonso, I., & Bustillo, A. (2023). Immersive virtual-reality computer-assembly serious game to enhance autonomous learning. Virtual Reality, 27, 3301–3318.',
+    'Osman, S., Eh Phon, D. N., & Omar, N. A. (2020). Using augmented reality application to reduce time completion and error rate in PC assembly.',
+    'Osman, S., Abdullah, A. Z., & Hazali, H. A. (2023). Augmented reality application: An approach to enhance students motivation in learning PC assembly.',
+  ].join('\n\n'));
+
+  const dupes = detectPossibleDuplicates(entries);
+  assert.deepEqual(dupes.get(0), [2]);
+  assert.deepEqual(dupes.get(1), [1]);
+  assert.deepEqual(dupes.get(2), [4]);
+  assert.deepEqual(dupes.get(3), [3]);
+  assert.equal(dupes.get(4), undefined);
+  assert.equal(dupes.get(5), undefined);
+});
+
+test('checkReference falls back to OpenAlex for DOIs and non-Crossref citations', async () => {
+  // 1. DOI 404 on Crossref and DataCite -> OpenAlex resolves
+  const openAlexDoiWork = {
+    id: 'https://openalex.org/W123456789',
+    doi: 'https://doi.org/10.30630/joiv.4.3.245',
+    display_name: 'Using augmented reality application to reduce time completion and error rate in PC assembly',
+    publication_year: 2020,
+    authorships: [
+      { author: { display_name: 'S. Osman' } },
+      { author: { display_name: 'D. N. Eh Phon' } },
+      { author: { display_name: 'N. A. Omar' } },
+      { author: { display_name: 'M. R. M. Rameli' } },
+      { author: { display_name: 'N. S. A. Alhassora' } },
+      { author: { display_name: 'T. Gusman' } },
+    ],
+    primary_location: { source: { display_name: 'International Journal on Informatics Visualization' } },
+    biblio: { volume: '4', issue: '3', first_page: '166', last_page: '171' },
+  };
+  const doiReport = await checkReference(
+    { kind: 'doi', value: '10.30630/joiv.4.3.245' },
+    async url => {
+      if (String(url).includes('api.openalex.org')) {
+        return new Response(JSON.stringify(openAlexDoiWork), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      return new Response('', { status: 404 });
+    },
+  );
+  assert.equal(doiReport.signals[0].source, 'OpenAlex');
+  assert.equal(doiReport.signals[0].state, 'found');
+  assert.equal(doiReport.metadata?.authorCount, 6);
+  assert.equal(doiReport.metadata?.volume, '4');
+  assert.equal(doiReport.metadata?.issue, '3');
+
+  // 2. Citation 0 matches on Crossref -> OpenAlex fallback matches + compareMetadataDiscrepancies works
+  const openAlexSearch = {
+    results: [
+      {
+        id: 'https://openalex.org/W987654321',
+        doi: null,
+        display_name: 'Using experiential learning theory to improve teaching and learning in higher education',
+        publication_year: 2024,
+        authorships: [
+          { author: { display_name: 'L. Y. Jonathan' } },
+          { author: { display_name: 'M. N. Laik' } },
+        ],
+        primary_location: {
+          landing_page_url: 'https://eric.ed.gov/?id=EJ1463448',
+          source: { display_name: 'European Journal of Education' },
+        },
+        biblio: { volume: '7', issue: '2', first_page: '18', last_page: '33' },
+      },
+    ],
+  };
+  const citationText = 'Jonathan, L. Y., & Laik, M. N. (2024). Using experiential learning theory to improve teaching and learning in higher education. European Journal of Education, 7(1), 1–10.';
+  const citationReport = await checkReference(
+    { kind: 'citation', value: citationText },
+    async url => {
+      if (String(url).includes('api.crossref.org')) {
+        return new Response(JSON.stringify({ message: { items: [] } }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      return new Response(JSON.stringify(openAlexSearch), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    },
+  );
+  assert.equal(citationReport.signals[0].source, 'OpenAlex');
+  assert.equal(citationReport.signals[0].label, 'Possible title match');
+  assert.equal(citationReport.suggestedUrl, 'https://eric.ed.gov/?id=EJ1463448');
+
+  const warnings = compareMetadataDiscrepancies(citationText, citationReport);
+  assert.ok(warnings.some(w => w.startsWith('Issue mismatch:')));
 });
