@@ -13,10 +13,6 @@ import {
   FileText,
   BookOpen,
   Folder,
-  ListChecks,
-  Library,
-  MessageSquareText,
-  Globe2,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { CreateProjectModal } from './CreateProjectModal';
@@ -107,7 +103,7 @@ function SectionHeader({
 
 // ─── sub-components ─────────────────────────────────────────────────────────
 
-function ExecutiveMetricsStrip({
+function WorkspaceSummaryLine({
   activeProjects,
   planningProjects,
   totalProjects,
@@ -124,61 +120,36 @@ function ExecutiveMetricsStrip({
   highPriorityCount: number;
   taskStatus: 'loading' | 'ready' | 'error';
 }) {
-  const activeMeta =
-    activeProjects === 0 && planningProjects > 0
-      ? `${planningProjects} in planning · ${totalProjects} total`
-      : `${totalProjects} total in workspace`;
-
-  const metrics = [
-    {
-      label: 'Active projects',
-      value: String(activeProjects),
-      meta: activeMeta,
-      ready: true,
-    },
-    {
-      label: 'Open tasks',
-      value: String(openTasks),
-      meta: highPriorityCount > 0 ? `${highPriorityCount} high priority` : 'Across all projects',
-      ready: taskStatus === 'ready',
-      state: taskStatus,
-    },
-    {
-      label: 'Awaiting review',
-      value: String(forReviewCount),
-      meta: forReviewCount > 0 ? 'Tasks marked For Review' : 'No review bottlenecks',
-      ready: taskStatus === 'ready',
-      state: taskStatus,
-      highlight: forReviewCount > 0,
-    },
-  ];
+  const projectLabel =
+    activeProjects > 0
+      ? `${activeProjects} active · ${totalProjects} total`
+      : planningProjects > 0
+        ? `${planningProjects} in planning · ${totalProjects} total`
+        : `${totalProjects} project${totalProjects === 1 ? '' : 's'}`;
 
   return (
-    <section aria-label="Workspace metrics">
-      <dl className="grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-3">
-        {metrics.map(metric => (
-          <div key={metric.label} className="min-w-0 bg-card px-4 py-3.5 sm:px-5 sm:py-4">
-            <dt className="text-xs font-medium text-muted-foreground">{metric.label}</dt>
-            <dd className="mt-1.5 flex items-baseline gap-2">
-              {metric.ready ? (
-                <span
-                  className={`text-2xl font-semibold leading-none tabular-nums ${
-                    metric.highlight ? 'text-amber-700 dark:text-amber-400' : 'text-foreground'
-                  }`}
-                >
-                  {metric.value}
-                </span>
-              ) : (
-                <span className="text-sm font-medium text-muted-foreground">
-                  {metric.state === 'loading' ? 'Loading…' : 'Unavailable'}
-                </span>
-              )}
-            </dd>
-            <p className="mt-1.5 truncate text-xs tabular-nums text-muted-foreground">{metric.meta}</p>
-          </div>
-        ))}
-      </dl>
-    </section>
+    <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm tabular-nums text-muted-foreground">
+      <span>{projectLabel}</span>
+      <span aria-hidden="true">·</span>
+      {taskStatus === 'loading' ? (
+        <span>Loading tasks…</span>
+      ) : taskStatus === 'error' ? (
+        <span>Tasks unavailable</span>
+      ) : (
+        <span>
+          {openTasks} open task{openTasks === 1 ? '' : 's'}
+          {highPriorityCount > 0 ? ` (${highPriorityCount} high priority)` : ''}
+        </span>
+      )}
+      {taskStatus === 'ready' && forReviewCount > 0 && (
+        <>
+          <span aria-hidden="true">·</span>
+          <span className="font-medium text-amber-700 dark:text-amber-400">
+            {forReviewCount} awaiting review
+          </span>
+        </>
+      )}
+    </p>
   );
 }
 
@@ -239,16 +210,24 @@ function ActiveManuscriptBanner({ project }: { project: ResearchProject }) {
       {/* Compact recently updated chapters strip */}
       {status === 'ready' && updated.length > 0 && (
         <div className="mt-5 border-t border-border pt-4">
-          <div className="mb-2 flex items-center justify-between gap-2 text-xs text-muted-foreground">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
             <span className="font-medium tabular-nums">
               {updated.length} of {visibleSections.length} sections have saved versions
             </span>
-            <Link
-              to={`/project/${project.id}?tab=paper`}
-              className="font-semibold text-primary hover:underline"
-            >
-              All sections
-            </Link>
+            <span className="flex items-center gap-3">
+              <Link
+                to={`/project/${project.id}?tab=ai`}
+                className="font-medium text-muted-foreground hover:text-foreground hover:underline"
+              >
+                Ask Research AI
+              </Link>
+              <Link
+                to={`/project/${project.id}?tab=paper`}
+                className="font-semibold text-primary hover:underline"
+              >
+                All sections
+              </Link>
+            </span>
           </div>
           <div className="divide-y divide-border overflow-hidden rounded-lg bg-muted/40 sm:grid sm:grid-cols-3 sm:divide-x sm:divide-y-0">
             {updated.slice(0, 3).map(({ section, version }) => (
@@ -307,7 +286,7 @@ function OpenTasksQueue({
         title="Action queue"
         subtitle={status === 'ready' ? `${allOpen.length} open across projects` : undefined}
         right={
-          status === 'ready' && allOpen.length > 0 ? (
+          status === 'ready' && allOpen.length > 2 ? (
             <div role="group" aria-label="Filter open tasks" className="inline-flex items-center rounded-lg border border-border bg-muted/60 p-0.5">
               {(
                 [
@@ -548,7 +527,7 @@ function RecentActivityRail({ myProjects }: { myProjects: ResearchProject[] }) {
         result
           .flatMap(entry => (entry.status === 'fulfilled' ? entry.value : []))
           .sort((a, b) => b.id - a.id)
-          .slice(0, 6),
+          .slice(0, 5),
       );
       setFeedState(result.some(entry => entry.status === 'rejected') ? 'error' : 'ready');
     });
@@ -585,9 +564,9 @@ function RecentActivityRail({ myProjects }: { myProjects: ResearchProject[] }) {
               key={`${entry.projectId}-${entry.id}-${idx}`}
               type="button"
               onClick={() => navigate(`/project/${entry.projectId}`)}
-              className="flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+              className="flex w-full items-start gap-3 px-4 py-3.5 text-left transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
             >
-              <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-md border border-border bg-background">
+              <span className="mt-0.5 shrink-0">
                 {ACTIVITY_ICON[entry.type] ?? ACTIVITY_ICON.comment}
               </span>
               <span className="min-w-0 flex-1">
@@ -604,63 +583,6 @@ function RecentActivityRail({ myProjects }: { myProjects: ResearchProject[] }) {
           ))}
         </div>
       )}
-    </section>
-  );
-}
-
-function ResearchToolkitRail({ activeProjectId }: { activeProjectId?: number }) {
-  const tools = [
-    {
-      label: 'Personal Library',
-      detail: 'Store PDFs/DOCX and extract chapters with Paper Scraper.',
-      to: '/library',
-      icon: Library,
-    },
-    {
-      label: 'Reference Checker',
-      detail: 'Audit in-text citations and verify DOIs & URLs.',
-      to: '/reference-checker',
-      icon: ListChecks,
-    },
-    ...(activeProjectId
-      ? [
-          {
-            label: 'Research AI',
-            detail: 'Ask source-grounded questions across your active project.',
-            to: `/project/${activeProjectId}?tab=ai`,
-            icon: MessageSquareText,
-          },
-        ]
-      : []),
-    {
-      label: 'Research Commons',
-      detail: 'Browse and publish open academic records.',
-      to: '/commons',
-      icon: Globe2,
-    },
-  ];
-
-  return (
-    <section aria-labelledby="research-tools-title" className="overflow-hidden rounded-xl border border-border bg-card">
-      <SectionHeader title="Research toolkit" subtitle="Quick access to workspace tools" />
-      <div className="divide-y divide-border">
-        {tools.map(({ label, detail, to, icon: Icon }) => (
-          <Link
-            key={to}
-            to={to}
-            className="flex min-h-13 items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
-          >
-            <span className="grid size-8 shrink-0 place-items-center rounded-md bg-muted text-foreground">
-              <Icon className="size-4" aria-hidden="true" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-semibold text-foreground">{label}</span>
-              <span className="block text-xs text-muted-foreground">{detail}</span>
-            </span>
-            <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-          </Link>
-        ))}
-      </div>
     </section>
   );
 }
@@ -738,15 +660,26 @@ export function HomePage() {
 
   return (
     <div className="min-h-[calc(100dvh-3.5rem)] bg-background">
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-8 sm:py-8">
-        <div className="space-y-6">
-          {/* Executive Console Header */}
-          <header className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-5">
+      <main className="mx-auto max-w-7xl px-4 py-7 sm:px-8 sm:py-10">
+        <div className="space-y-7">
+          {/* Quiet Editorial Header */}
+          <header className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-6">
             <div className="min-w-0">
               <p className="text-xs font-medium text-muted-foreground">{today}</p>
               <h1 className="mt-1 text-balance break-words font-serif text-3xl font-semibold leading-tight tracking-tight text-foreground sm:text-4xl">
                 {greeting()}, {currentUser.name.split(' ')[0]}
               </h1>
+              {status === 'ready' && myProjects.length > 0 && (
+                <WorkspaceSummaryLine
+                  activeProjects={activeCount}
+                  planningProjects={planningCount}
+                  totalProjects={myProjects.length}
+                  openTasks={openTasks.length}
+                  forReviewCount={forReviewCount}
+                  highPriorityCount={highPriorityCount}
+                  taskStatus={taskStatus}
+                />
+              )}
             </div>
             {status === 'ready' && myProjects.length > 0 && (
               <div className="flex flex-wrap items-center gap-2">
@@ -792,38 +725,25 @@ export function HomePage() {
               <PaperIllustration className="mx-auto mt-5 h-auto max-h-60 w-full max-w-sm md:mt-0" />
             </section>
           ) : (
-            <>
-              {/* Asymmetric 2-Column Operating Console (Resume action first, metrics below) */}
-              <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
-                <div className="min-w-0 space-y-6">
-                  {activeProject && <ActiveManuscriptBanner project={activeProject} />}
-                  <ExecutiveMetricsStrip
-                    activeProjects={activeCount}
-                    planningProjects={planningCount}
-                    totalProjects={myProjects.length}
-                    openTasks={openTasks.length}
-                    forReviewCount={forReviewCount}
-                    highPriorityCount={highPriorityCount}
-                    taskStatus={taskStatus}
-                  />
-                  <OpenTasksQueue
-                    tasks={allMyTasks}
-                    projectMap={projectMap}
-                    status={taskStatus}
-                    onRetry={() => {
-                      setTaskLoad(undefined);
-                      setTaskRetry(count => count + 1);
-                    }}
-                  />
-                  <ProjectsDirectoryCard myProjects={myProjects} taskMap={taskMap} />
-                </div>
-
-                <aside aria-label="Workspace context" className="min-w-0 space-y-6">
-                  <ResearchToolkitRail activeProjectId={activeProject?.id} />
-                  <RecentActivityRail myProjects={myProjects} />
-                </aside>
+            <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+              <div className="min-w-0 space-y-6">
+                {activeProject && <ActiveManuscriptBanner project={activeProject} />}
+                <OpenTasksQueue
+                  tasks={allMyTasks}
+                  projectMap={projectMap}
+                  status={taskStatus}
+                  onRetry={() => {
+                    setTaskLoad(undefined);
+                    setTaskRetry(count => count + 1);
+                  }}
+                />
+                <ProjectsDirectoryCard myProjects={myProjects} taskMap={taskMap} />
               </div>
-            </>
+
+              <aside aria-label="Workspace activity" className="min-w-0">
+                <RecentActivityRail myProjects={myProjects} />
+              </aside>
+            </div>
           )}
         </div>
       </main>

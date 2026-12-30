@@ -18,7 +18,6 @@ import {
   Circle,
   AlertCircle,
   CheckCircle2,
-  Users,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { YourPaperTab } from './YourPaperTab';
@@ -174,7 +173,7 @@ function OverviewTab({
   const [allTasks, , tasksStatus, retryTasks] = useTasks(project.id);
   const [comments, , commentsStatus, retryComments] = usePaperComments(project.id);
 
-  const activity = feed.entries.slice(0, 5);
+  const activity = feed.entries.slice(0, 4);
   const visibleSections = useMemo(
     () => sections.filter(section => section.id !== UNIFIED_MANUSCRIPT_SECTION_ID),
     [sections],
@@ -198,76 +197,15 @@ function OverviewTab({
 
   const latest = sectionsStatus === 'ready' ? recentSections[0] : undefined;
   const openTasks = useMemo(() => allTasks.filter(task => task.status !== 'Completed'), [allTasks]);
-  const forReviewTasks = useMemo(() => openTasks.filter(task => task.status === 'For Review').length, [openTasks]);
-  const completedTasks = allTasks.length - openTasks.length;
   const openComments = useMemo(
     () => Object.values(comments).flat().filter(thread => !thread.resolved).length,
     [comments],
   );
 
-  const vitals = [
-    {
-      label: 'Manuscript sections',
-      value: `${recentSections.length} / ${visibleSections.length}`,
-      detail:
-        sectionsStatus !== 'ready'
-          ? sectionsStatus === 'loading'
-            ? 'Loading sections…'
-            : 'Unavailable'
-          : staleState.stale
-            ? 'Unified manuscript needs refresh'
-            : compositions.length > 0
-              ? `${compositions.length} saved composition${compositions.length === 1 ? '' : 's'}`
-              : 'Drafted chapters & sections',
-      tone: staleState.stale ? 'text-amber-700 dark:text-amber-400' : 'text-muted-foreground',
-      status: sectionsStatus,
-    },
-    {
-      label: 'Tasks completed',
-      value: `${completedTasks} / ${allTasks.length}`,
-      detail:
-        tasksStatus !== 'ready'
-          ? tasksStatus === 'loading'
-            ? 'Loading tasks…'
-            : 'Unavailable'
-          : forReviewTasks > 0
-            ? `${forReviewTasks} awaiting review`
-            : openTasks.length > 0
-              ? `${openTasks.length} open`
-              : allTasks.length > 0
-                ? 'All tasks completed'
-                : 'No tasks scheduled',
-      tone: forReviewTasks > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-muted-foreground',
-      status: tasksStatus,
-    },
-    {
-      label: 'Open comments',
-      value: String(openComments),
-      detail:
-        commentsStatus !== 'ready'
-          ? commentsStatus === 'loading'
-            ? 'Loading review threads…'
-            : 'Could not load threads'
-          : openComments === 0
-            ? 'All threads resolved'
-            : 'Unresolved review discussions',
-      tone: 'text-muted-foreground',
-      status: commentsStatus,
-      retry: commentsStatus === 'error' ? retryComments : undefined,
-    },
-    {
-      label: 'Project progress',
-      value: displayProgress != null ? `${displayProgress}%` : 'Baseline',
-      detail: progressDetail || project.currentMilestone || (project.imported ? 'Imported baseline' : 'In progress'),
-      tone: 'text-muted-foreground',
-      status: 'ready' as const,
-    },
-  ];
-
   return (
     <div className="space-y-6">
       {/* Asymmetric 2-Column Operating Console (~62% primary operational canvas / ~38% context rail) */}
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
         {/* Left Primary Operational Column */}
         <div className="min-w-0 space-y-6">
           {/* Active Manuscript Focal Banner */}
@@ -354,7 +292,7 @@ function OverviewTab({
               />
             ) : (
               <ul className="divide-y divide-border">
-                {recentSections.slice(0, 5).map(({ section, version }) => (
+                {recentSections.slice(0, 4).map(({ section, version }) => (
                   <li key={section.id}>
                     <Link to={sectionUrl(section.id)} className={overviewRow}>
                       <span className="grid size-8 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground">
@@ -369,7 +307,7 @@ function OverviewTab({
                           {section.title}
                         </span>
                         <span className="mt-0.5 block truncate text-xs text-muted-foreground">
-                          {paperVersionLabel(version)} · {version.uploadedAt}
+                          {paperVersionLabel(version)} · {formatWorkspaceTimestamp(version.uploadedAt)}
                           {section.sourceMapping?.startPage
                             ? ` · pp. ${section.sourceMapping.startPage}${
                                 section.sourceMapping.endPage &&
@@ -405,7 +343,7 @@ function OverviewTab({
               />
             ) : (
               <ul className="divide-y divide-border">
-                {openTasks.slice(0, 5).map(task => (
+                {openTasks.slice(0, 4).map(task => (
                   <li key={task.id}>
                     <Link to={tasksUrl} className={overviewRow}>
                       <span className="shrink-0">
@@ -481,6 +419,29 @@ function OverviewTab({
                     <p className="mt-1.5 text-xs text-muted-foreground">{progressDetail}</p>
                   )}
                 </div>
+                <div className="flex items-center justify-between gap-3 py-2.5">
+                  <dt className="text-xs font-medium text-muted-foreground">Review threads</dt>
+                  <dd className="text-right text-xs font-medium text-foreground">
+                    {commentsStatus === 'loading' ? (
+                      <span className="text-muted-foreground">Loading…</span>
+                    ) : commentsStatus === 'error' ? (
+                      <span className="inline-flex items-center gap-2">
+                        <span className="text-muted-foreground">Unavailable</span>
+                        <button
+                          type="button"
+                          onClick={() => void retryComments().catch(() => {})}
+                          className={`font-semibold text-primary hover:underline ${overviewFocus}`}
+                        >
+                          Retry
+                        </button>
+                      </span>
+                    ) : openComments === 0 ? (
+                      <span className="text-muted-foreground">All resolved</span>
+                    ) : (
+                      <span className="tabular-nums">{openComments} open</span>
+                    )}
+                  </dd>
+                </div>
                 {project.currentMilestone && (
                   <div className="flex items-start justify-between gap-3 py-2.5">
                     <dt className="shrink-0 text-xs font-medium text-muted-foreground">Milestone</dt>
@@ -513,41 +474,6 @@ function OverviewTab({
                 )}
               </dl>
             </div>
-          </OverviewPanel>
-
-          {/* Collaborators */}
-          <OverviewPanel
-            id="overview-team"
-            title="Collaborators"
-            description={`${project.members.length} researcher${project.members.length === 1 ? '' : 's'}`}
-          >
-            {project.members.length === 0 ? (
-              <p className="px-4 py-4 text-sm text-muted-foreground sm:px-5">No collaborators added yet.</p>
-            ) : (
-              <ul className="divide-y divide-border">
-                {project.members.map(member => {
-                  const isLeader = member.name === project.leader.name;
-                  return (
-                    <li
-                      key={member.name}
-                      className="flex items-center justify-between gap-3 px-4 py-2.5 sm:px-5"
-                    >
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        <span className="grid size-7 shrink-0 place-items-center rounded-full border border-border bg-muted text-xs font-semibold text-foreground">
-                          {member.initials}
-                        </span>
-                        <span className="truncate text-sm font-medium text-foreground">
-                          {member.name}
-                        </span>
-                      </div>
-                      {isLeader && (
-                        <span className="shrink-0 text-xs font-medium text-muted-foreground">Lead</span>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
           </OverviewPanel>
 
           {/* Recent Activity */}
@@ -583,38 +509,6 @@ function OverviewTab({
           </OverviewPanel>
         </aside>
       </div>
-
-      {/* 4-Metric Executive Vitals Strip (placed below primary resume action) */}
-      <section aria-label="Project key metrics">
-        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border lg:grid-cols-4">
-          {vitals.map(metric => (
-            <div key={metric.label} className="min-w-0 bg-card px-4 py-3.5 sm:px-5 sm:py-4">
-              <dt className="text-xs font-medium text-muted-foreground">{metric.label}</dt>
-              <dd className="mt-1.5 flex items-baseline gap-2">
-                {metric.status === 'ready' ? (
-                  <span className="text-2xl font-semibold tracking-tight tabular-nums text-foreground">
-                    {metric.value}
-                  </span>
-                ) : (
-                  <span className="text-sm font-medium text-muted-foreground">
-                    {metric.status === 'loading' ? 'Loading…' : '—'}
-                  </span>
-                )}
-              </dd>
-              <p className={`mt-1 truncate text-xs ${metric.tone}`}>{metric.detail}</p>
-              {metric.retry && (
-                <button
-                  type="button"
-                  onClick={() => void metric.retry?.().catch(() => {})}
-                  className={`mt-1.5 text-xs font-semibold text-primary hover:underline ${overviewFocus}`}
-                >
-                  Retry comments
-                </button>
-              )}
-            </div>
-          ))}
-        </dl>
-      </section>
     </div>
   );
 }
@@ -876,11 +770,6 @@ export function ProjectWorkspace() {
             <span className="font-semibold text-foreground">{project.field}</span>
             <span aria-hidden="true">·</span>
             <span className={`font-semibold ${statusTextTone(project.status)}`}>{project.status}</span>
-            <span aria-hidden="true">·</span>
-            <span className="inline-flex items-center gap-1 tabular-nums">
-              <Users className="size-3.5" aria-hidden="true" />
-              {project.members.length} {project.members.length === 1 ? 'member' : 'members'}
-            </span>
             {project.imported && (
               <>
                 <span aria-hidden="true">·</span>
@@ -901,20 +790,20 @@ export function ProjectWorkspace() {
           )}
         </header>
 
-        {/* Project Navigation Tabs */}
+        {/* Project Navigation Tabs (calm single-row underline bar) */}
         <nav
           aria-label="Project sections"
-          className="mb-6 grid grid-cols-2 gap-1 rounded-xl border border-border bg-card p-1 min-[480px]:grid-cols-4 xl:grid-cols-7"
+          className="mb-7 flex items-center gap-1 overflow-x-auto border-b border-border"
         >
           {availableTabs.map(({ key, label, icon: Icon }) => (
             <Link
               key={key}
               to={key === 'overview' ? `/project/${project.id}` : `/project/${project.id}?tab=${key}`}
               aria-current={activeTab === key ? 'page' : undefined}
-              className={`flex min-h-10 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-2.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
+              className={`relative inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3 pb-2.5 pt-2 text-sm transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${
                 activeTab === key
-                  ? 'bg-accent text-accent-foreground'
-                  : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                  ? 'border-primary font-semibold text-foreground'
+                  : 'border-transparent font-medium text-muted-foreground hover:border-border hover:text-foreground'
               }`}
             >
               <Icon className="size-3.5 shrink-0" aria-hidden="true" />

@@ -10,7 +10,7 @@ import { useProjects } from '../context/ProjectsContext';
 import { useCurrentUser } from '../context/CurrentUser';
 import { displayProjectProgress, formatProjectProgress } from '../utils/projectProgress';
 import { formatWorkspaceTimestamp } from '../utils/formatDate';
-import { InlineMetaRow, WorkspaceEmptyState } from './ui/WorkspacePrimitives';
+import { InlineMetaRow, WorkspaceEmptyState, WorkspaceSelect } from './ui/WorkspacePrimitives';
 
 const statusFilters = [
   { key: '', label: 'All' },
@@ -179,27 +179,11 @@ export function ProjectLibrary() {
         {/* Page header */}
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="min-w-0">
-            <p className="text-xs font-semibold text-muted-foreground">Workspace</p>
-            <h1 className="mt-1.5 font-serif text-3xl leading-tight tracking-tight text-foreground text-balance sm:text-4xl">Research projects</h1>
+            <h1 className="font-serif text-3xl leading-tight tracking-tight text-foreground text-balance sm:text-4xl">Research projects</h1>
             <p className="mt-2 text-sm text-muted-foreground">Find a project or create one to start organizing your research.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {(projectList.length > 0 || status === 'error') && <Link to="/projects/import" className="inline-flex min-h-11 items-center rounded-lg border border-input bg-card px-4 text-sm font-semibold hover:bg-muted">Import research</Link>}
-            {/* View toggle */}
-            {status === 'ready' && projectList.length > 0 && <div role="group" aria-label="Project ownership" className="flex gap-1 rounded-xl bg-muted p-1">
-              {(['all', 'mine'] as const).map(mode => (
-                <button
-                  key={mode}
-                  onClick={() => setViewMode(mode)}
-                  aria-pressed={viewMode === mode}
-                  className={`min-h-11 whitespace-nowrap rounded-lg px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring ${
-                    viewMode === mode ? 'bg-card font-semibold text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  {mode === 'all' ? 'All projects' : 'Mine'}
-                </button>
-              ))}
-            </div>}
             {status === 'ready' && projectList.length > 0 && <button
               onClick={() => setIsCreateOpen(true)}
               className="flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:brightness-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
@@ -233,41 +217,63 @@ export function ProjectLibrary() {
               </button>
             )}
           </div>
-          <select aria-label="Research field" value={filterCategory} onChange={event => setFilterCategory(event.target.value)}
-            className="min-h-11 min-w-0 max-w-full rounded-lg border border-input bg-input-background px-2 text-sm text-foreground sm:max-w-48">
-            <option value="">All fields</option>
-            {fields.map(field => <option key={field} value={field}>{field}</option>)}
-          </select>
-            <select
-              aria-label="Sort projects"
-              value={sortBy}
-              onChange={e => setSortBy(e.target.value)}
-              className="min-h-11 min-w-0 cursor-pointer rounded-lg border border-input bg-input-background px-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring sm:px-3"
-            >
-              <option value="newest">Newest</option>
-              <option value="oldest">Oldest</option>
-              <option value="az">A → Z</option>
-              <option value="za">Z → A</option>
-              <option value="progress">Progress</option>
-            </select>
+          <WorkspaceSelect
+            ariaLabel="Research field"
+            value={filterCategory}
+            onValueChange={setFilterCategory}
+            options={[{ value: '', label: 'All fields' }, ...fields.map(field => ({ value: field, label: field }))]}
+            triggerClassName="min-h-11 w-full text-sm font-normal sm:w-44"
+          />
+          <WorkspaceSelect
+            ariaLabel="Sort projects"
+            value={sortBy}
+            onValueChange={setSortBy}
+            options={[
+              { value: 'newest', label: 'Newest' },
+              { value: 'oldest', label: 'Oldest' },
+              { value: 'az', label: 'A → Z' },
+              { value: 'za', label: 'Z → A' },
+              { value: 'progress', label: 'Progress' },
+            ]}
+            triggerClassName="min-h-11 w-full text-sm font-normal sm:w-36"
+          />
         </div>
 
-        <div role="group" aria-label="Project status" className="flex flex-wrap gap-2">
-          {statusFilters.map(({ key, label }) => {
-            const isActive = filterStatus === key;
-            return (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div role="group" aria-label="Project status" className="flex flex-wrap items-center gap-1">
+            {statusFilters.map(({ key, label }) => {
+              const isActive = filterStatus === key;
+              return (
+                <button
+                  key={label}
+                  onClick={() => setFilterStatus(isActive ? '' : key)}
+                  aria-pressed={isActive}
+                  className={`inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
+                    isActive
+                      ? 'bg-accent font-semibold text-accent-foreground'
+                      : 'bg-transparent font-medium text-muted-foreground hover:bg-muted hover:text-foreground'
+                  }`}
+                >
+                  {label} <span className="text-xs font-semibold tabular-nums opacity-75">{counts[key as keyof typeof counts]}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div role="group" aria-label="Project ownership" className="inline-flex items-center gap-1 rounded-lg bg-muted p-1">
+            {(['all', 'mine'] as const).map(mode => (
               <button
-                key={label}
-                onClick={() => setFilterStatus(isActive ? '' : key)}
-                aria-pressed={isActive}
-                className={`flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 text-sm ${
-                  isActive ? 'border-ring bg-accent font-semibold text-accent-foreground' : 'border-border bg-card font-medium text-foreground hover:bg-muted'
+                key={mode}
+                onClick={() => setViewMode(mode)}
+                aria-pressed={viewMode === mode}
+                className={`min-h-9 whitespace-nowrap rounded-md px-3 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
+                  viewMode === mode ? 'bg-card font-semibold text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
-                {label} <span className="text-xs font-semibold">{counts[key as keyof typeof counts]}</span>
+                {mode === 'all' ? 'All projects' : 'Mine'}
               </button>
-            );
-          })}
+            ))}
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2">
