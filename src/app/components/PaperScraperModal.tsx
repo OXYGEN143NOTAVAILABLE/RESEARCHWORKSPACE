@@ -355,7 +355,7 @@ export function PaperScraperModal({
           progress: newProjectStage === 'Completed' ? 100 : null,
           members: [{ name: currentUser.name, initials: currentUser.initials }],
           leader: { name: currentUser.name, initials: currentUser.initials },
-          lastUpdated: 'Just now',
+          lastUpdated: new Date().toISOString(),
           createdDate: new Date(importedAt).toLocaleDateString(),
           currentMilestone:
             newProjectStage === 'Completed'

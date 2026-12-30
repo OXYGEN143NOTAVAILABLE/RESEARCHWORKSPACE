@@ -6,9 +6,9 @@ import {
   FileText,
   Loader2,
   MessageSquarePlus,
+  MessageSquareText,
   RotateCcw,
   Send,
-  Sparkles,
 } from 'lucide-react';
 import { askAI, getAIProviders, getFile } from '../utils/api';
 import type { CommentThread } from '../data/comments';
@@ -318,7 +318,7 @@ export function AskPaperAI({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="flex items-center gap-2 text-base font-semibold text-foreground" id="paper-ai-title">
-            <Sparkles className="size-4 text-primary" aria-hidden="true" />
+            <MessageSquareText className="size-4 text-primary" aria-hidden="true" />
             Research AI
           </h2>
           <p className="mt-0.5 text-xs text-muted-foreground">{modeMeta.groundingRule}</p>

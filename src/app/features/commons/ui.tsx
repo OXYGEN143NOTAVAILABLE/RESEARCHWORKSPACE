@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { ArrowLeft } from 'lucide-react';
+import { AlertCircle, ArrowLeft } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 export const primary = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:brightness-90 disabled:bg-muted disabled:text-muted-foreground';
@@ -18,8 +18,11 @@ export function BackToCommons() {
 }
 
 export function CommonsFeedback({ children, retry }: { children: ReactNode; retry?: () => void }) {
-  return <div className={`${panel} space-y-3 text-sm text-muted-foreground`}>
-    <p role={retry ? 'alert' : 'status'}>{children}</p>
+  return <div className={`${panel} space-y-3 text-sm ${retry ? 'border-amber-300 bg-amber-50/40 text-foreground dark:border-amber-700/60 dark:bg-amber-950/25' : 'text-muted-foreground'}`}>
+    <p role={retry ? 'alert' : 'status'} className="flex items-start gap-2.5">
+      {retry && <AlertCircle className="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-amber-400" aria-hidden="true" />}
+      <span>{children}</span>
+    </p>
     {retry && <button type="button" className={secondary} onClick={retry}>Try again</button>}
   </div>;
 }

@@ -85,8 +85,8 @@ export function Sidebar({ onClose, onProfile, appearanceSettings }: SidebarProps
               {currentUser.initials}
             </div>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium">{currentUser.name}</p>
-              <p className="text-sm text-muted-foreground">Profile</p>
+              <p className="line-clamp-2 text-sm font-medium leading-snug">{currentUser.name}</p>
+              <p className="text-xs text-muted-foreground">Profile</p>
             </div>
             <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" />
           </button>

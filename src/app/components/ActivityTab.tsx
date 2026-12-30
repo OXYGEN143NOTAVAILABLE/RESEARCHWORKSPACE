@@ -23,7 +23,7 @@ const typeConfig: Record<ActivityType, {
   upload:   { icon: <Upload className="h-3.5 w-3.5" />,        bg: 'bg-blue-50 text-blue-600',          verb: 'uploaded' },
   task:     { icon: <CheckCircle2 className="h-3.5 w-3.5" />,  bg: 'bg-green-50 text-green-600',        verb: 'completed task' },
   resource: { icon: <Link2 className="h-3.5 w-3.5" />,         bg: 'bg-accent text-accent-foreground',  verb: 'added resource' },
-  member:   { icon: <UserPlus className="h-3.5 w-3.5" />,      bg: 'bg-purple-50 text-purple-600',      verb: 'member' },
+  member:   { icon: <UserPlus className="h-3.5 w-3.5" />,      bg: 'bg-secondary text-secondary-foreground', verb: 'member' },
   status:   { icon: <Tag className="h-3.5 w-3.5" />,           bg: 'bg-amber-50 text-amber-600',        verb: 'status' },
   comment:  { icon: <MessageSquare className="h-3.5 w-3.5" />, bg: 'bg-muted text-muted-foreground',    verb: 'commented' },
   inbox:    { icon: <Inbox className="h-3.5 w-3.5" />,         bg: 'bg-accent text-accent-foreground',  verb: 'added to Inbox' },

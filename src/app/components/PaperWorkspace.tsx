@@ -1,8 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Link, useParams, useNavigate, useSearchParams } from 'react-router';
 import {
-  ArrowLeft, ChevronRight, ChevronLeft, ExternalLink, MessageSquare,
-  CheckCircle2, Plus, FileText, FilePenLine, Link2, PanelLeft, PanelRight, Download, ListPlus, Layers, Sparkles,
+  ArrowLeft, ChevronRight, ChevronLeft, ExternalLink, MessageSquare, MessageSquareText,
+  CheckCircle2, Plus, FileText, FilePenLine, Link2, PanelLeft, PanelRight, Download, ListPlus, Layers,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useProjects } from '../context/ProjectsContext';
@@ -13,6 +13,7 @@ import type { CommentThread, CommentReply } from '../data/comments';
 import { getFile, recordActivity, safeWebUrl } from '../utils/api';
 import { UnifiedFileViewer, readerControl } from './PaperFilePreview';
 import { DocumentCanvasShell, DocumentPaperSheet, docToolbarButton } from './DocumentCanvasShell';
+import { WorkspaceSelect } from './ui/WorkspacePrimitives';
 import { MentionComposer, PaperTaskDialog, type PaperTaskDraft } from './PaperTeamActions';
 import type { ProjectMember } from '../data/projects';
 import type { Task } from '../data/tasks';
@@ -966,25 +967,20 @@ export function PaperWorkspace() {
         >
           {(() => {
             const versionControl = section.versions.length > 1 && currentVersion ? (
-              <label className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                <span className="sr-only">Paper version</span>
-                <select
-                  aria-label="Paper version"
-                  disabled={draftDirty}
-                  value={currentVersion.versionNumber}
-                  onChange={event => {
-                    setSelection(undefined);
-                    setVersionChoice({ sectionKey, versionNumber: Number(event.target.value) });
-                  }}
-                  className="h-8 max-w-[13rem] rounded-md border border-input bg-background px-2 text-xs font-medium text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-                >
-                  {section.versions.map((version, index) => (
-                    <option key={version.versionNumber} value={version.versionNumber}>
-                      {paperVersionLabel(version)}{index === 0 ? ' (current)' : ''}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <WorkspaceSelect
+                value={String(currentVersion.versionNumber)}
+                onValueChange={next => {
+                  setSelection(undefined);
+                  setVersionChoice({ sectionKey, versionNumber: Number(next) });
+                }}
+                disabled={draftDirty}
+                ariaLabel="Paper version"
+                options={section.versions.map((version, index) => ({
+                  value: String(version.versionNumber),
+                  label: `${paperVersionLabel(version)}${index === 0 ? ' (current)' : ''}`,
+                }))}
+                triggerClassName="h-8 max-w-[13rem] px-2.5 text-xs"
+              />
             ) : undefined;
 
             const createDraftAction = currentVersion?.type !== 'draft' ? (
@@ -1178,7 +1174,7 @@ export function PaperWorkspace() {
                       : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
-                  <Sparkles className="size-3" aria-hidden="true" />
+                  <MessageSquareText className="size-3" aria-hidden="true" />
                   <span>Ask AI</span>
                 </button>
               </div>

@@ -63,7 +63,7 @@ export function RootLayout() {
             aria-label="Mentions"
             aria-current={pathname === '/mentions' ? 'page' : undefined}
             title="Mentions"
-            className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-md px-2.5 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-ring ${
+            className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-md px-2.5 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-ring ${desktopSidebar ? 'lg:hidden ' : ''}${
               pathname === '/mentions' ? 'bg-accent text-accent-foreground' : 'text-foreground hover:bg-muted'
             }`}
           >

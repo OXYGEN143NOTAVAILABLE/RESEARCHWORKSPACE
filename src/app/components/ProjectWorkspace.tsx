@@ -12,7 +12,7 @@ import {
   Inbox,
   Trash2,
   ArrowRight,
-  Sparkles,
+  MessageSquareText,
   Layers,
   Clock,
   Circle,
@@ -32,6 +32,7 @@ import { useLibraryItems, usePaperComments, usePaperSections, useResources, useT
 import { useProjectActivity } from '../context/useProjectActivity';
 import { UNIFIED_MANUSCRIPT_SECTION_ID, paperVersionLabel } from '../data/paper';
 import { computeProjectProgress, displayProjectProgress } from '../utils/projectProgress';
+import { formatWorkspaceTimestamp } from '../utils/formatDate';
 import { getManuscriptCompositions, isCompositionStale } from '../utils/manuscriptComposition';
 import { ProjectTeam } from './PaperTeamActions';
 import type { ResearchProject } from '../data/projects';
@@ -41,7 +42,7 @@ const navTabs = [
   { key: 'paper',     label: 'Your Paper',  icon: FileText },
   { key: 'tasks',     label: 'Tasks',       icon: CheckSquare },
   { key: 'resources', label: 'Resources',   icon: Link2 },
-  { key: 'ai',        label: 'Research AI', icon: Sparkles },
+  { key: 'ai',        label: 'Research AI', icon: MessageSquareText },
   { key: 'activity',  label: 'Activity',    icon: Activity },
   { key: 'inbox',     label: 'Inbox',       icon: Inbox },
 ];
@@ -51,7 +52,7 @@ function statusTextTone(status: string): string {
     case 'Active':
       return 'text-emerald-700 dark:text-emerald-400';
     case 'Planning':
-      return 'text-blue-700 dark:text-blue-400';
+      return 'text-secondary-foreground';
     case 'On Hold':
       return 'text-amber-700 dark:text-amber-400';
     default:
@@ -265,38 +266,6 @@ function OverviewTab({
 
   return (
     <div className="space-y-6">
-      {/* 4-Metric Executive Vitals Strip */}
-      <section aria-label="Project key metrics">
-        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border lg:grid-cols-4">
-          {vitals.map(metric => (
-            <div key={metric.label} className="min-w-0 bg-card px-4 py-3.5 sm:px-5 sm:py-4">
-              <dt className="text-xs font-medium text-muted-foreground">{metric.label}</dt>
-              <dd className="mt-1.5 flex items-baseline gap-2">
-                {metric.status === 'ready' ? (
-                  <span className="text-2xl font-semibold tracking-tight tabular-nums text-foreground">
-                    {metric.value}
-                  </span>
-                ) : (
-                  <span className="text-sm font-medium text-muted-foreground">
-                    {metric.status === 'loading' ? 'Loading…' : '—'}
-                  </span>
-                )}
-              </dd>
-              <p className={`mt-1 truncate text-xs ${metric.tone}`}>{metric.detail}</p>
-              {metric.retry && (
-                <button
-                  type="button"
-                  onClick={() => void metric.retry?.().catch(() => {})}
-                  className={`mt-1.5 text-xs font-semibold text-primary hover:underline ${overviewFocus}`}
-                >
-                  Retry comments
-                </button>
-              )}
-            </div>
-          ))}
-        </dl>
-      </section>
-
       {/* Asymmetric 2-Column Operating Console (~62% primary operational canvas / ~38% context rail) */}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
         {/* Left Primary Operational Column */}
@@ -308,7 +277,7 @@ function OverviewTab({
           >
             <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                <p className="text-xs font-semibold text-primary">
                   {latest ? 'Latest manuscript update' : 'Manuscript workspace'}
                 </p>
                 <h2
@@ -323,7 +292,7 @@ function OverviewTab({
                 </h2>
                 <p className="mt-2 wrap-anywhere text-sm text-muted-foreground">
                   {latest
-                    ? `${paperVersionLabel(latest.version)} · Updated ${latest.version.uploadedAt}${
+                    ? `${paperVersionLabel(latest.version)} · Updated ${formatWorkspaceTimestamp(latest.version.uploadedAt)}${
                         latest.section.sourceMapping?.startPage
                           ? ` · Source pp. ${latest.section.sourceMapping.startPage}${
                               latest.section.sourceMapping.endPage &&
@@ -362,7 +331,7 @@ function OverviewTab({
                 to={aiUrl}
                 className={`inline-flex items-center gap-1.5 font-medium text-muted-foreground transition-colors hover:text-foreground ${overviewFocus}`}
               >
-                <Sparkles className="size-3.5 text-primary" aria-hidden="true" />
+                <MessageSquareText className="size-3.5 text-primary" aria-hidden="true" />
                 <span>Ask Research AI</span>
               </Link>
             </div>
@@ -614,6 +583,38 @@ function OverviewTab({
           </OverviewPanel>
         </aside>
       </div>
+
+      {/* 4-Metric Executive Vitals Strip (placed below primary resume action) */}
+      <section aria-label="Project key metrics">
+        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border lg:grid-cols-4">
+          {vitals.map(metric => (
+            <div key={metric.label} className="min-w-0 bg-card px-4 py-3.5 sm:px-5 sm:py-4">
+              <dt className="text-xs font-medium text-muted-foreground">{metric.label}</dt>
+              <dd className="mt-1.5 flex items-baseline gap-2">
+                {metric.status === 'ready' ? (
+                  <span className="text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                    {metric.value}
+                  </span>
+                ) : (
+                  <span className="text-sm font-medium text-muted-foreground">
+                    {metric.status === 'loading' ? 'Loading…' : '—'}
+                  </span>
+                )}
+              </dd>
+              <p className={`mt-1 truncate text-xs ${metric.tone}`}>{metric.detail}</p>
+              {metric.retry && (
+                <button
+                  type="button"
+                  onClick={() => void metric.retry?.().catch(() => {})}
+                  className={`mt-1.5 text-xs font-semibold text-primary hover:underline ${overviewFocus}`}
+                >
+                  Retry comments
+                </button>
+              )}
+            </div>
+          ))}
+        </dl>
+      </section>
     </div>
   );
 }

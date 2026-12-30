@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { ArrowRight, Bookmark, BookOpen, Plus, Search } from 'lucide-react';
+import { WorkspaceSelect } from '../../components/ui/WorkspacePrimitives';
 import { useAuth } from '../../context/AuthContext';
 import { kinds, type CommonsView, type Publication } from './model';
 import { discoverWorks, ownWorks, PAGE_SIZE, savedWorks, setBookmark, type SavedPublication } from './repository';
@@ -14,10 +15,15 @@ type Results = { works: Publication[]; saved: SavedPublication[]; total: number 
 function PublicationCard({ work }: { work: Publication }) {
   return (
     <article className={`${panel} flex min-w-0 flex-col items-start gap-3`}>
-      <div className="flex flex-wrap gap-2 text-xs font-semibold">
-        <span className="rounded-full bg-accent px-2.5 py-1 text-accent-foreground">{kinds[work.kind]}</span>
-        {!work.is_published && <span className="rounded-full bg-muted px-2.5 py-1 text-muted-foreground">Unpublished</span>}
-      </div>
+      <p className="flex flex-wrap items-center gap-x-2 text-xs font-semibold text-accent-foreground">
+        <span>{kinds[work.kind]}</span>
+        {!work.is_published && (
+          <>
+            <span aria-hidden="true" className="text-muted-foreground">·</span>
+            <span className="text-muted-foreground">Unpublished</span>
+          </>
+        )}
+      </p>
       <div className="min-w-0 space-y-1">
         <h2 className="wrap-anywhere font-serif text-2xl leading-tight text-foreground">{work.title}</h2>
         <p className="wrap-anywhere text-sm text-muted-foreground">{work.author_name} · {work.field}{work.work_year ? ` · ${work.work_year}` : ''}</p>
@@ -38,6 +44,7 @@ export function CommonsPage() {
   const kind = params.get('kind') ?? '';
   const page = Math.min(5000, Math.max(0, Math.floor(Number(params.get('page')) || 0)));
   const [input, setInput] = useState(query);
+  const [kindInput, setKindInput] = useState(kind);
   const [results, setResults] = useState<Results | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -46,6 +53,7 @@ export function CommonsPage() {
   const [refresh, setRefresh] = useState(0);
 
   useEffect(() => setInput(query), [query]);
+  useEffect(() => setKindInput(kind), [kind]);
   useEffect(() => {
     if (!user?.id) return;
     const controller = new AbortController();
@@ -60,7 +68,7 @@ export function CommonsPage() {
         ? ownWorks(signal).then(works => ({ works, saved: [], total: works.length }))
         : discoverWorks({ query, kind, page }, signal).then(({ items, total }) => ({ works: items, saved: [], total }));
     void request.then(data => { if (!signal.aborted) setResults(data); })
-      .catch(() => { if (!signal.aborted) setError('Couldn’t load the Commons. If this is a new deployment, check that the Commons migration has been applied.'); })
+      .catch(() => { if (!signal.aborted) setError('Couldn’t load Research Commons right now. Please try again in a moment.'); })
       .finally(() => { if (!signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [user?.id, view, query, kind, page, refresh]);
@@ -92,7 +100,7 @@ export function CommonsPage() {
         <div className="max-w-xl space-y-2">
           <p className="text-sm font-semibold text-accent-foreground">Shared library · Signed-in members only</p>
           <h1 className="font-serif text-4xl tracking-tight sm:text-5xl">Research Commons</h1>
-          <p className="text-sm leading-6 text-muted-foreground">Find and cite research others chose to share. Private projects and paper files stay separate.</p>
+          <p className="text-balance text-sm leading-6 text-muted-foreground">Find and cite research others chose to share. Private projects and paper files stay separate.</p>
         </div>
         <Link className={primary} to="/commons/publish"><Plus className="size-4" aria-hidden="true" /> Publish a link</Link>
       </header>
@@ -105,11 +113,19 @@ export function CommonsPage() {
         <label className="space-y-1 text-sm font-semibold"><span className="block">Search research</span>
           <input type="search" className={field} value={input} maxLength={100} onChange={event => setInput(event.target.value)} placeholder="Title, author, field, or keyword" />
         </label>
-        <label className="space-y-1 text-sm font-semibold"><span className="block">Publication type</span>
-          <select className={field} key={kind} name="kind" defaultValue={kind}>
-            <option value="">All types</option>{Object.entries(kinds).map(([id, label]) => <option value={id} key={id}>{label}</option>)}
-          </select>
-        </label>
+        <div className="space-y-1 text-sm font-semibold"><span className="block">Publication type</span>
+          <WorkspaceSelect
+            name="kind"
+            value={kindInput}
+            onValueChange={setKindInput}
+            ariaLabel="Publication type"
+            options={[
+              { value: '', label: 'All types' },
+              ...Object.entries(kinds).map(([id, label]) => ({ value: id, label })),
+            ]}
+            triggerClassName="min-h-11 w-full text-sm font-normal"
+          />
+        </div>
         <button className={secondary}><Search className="size-4" aria-hidden="true" /> Search</button>
       </form>}
       {actionError && <CommonsFeedback>{actionError}</CommonsFeedback>}

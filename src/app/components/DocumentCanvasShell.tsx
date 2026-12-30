@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 import {
-  ChevronDown,
   FilePenLine,
   FileText,
   Link2,
@@ -9,6 +8,7 @@ import {
   Presentation,
   Printer,
 } from 'lucide-react';
+import { WorkspaceSelect } from './ui/WorkspacePrimitives';
 import {
   VIEWER_ZOOM_OPTIONS,
   canZoom,
@@ -142,24 +142,13 @@ export function DocumentCanvasShell({
             >
               <Minus className="size-3.5" aria-hidden="true" />
             </button>
-            <label className="relative inline-flex items-center">
-              <span className="sr-only">Zoom level</span>
-              <select
-                value={zoom}
-                onChange={event => onZoomChange(event.target.value)}
-                className="h-7 appearance-none bg-transparent pl-1.5 pr-5 text-xs font-medium tabular-nums text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-              >
-                {VIEWER_ZOOM_OPTIONS.map(option => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown
-                className="pointer-events-none absolute right-1 size-3 text-muted-foreground"
-                aria-hidden="true"
-              />
-            </label>
+            <WorkspaceSelect
+              value={zoom}
+              onValueChange={onZoomChange}
+              options={VIEWER_ZOOM_OPTIONS}
+              ariaLabel="Zoom level"
+              triggerClassName="h-7 gap-1 rounded border-0 bg-transparent px-2 text-xs font-medium tabular-nums hover:bg-muted"
+            />
             <button
               type="button"
               className="grid size-7 place-items-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-40"

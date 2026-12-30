@@ -42,8 +42,8 @@ Source of truth: [`src/styles/globals.css`](src/styles/globals.css). Always use 
 
 ## 3. Typography & Readability Rules
 
-- **UI sans:** `Plus Jakarta Sans` (`--font-sans`) with system fallback.
-- **Editorial titles:** Serif (`font-serif`) for workspace/project/document page titles and manuscript headings.
+- **UI sans:** `IBM Plex Sans` (`--workspace-font-sans`) with system fallback.
+- **Editorial titles:** `Newsreader` (`--workspace-font-serif` / `font-serif`) for workspace/project/document page titles and manuscript headings.
 - **Tabular numerals:** Apply `tabular-nums` (or `font-mono tabular-nums`) to all counts, dates, versions, page numbers, and percentages.
 - **Type floor:**
   - Page title: `text-2xl`–`text-3xl font-serif font-semibold tracking-tight`

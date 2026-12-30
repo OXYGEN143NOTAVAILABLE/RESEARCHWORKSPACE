@@ -1,5 +1,7 @@
 import React, { useEffect, useId } from 'react';
-import { X } from 'lucide-react';
+import * as SelectPrimitive from '@radix-ui/react-select';
+import { Check, ChevronDown, X } from 'lucide-react';
+import { cn } from './utils';
 
 interface WorkspaceSectionHeaderProps {
   title: string;
@@ -248,5 +250,94 @@ export function ModalShell({
         )}
       </div>
     </div>
+  );
+}
+
+export interface WorkspaceSelectOption {
+  value: string;
+  label: string;
+}
+
+const EMPTY_SELECT_VALUE = '__workspace_select_empty__';
+
+interface WorkspaceSelectProps {
+  value: string;
+  onValueChange: (value: string) => void;
+  options: readonly WorkspaceSelectOption[];
+  ariaLabel: string;
+  disabled?: boolean;
+  name?: string;
+  placeholder?: string;
+  triggerClassName?: string;
+  contentClassName?: string;
+}
+
+export function WorkspaceSelect({
+  value,
+  onValueChange,
+  options,
+  ariaLabel,
+  disabled = false,
+  name,
+  placeholder,
+  triggerClassName,
+  contentClassName,
+}: WorkspaceSelectProps) {
+  const mappedValue = value === '' ? EMPTY_SELECT_VALUE : value;
+
+  return (
+    <>
+      {name && <input type="hidden" name={name} value={value} />}
+      <SelectPrimitive.Root
+        value={mappedValue}
+        onValueChange={(next) => onValueChange(next === EMPTY_SELECT_VALUE ? '' : next)}
+        disabled={disabled}
+      >
+        <SelectPrimitive.Trigger
+          aria-label={ariaLabel}
+          className={cn(
+            'inline-flex items-center justify-between gap-2 whitespace-nowrap rounded-lg border border-border bg-card px-3 text-sm font-medium text-foreground transition-colors hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50',
+            triggerClassName,
+          )}
+        >
+          <span className="min-w-0 truncate">
+            <SelectPrimitive.Value placeholder={placeholder} />
+          </span>
+          <SelectPrimitive.Icon asChild>
+            <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+          </SelectPrimitive.Icon>
+        </SelectPrimitive.Trigger>
+        <SelectPrimitive.Portal>
+          <SelectPrimitive.Content
+            position="popper"
+            sideOffset={4}
+            className={cn(
+              'z-50 max-h-72 min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-lg',
+              contentClassName,
+            )}
+          >
+            <SelectPrimitive.Viewport className="p-0.5">
+              {options.map((option) => {
+                const itemValue = option.value === '' ? EMPTY_SELECT_VALUE : option.value;
+                return (
+                  <SelectPrimitive.Item
+                    key={itemValue}
+                    value={itemValue}
+                    className="relative flex w-full cursor-default select-none items-center rounded-md py-1.5 pl-2.5 pr-8 text-xs font-medium outline-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground"
+                  >
+                    <SelectPrimitive.ItemText>{option.label}</SelectPrimitive.ItemText>
+                    <span className="absolute right-2 flex size-3.5 items-center justify-center">
+                      <SelectPrimitive.ItemIndicator>
+                        <Check className="size-3.5 text-primary" aria-hidden="true" />
+                      </SelectPrimitive.ItemIndicator>
+                    </span>
+                  </SelectPrimitive.Item>
+                );
+              })}
+            </SelectPrimitive.Viewport>
+          </SelectPrimitive.Content>
+        </SelectPrimitive.Portal>
+      </SelectPrimitive.Root>
+    </>
   );
 }

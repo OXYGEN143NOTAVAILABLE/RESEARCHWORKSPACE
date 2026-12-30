@@ -89,7 +89,7 @@ export function LoginPage() {
       <aside className="hidden min-w-0 flex-col justify-between overflow-hidden border-r border-sidebar-border bg-sidebar p-10 text-sidebar-foreground lg:flex xl:p-14">
         <div className="flex items-center gap-3 text-sm font-semibold"><WorkspaceMark light /> Research Workspace</div>
         <div className="mx-auto w-full max-w-xl py-9">
-          <p className="mb-4 text-sm font-semibold uppercase tracking-widest text-accent-foreground">For student researchers</p>
+          <p className="mb-4 text-sm font-semibold text-accent-foreground">For student researchers</p>
           <p className="max-w-[12ch] font-serif text-5xl leading-[1.03] tracking-tight xl:text-7xl">From first notes to final paper.</p>
           <p className="mt-5 max-w-sm text-base leading-relaxed text-muted-foreground">Keep your projects, sources, and paper drafts together as your research takes shape.</p>
           <PaperIllustration className="ml-auto mt-5 h-auto max-h-72 w-full max-w-md" />

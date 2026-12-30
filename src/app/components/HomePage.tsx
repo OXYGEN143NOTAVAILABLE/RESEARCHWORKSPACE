@@ -15,7 +15,7 @@ import {
   Folder,
   ListChecks,
   Library,
-  Sparkles,
+  MessageSquareText,
   Globe2,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
@@ -32,6 +32,7 @@ import { PaperIllustration } from './WorkspaceIdentity';
 import { UNIFIED_MANUSCRIPT_SECTION_ID, listUpdatedPaperSections, paperVersionLabel } from '../data/paper';
 import { ProjectLoadState } from './ProjectLoadState';
 import { displayProjectProgress, formatProjectProgress } from '../utils/projectProgress';
+import { formatWorkspaceTimestamp } from '../utils/formatDate';
 
 // ─── helpers ────────────────────────────────────────────────────────────────
 
@@ -43,16 +44,16 @@ function greeting() {
 }
 
 const primaryBtn =
-  'inline-flex min-h-10 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'inline-flex min-h-11 sm:min-h-10 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 const secondaryBtn =
-  'inline-flex min-h-10 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-input bg-card px-3.5 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'inline-flex min-h-11 sm:min-h-10 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-input bg-card px-3.5 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 function statusTextTone(status: string): string {
   switch (status) {
     case 'Active':
       return 'text-emerald-700 dark:text-emerald-400';
     case 'Planning':
-      return 'text-blue-700 dark:text-blue-400';
+      return 'text-secondary-foreground';
     case 'On Hold':
       return 'text-amber-700 dark:text-amber-400';
     default:
@@ -108,6 +109,7 @@ function SectionHeader({
 
 function ExecutiveMetricsStrip({
   activeProjects,
+  planningProjects,
   totalProjects,
   openTasks,
   forReviewCount,
@@ -115,17 +117,23 @@ function ExecutiveMetricsStrip({
   taskStatus,
 }: {
   activeProjects: number;
+  planningProjects: number;
   totalProjects: number;
   openTasks: number;
   forReviewCount: number;
   highPriorityCount: number;
   taskStatus: 'loading' | 'ready' | 'error';
 }) {
+  const activeMeta =
+    activeProjects === 0 && planningProjects > 0
+      ? `${planningProjects} in planning · ${totalProjects} total`
+      : `${totalProjects} total in workspace`;
+
   const metrics = [
     {
       label: 'Active projects',
       value: String(activeProjects),
-      meta: `${totalProjects} total in workspace`,
+      meta: activeMeta,
       ready: true,
     },
     {
@@ -143,17 +151,11 @@ function ExecutiveMetricsStrip({
       state: taskStatus,
       highlight: forReviewCount > 0,
     },
-    {
-      label: 'Workspace status',
-      value: totalProjects > 0 ? `${Math.round((activeProjects / totalProjects) * 100)}%` : '0%',
-      meta: `${activeProjects} of ${totalProjects} active`,
-      ready: true,
-    },
   ];
 
   return (
     <section aria-label="Workspace metrics">
-      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border lg:grid-cols-4">
+      <dl className="grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-3">
         {metrics.map(metric => (
           <div key={metric.label} className="min-w-0 bg-card px-4 py-3.5 sm:px-5 sm:py-4">
             <dt className="text-xs font-medium text-muted-foreground">{metric.label}</dt>
@@ -214,7 +216,7 @@ function ActiveManuscriptBanner({ project }: { project: ResearchProject }) {
           </h2>
           <p className="wrap-anywhere text-sm text-muted-foreground">
             {latest
-              ? `Latest update: ${latest.section.title} · ${paperVersionLabel(latest.version)} · ${latest.version.uploadedAt}`
+              ? `Latest update: ${latest.section.title} · ${paperVersionLabel(latest.version)} · ${formatWorkspaceTimestamp(latest.version.uploadedAt)}`
               : status === 'loading'
                 ? 'Checking saved manuscript sections…'
                 : status === 'error'
@@ -248,12 +250,12 @@ function ActiveManuscriptBanner({ project }: { project: ResearchProject }) {
               All sections
             </Link>
           </div>
-          <div className="grid gap-2 sm:grid-cols-3">
+          <div className="divide-y divide-border overflow-hidden rounded-lg bg-muted/40 sm:grid sm:grid-cols-3 sm:divide-x sm:divide-y-0">
             {updated.slice(0, 3).map(({ section, version }) => (
               <Link
                 key={section.id}
                 to={`/project/${project.id}/paper/${encodeURIComponent(section.id)}`}
-                className="group flex min-h-12 items-center justify-between gap-2 rounded-lg border border-border bg-background/60 px-3 py-2 text-left transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+                className="group flex min-h-12 items-center justify-between gap-2 px-3 py-2.5 text-left transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
               >
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-xs font-semibold text-foreground group-hover:text-primary">
@@ -626,7 +628,7 @@ function ResearchToolkitRail({ activeProjectId }: { activeProjectId?: number }) 
             label: 'Research AI',
             detail: 'Ask source-grounded questions across your active project.',
             to: `/project/${activeProjectId}?tab=ai`,
-            icon: Sparkles,
+            icon: MessageSquareText,
           },
         ]
       : []),
@@ -719,6 +721,7 @@ export function HomePage() {
   const forReviewCount = openTasks.filter(t => t.status === 'For Review').length;
   const highPriorityCount = openTasks.filter(t => t.priority === 'High').length;
   const activeCount = myProjects.filter(p => p.status === 'Active').length;
+  const planningCount = myProjects.filter(p => p.status === 'Planning').length;
 
   // Respect user's browser/international locale automatically
   const today = new Intl.DateTimeFormat(undefined, {
@@ -790,20 +793,19 @@ export function HomePage() {
             </section>
           ) : (
             <>
-              {/* 5-Second Executive KPI Strip */}
-              <ExecutiveMetricsStrip
-                activeProjects={activeCount}
-                totalProjects={myProjects.length}
-                openTasks={openTasks.length}
-                forReviewCount={forReviewCount}
-                highPriorityCount={highPriorityCount}
-                taskStatus={taskStatus}
-              />
-
-              {/* Asymmetric 2-Column Operating Console (Operational Main + Context Rail) */}
+              {/* Asymmetric 2-Column Operating Console (Resume action first, metrics below) */}
               <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
                 <div className="min-w-0 space-y-6">
                   {activeProject && <ActiveManuscriptBanner project={activeProject} />}
+                  <ExecutiveMetricsStrip
+                    activeProjects={activeCount}
+                    planningProjects={planningCount}
+                    totalProjects={myProjects.length}
+                    openTasks={openTasks.length}
+                    forReviewCount={forReviewCount}
+                    highPriorityCount={highPriorityCount}
+                    taskStatus={taskStatus}
+                  />
                   <OpenTasksQueue
                     tasks={allMyTasks}
                     projectMap={projectMap}

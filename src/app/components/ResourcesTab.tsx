@@ -23,7 +23,7 @@ const fileTypeConfig: Record<string, { bg: string; icon: React.ReactNode }> = {
   XLSX: { bg: 'bg-green-50',  icon: <FileSpreadsheet className="h-4 w-4 text-green-600" /> },
   PPTX: { bg: 'bg-orange-50', icon: <FileText className="h-4 w-4 text-orange-600" /> },
   ZIP:  { bg: 'bg-muted',     icon: <Archive className="h-4 w-4 text-muted-foreground" /> },
-  SAV:  { bg: 'bg-purple-50', icon: <FlaskConical className="h-4 w-4 text-purple-600" /> },
+  SAV:  { bg: 'bg-accent',    icon: <FlaskConical className="h-4 w-4 text-accent-foreground" /> },
 };
 
 function ResourceRow({ resource, query = '', onPreview }: { resource: Resource; query?: string; onPreview: (resource: Resource) => void }) {

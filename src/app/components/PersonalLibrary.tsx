@@ -31,6 +31,7 @@ import {
   WorkspaceEmptyState,
   FilterSegmentedBar,
   InlineMetaRow,
+  WorkspaceSelect,
 } from './ui/WorkspacePrimitives';
 import { FilePreviewModal, type PreviewableFile } from './FilePreviewModal';
 import { PaperScraperModal, type ScraperSource } from './PaperScraperModal';
@@ -43,13 +44,13 @@ const CAT_STYLES: Record<CatColorKey, {
   iconColor: string;
   dot: string;
 }> = {
-  blue:   { rowActive: 'bg-accent text-accent-foreground',     iconBg: 'bg-blue-100',   iconColor: 'text-blue-600',   dot: 'bg-blue-500' },
-  violet: { rowActive: 'bg-violet-50 text-violet-800',         iconBg: 'bg-violet-100', iconColor: 'text-violet-600', dot: 'bg-violet-500' },
-  green:  { rowActive: 'bg-green-50 text-green-800',           iconBg: 'bg-green-100',  iconColor: 'text-green-600',  dot: 'bg-green-500' },
-  teal:   { rowActive: 'bg-teal-50 text-teal-800',             iconBg: 'bg-teal-100',   iconColor: 'text-teal-600',   dot: 'bg-teal-500' },
-  amber:  { rowActive: 'bg-amber-50 text-amber-800',           iconBg: 'bg-amber-100',  iconColor: 'text-amber-600',  dot: 'bg-amber-500' },
-  rose:   { rowActive: 'bg-rose-50 text-rose-800',             iconBg: 'bg-rose-100',   iconColor: 'text-rose-600',   dot: 'bg-rose-500' },
-  slate:  { rowActive: 'bg-muted text-foreground',             iconBg: 'bg-muted',      iconColor: 'text-muted-foreground', dot: 'bg-slate-500' },
+  blue:   { rowActive: 'bg-accent text-accent-foreground',     iconBg: 'bg-accent',     iconColor: 'text-accent-foreground',    dot: 'bg-primary' },
+  violet: { rowActive: 'bg-secondary text-secondary-foreground', iconBg: 'bg-secondary', iconColor: 'text-secondary-foreground', dot: 'bg-primary/70' },
+  green:  { rowActive: 'bg-muted text-foreground',             iconBg: 'bg-muted',      iconColor: 'text-emerald-700 dark:text-emerald-400', dot: 'bg-emerald-700/80 dark:bg-emerald-400/80' },
+  teal:   { rowActive: 'bg-muted text-foreground',             iconBg: 'bg-muted',      iconColor: 'text-secondary-foreground', dot: 'bg-muted-foreground' },
+  amber:  { rowActive: 'bg-muted text-foreground',             iconBg: 'bg-muted',      iconColor: 'text-amber-700 dark:text-amber-400',     dot: 'bg-amber-700/80 dark:bg-amber-400/80' },
+  rose:   { rowActive: 'bg-muted text-foreground',             iconBg: 'bg-muted',      iconColor: 'text-secondary-foreground', dot: 'bg-destructive/70' },
+  slate:  { rowActive: 'bg-muted text-foreground',             iconBg: 'bg-muted',      iconColor: 'text-muted-foreground',     dot: 'bg-muted-foreground/70' },
 };
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
@@ -215,18 +216,20 @@ function QuickSaveBar({
 
         {error && <p role="alert" className="text-sm font-medium text-destructive">{error}</p>}
         <div className="flex flex-wrap items-end justify-between gap-3 border-t border-border pt-3">
-          <label className="min-w-0 text-xs font-medium text-muted-foreground">
+          <div className="min-w-0 text-xs font-medium text-muted-foreground">
             <span className="mb-1 block">Category</span>
-            <select
+            <WorkspaceSelect
               value={categoryId}
+              onValueChange={setCategoryId}
               disabled={saving}
-              onChange={event => setCategoryId(event.target.value)}
-              className="min-h-10 max-w-full rounded-lg border border-input bg-input-background px-3 text-sm text-foreground"
-            >
-              <option value="">No category</option>
-              {categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}
-            </select>
-          </label>
+              ariaLabel="Category"
+              options={[
+                { value: '', label: 'No category' },
+                ...categories.map(category => ({ value: category.id, label: category.name })),
+              ]}
+              triggerClassName="min-h-10 w-full text-sm font-normal sm:min-w-44"
+            />
+          </div>
           <button
             type="button"
             onClick={() => void saveItem()}

@@ -5,7 +5,8 @@
    ═══════════════════════════════════════════════════════════════════════════ */
 :root {
   --font-size: 16px;
-  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --workspace-font-sans: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+  --workspace-font-serif: 'Newsreader', Georgia, 'Times New Roman', serif;
 
   /* Page & card surfaces */
   --background: #f7f5f0;
@@ -359,6 +360,8 @@
    Preserve this block exactly; only token names used by the app are listed.
    ═══════════════════════════════════════════════════════════════════════════ */
 @theme inline {
+  --font-sans: var(--workspace-font-sans);
+  --font-serif: var(--workspace-font-serif);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -409,7 +412,7 @@
 
   body {
     @apply bg-background text-foreground;
-    font-family: var(--font-sans);
+    font-family: var(--workspace-font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }

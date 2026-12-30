@@ -9,6 +9,7 @@ import { ResearchProject } from '../data/projects';
 import { useProjects } from '../context/ProjectsContext';
 import { useCurrentUser } from '../context/CurrentUser';
 import { displayProjectProgress, formatProjectProgress } from '../utils/projectProgress';
+import { formatWorkspaceTimestamp } from '../utils/formatDate';
 import { InlineMetaRow, WorkspaceEmptyState } from './ui/WorkspacePrimitives';
 
 const statusFilters = [
@@ -46,7 +47,7 @@ function ProjectRow({ project }: { project: ResearchProject }) {
               {project.status}
             </span>,
             project.field,
-            project.lastUpdated,
+            formatWorkspaceTimestamp(project.lastUpdated),
           ]}
         />
       </div>
@@ -183,7 +184,7 @@ export function ProjectLibrary() {
             <p className="mt-2 text-sm text-muted-foreground">Find a project or create one to start organizing your research.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {(projectList.length > 0 || status === 'error') && <Link to="/projects/import" className="inline-flex min-h-11 items-center rounded-lg border border-input bg-card px-4 text-sm font-semibold hover:bg-muted">Bring in existing research</Link>}
+            {(projectList.length > 0 || status === 'error') && <Link to="/projects/import" className="inline-flex min-h-11 items-center rounded-lg border border-input bg-card px-4 text-sm font-semibold hover:bg-muted">Import research</Link>}
             {/* View toggle */}
             {status === 'ready' && projectList.length > 0 && <div role="group" aria-label="Project ownership" className="flex gap-1 rounded-xl bg-muted p-1">
               {(['all', 'mine'] as const).map(mode => (
