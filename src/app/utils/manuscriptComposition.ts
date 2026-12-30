@@ -5,9 +5,9 @@ import {
   type ManuscriptCompositionMeta,
   type PaperSection,
   type PaperVersion,
-} from '../data/paper';
+} from '../data/paper.ts';
 import type { DetectedSection } from './documentIntelligence';
-import { documentStats } from './documentViewer';
+import { documentStats } from './documentViewer.ts';
 
 export const BASELINE_SECTION_ID = 'imported-research';
 
@@ -64,14 +64,43 @@ export function findDuplicateImport(
   return null;
 }
 
+const CHAPTER_ROMAN_OR_WORD: Record<string, number> = {
+  i: 1, ii: 2, iii: 3, iv: 4, v: 5, vi: 6, vii: 7, viii: 8, ix: 9, x: 10,
+  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+};
+
 function normalizeSectionKey(title: string): string {
   const lower = title.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
-  const chapterMatch = lower.match(/^chapter\s+([1-9]\d?)/);
-  if (chapterMatch) return `chapter-${chapterMatch[1]}`;
-  if (/research proposal|proposal/.test(lower)) return 'proposal';
-  if (/^references|bibliography|works cited/.test(lower)) return 'references';
+  const chapterMatch = lower.match(
+    /^chapter\s+([1-9]\d?|[ivx]{1,4}|one|two|three|four|five|six|seven|eight|nine|ten)\b/,
+  );
+  if (chapterMatch) {
+    const tok = chapterMatch[1];
+    const num = /^\d+$/.test(tok) ? Number(tok) : CHAPTER_ROMAN_OR_WORD[tok];
+    if (num) return `chapter-${num}`;
+  }
+  if (/^(?:research proposal|thesis proposal|project proposal|proposal)\b/.test(lower)) return 'proposal';
+  if (/^(?:references|bibliography|works cited|literature cited)\b/.test(lower)) return 'references';
   if (/^appendi/.test(lower)) return 'appendices';
-  if (/^final manuscript/.test(lower)) return 'final-manuscript';
+  if (/^final manuscript\b/.test(lower)) return 'final-manuscript';
+
+  // Standard 5-chapter headings without an explicit "Chapter N" prefix
+  const unprefixed = lower.replace(/^(?:\d+|[ivx]{1,4})\s+/, '');
+  if (/^(?:introduction|background of the study|the problem and its background|the problem and its setting)$/.test(unprefixed)) {
+    return 'chapter-1';
+  }
+  if (/^(?:review of related literature and studies|review of related literature|review of literature|literature review|related work|theoretical framework)$/.test(unprefixed)) {
+    return 'chapter-2';
+  }
+  if (/^(?:methods|methodology|research methodology|materials and methods|methodology and research design|research design and methodology|research design)$/.test(unprefixed)) {
+    return 'chapter-3';
+  }
+  if (/^(?:results|findings|results and discussion|presentation analysis and interpretation of data)$/.test(unprefixed)) {
+    return 'chapter-4';
+  }
+  if (/^(?:conclusion|conclusions|summary of findings conclusions and recommendations|summary conclusions and recommendations|conclusions and recommendations|concluding remarks)$/.test(unprefixed)) {
+    return 'chapter-5';
+  }
   return lower;
 }
 

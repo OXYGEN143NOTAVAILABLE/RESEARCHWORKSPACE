@@ -159,16 +159,43 @@ const ROMAN_MAP: Record<string, number> = {
   I: 1, II: 2, III: 3, IV: 4, V: 5, VI: 6, VII: 7, VIII: 8, IX: 9, X: 10,
 };
 
+const WORD_NUM_MAP: Record<string, number> = {
+  ONE: 1, TWO: 2, THREE: 3, FOUR: 4, FIVE: 5, SIX: 6, SEVEN: 7, EIGHT: 8, NINE: 9, TEN: 10,
+};
+
+function parseChapterNumberToken(rawToken: string): number | undefined {
+  const token = rawToken.toUpperCase();
+  if (/^\d+$/.test(token)) return Number(token);
+  return ROMAN_MAP[token] ?? WORD_NUM_MAP[token];
+}
+
 function cleanHeadingText(raw: string): string {
   return raw
     .replace(/\s+/g, ' ')
-    .replace(/\.{3,}\s*\d+$/, '')
+    .replace(/(?:\.{2,}|…+)\s*[ivxlcdm\d]{1,5}\s*$/i, '')
     .trim();
 }
 
 function looksLikeTocLine(raw: string): boolean {
-  return /\.{3,}\s*\d+\s*$/.test(raw.trim()) || /\s{4,}\d+\s*$/.test(raw.trim());
+  const trimmed = raw.trim();
+  return (
+    /(?:\.{2,}|…+)\s*[ivxlcdm\d]{1,5}\s*$/i.test(trimmed) ||
+    /\s{3,}[ivxlcdm\d]{1,5}\s*$/i.test(trimmed)
+  );
 }
+
+function isLikelyTocPage(page: ExtractedPage): boolean {
+  const lines = page.text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  if (lines.length === 0) return false;
+  const hasTocHeading = lines.slice(0, 5).some(l => /^(?:table\s+of\s+contents|contents)$/i.test(l));
+  const tocLineCount = lines.filter(looksLikeTocLine).length;
+  const trailingPageNumLines = lines.filter(l => /\s+\d{1,3}$/.test(l) && l.length >= 6 && l.length <= 130).length;
+  if (hasTocHeading && (tocLineCount >= 2 || trailingPageNumLines >= 2)) return true;
+  if (tocLineCount >= 4) return true;
+  return false;
+}
+
+const CHAPTER_PROSE_START = /^(?:discusses|presents|describes|explains|reviews|examines|provides|focuses|outlines|details|summarizes|investigates|analyzes|shows|demonstrates|highlights|addresses|covers|is|are|was|were|has|have|had|will|would|can|could|also|includes|states|reports|contains)\b/i;
 
 export function classifyAcademicHeading(
   rawLine: string,
@@ -182,20 +209,38 @@ export function classifyAcademicHeading(
 
   const line = cleanHeadingText(trimmed);
 
-  // 1. Explicit Chapter headings: "Chapter 1", "CHAPTER II — Review of Literature"
+  // 1. Explicit Chapter headings:
+  //    - "Chapter 1", "CHAPTER II — Review of Literature"
+  //    - "CHAPTER 1 THE PROBLEM AND ITS BACKGROUND" (space-separated)
+  //    - "Chapter Two: Review of Literature" (word number)
   const chapterMatch = line.match(
-    /^chapter\s+([1-9]\d?|[ivx]{1,4})(?:\s*[:\-–—.]\s*(.+))?$/i,
+    /^chapter\s+([1-9]\d?|[ivx]{1,4}|one|two|three|four|five|six|seven|eight|nine|ten)(?:(?:\s*[:\-–—.]\s*|\s+)(.+))?$/i,
   );
   if (chapterMatch) {
-    const numToken = chapterMatch[1].toUpperCase();
-    const chapterNumber = /^\d+$/.test(numToken) ? Number(numToken) : ROMAN_MAP[numToken];
+    const chapterNumber = parseChapterNumberToken(chapterMatch[1]);
     if (chapterNumber && chapterNumber >= 1 && chapterNumber <= 12) {
+      const hasPunctSep = /^chapter\s+(?:[1-9]\d?|[ivx]{1,4}|one|two|three|four|five|six|seven|eight|nine|ten)\s*[:\-–—.]/i.test(line);
       const suffix = chapterMatch[2]?.trim();
-      const title = suffix ? `Chapter ${chapterNumber} — ${suffix}` : `Chapter ${chapterNumber}`;
+      if (suffix) {
+        const suffixWords = suffix.split(/\s+/).filter(Boolean).length;
+        // Guard against prose sentences like "Chapter 1 discusses the background of the study."
+        if (!hasPunctSep) {
+          if (suffixWords > 14 || /[.?!]$/.test(suffix) || CHAPTER_PROSE_START.test(suffix)) {
+            return null;
+          }
+        }
+        return {
+          sectionType: 'chapter',
+          level: 1,
+          normalizedTitle: `Chapter ${chapterNumber} — ${suffix}`,
+          chapterNumber,
+          confidence: 'high',
+        };
+      }
       return {
         sectionType: 'chapter',
         level: 1,
-        normalizedTitle: title,
+        normalizedTitle: `Chapter ${chapterNumber}`,
         chapterNumber,
         confidence: 'high',
       };
@@ -245,14 +290,14 @@ export function classifyAcademicHeading(
   }
 
   // 5. IMRaD & standard academic top-level headings (optional numeric/Roman prefix)
-  const strippedPrefix = line.replace(/^(?:\d+(?:\.0)?\.?|[IVX]{1,4}\.)\s+/, '');
+  const strippedPrefix = line.replace(/^(?:\d+(?:\.0)?\.?|[IVX]{1,4}\.?)\s+/, '');
   const imradPatterns: Array<{ regex: RegExp; key: string; label?: string }> = [
-    { regex: /^(?:introduction|background(?:\s+of\s+the\s+study)?|the\s+problem\s+and\s+its\s+background)$/i, key: 'introduction' },
+    { regex: /^(?:introduction|background(?:\s+of\s+the\s+study)?|the\s+problem\s+and\s+its\s+(?:background|setting))$/i, key: 'introduction' },
     { regex: /^(?:review\s+of\s+(?:related\s+)?literature(?:\s+and\s+studies)?|literature\s+review|related\s+work|theoretical\s+framework)$/i, key: 'literature' },
-    { regex: /^(?:methods?|methodology|materials\s+and\s+methods|research\s+methodology|research\s+design(?:\s+and\s+methodology)?)$/i, key: 'methods' },
+    { regex: /^(?:methods?|methodology|materials\s+and\s+methods|research\s+methodology|methodology\s+and\s+research\s+design|research\s+design(?:\s+and\s+methodology)?)$/i, key: 'methods' },
     { regex: /^(?:results?|findings|results\s+and\s+discussion|presentation,?\s+analysis,?\s+and\s+interpretation\s+of\s+data)$/i, key: 'results' },
     { regex: /^(?:discussion|analysis\s+and\s+discussion)$/i, key: 'discussion' },
-    { regex: /^(?:conclusions?|summary,?\s+conclusions?,?\s+and\s+recommendations?|conclusions?\s+and\s+recommendations?|concluding\s+remarks)$/i, key: 'conclusion' },
+    { regex: /^(?:conclusions?|summary\s+of\s+findings,?\s+conclusions?,?\s+and\s+recommendations?|summary,?\s+conclusions?,?\s+and\s+recommendations?|conclusions?\s+and\s+recommendations?|concluding\s+remarks)$/i, key: 'conclusion' },
   ];
 
   for (const candidate of imradPatterns) {
@@ -349,6 +394,11 @@ export function detectDocumentStructure(
   let frontEndPage = 1;
 
   for (const page of pages) {
+    // Skip Table of Contents pages so listed entries never hijack real chapters later in the paper.
+    if (isLikelyTocPage(page)) {
+      continue;
+    }
+
     const hintMap = new Map<string, 1 | 2 | 3>();
     for (const hint of page.headings ?? []) {
       const normalized = cleanHeadingText(hint.text).toLowerCase();
@@ -364,12 +414,12 @@ export function detectDocumentStructure(
       const hintLevel = cleaned ? hintMap.get(cleaned.toLowerCase()) : undefined;
       let match = classifyAcademicHeading(rawLine, hintLevel);
 
-      // Handle two-line chapter heading where "CHAPTER 1" is followed immediately by "INTRODUCTION"
+      // Handle two-line chapter heading where "CHAPTER 1" is followed immediately by "INTRODUCTION" (or 2 short ALL-CAPS lines)
       if (
         match &&
         match.sectionType === 'chapter' &&
         match.chapterNumber &&
-        /^chapter\s+(?:[1-9]\d?|[ivx]{1,4})$/i.test(cleaned)
+        /^chapter\s+(?:[1-9]\d?|[ivx]{1,4}|one|two|three|four|five|six|seven|eight|nine|ten)$/i.test(cleaned)
       ) {
         let nextIdx = i + 1;
         while (nextIdx < rawLines.length && !rawLines[nextIdx].trim()) nextIdx++;
@@ -381,11 +431,27 @@ export function detectDocumentStructure(
           !classifyAcademicHeading(nextLine)?.chapterNumber &&
           !/[.?!]$/.test(nextLine)
         ) {
+          let fullTitle = nextLine;
+          i = nextIdx;
+          if (/^[A-Z0-9\s,&:\-–—]+$/.test(nextLine) && nextLine.length <= 55) {
+            let thirdIdx = nextIdx + 1;
+            while (thirdIdx < rawLines.length && !rawLines[thirdIdx].trim()) thirdIdx++;
+            const thirdLine = thirdIdx < rawLines.length ? cleanHeadingText(rawLines[thirdIdx]) : '';
+            if (
+              thirdLine &&
+              thirdLine.length >= 3 &&
+              thirdLine.length <= 55 &&
+              /^[A-Z0-9\s,&:\-–—]+$/.test(thirdLine) &&
+              !classifyAcademicHeading(thirdLine)
+            ) {
+              fullTitle = `${nextLine} ${thirdLine}`;
+              i = thirdIdx;
+            }
+          }
           match = {
             ...match,
-            normalizedTitle: `Chapter ${match.chapterNumber} — ${nextLine}`,
+            normalizedTitle: `Chapter ${match.chapterNumber} — ${fullTitle}`,
           };
-          i = nextIdx;
         }
       }
 
@@ -452,9 +518,25 @@ export function detectDocumentStructure(
     });
   }
 
+  // Drop empty/tiny duplicate chapter stubs (e.g. residual TOC lines) when a real body exists for the same chapter number.
+  const chapterKeyForTitle = (title: string): number | undefined => {
+    const m = title.match(/^chapter\s+([1-9]\d?|[ivx]{1,4}|one|two|three|four|five|six|seven|eight|nine|ten)\b/i);
+    return m ? parseChapterNumberToken(m[1]) : undefined;
+  };
+  const substantiveChapters = new Set<number>();
+  for (const s of sections) {
+    const num = chapterKeyForTitle(s.title);
+    if (num && s.content.trim().length >= 80) substantiveChapters.add(num);
+  }
+  const deduped = sections.filter(s => {
+    const num = chapterKeyForTitle(s.title);
+    if (num && substantiveChapters.has(num) && s.content.trim().length < 80) return false;
+    return true;
+  });
+
   // Drop empty heading stubs only if there are other substantive sections
-  const nonEmpty = sections.filter(section => section.content.trim().length > 0);
-  const finalSections = nonEmpty.length > 0 ? nonEmpty : sections;
+  const nonEmpty = deduped.filter(section => section.content.trim().length > 0);
+  const finalSections = nonEmpty.length > 0 ? nonEmpty : deduped;
 
   // Never invent missing sections — if nothing matched, keep as a single reviewable section
   if (finalSections.length === 0) {

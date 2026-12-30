@@ -17,7 +17,7 @@ import { toast } from 'sonner';
 import { useAuth } from '../context/AuthContext';
 import { useCurrentUser } from '../context/CurrentUser';
 import { useProjects } from '../context/ProjectsContext';
-import type { PaperSection } from '../data/paper';
+import { SECTION_TITLES, type PaperSection } from '../data/paper';
 import type { ResearchProject } from '../data/projects';
 import { getFile, readKV, recordActivity, uploadFile, writeKV } from '../utils/api';
 import { extractDocumentFromBlob } from '../utils/documentExtractor';
@@ -80,10 +80,12 @@ export function PaperScraperModal({
   source,
   onClose,
   onImported,
+  defaultProjectId,
 }: {
   source: ScraperSource | null;
   onClose: () => void;
   onImported?: (projectId: number, fingerprint: string) => void;
+  defaultProjectId?: number;
 }) {
   const { user } = useAuth();
   const currentUser = useCurrentUser();
@@ -117,7 +119,12 @@ export function PaperScraperModal({
     uploadedLocalFileId.current = undefined;
     setDuplicateMatch(null);
     setDuplicateConfirmed(false);
-    if (source.kind === 'local') {
+    if (defaultProjectId) {
+      setDestinationMode('existing');
+      setTargetProjectId(defaultProjectId);
+      setNewProjectTitle(source.kind === 'local' ? source.title?.trim() || source.file.name.replace(/\.[^.]+$/, '') : source.title);
+      setNewProjectStage(source.kind === 'local' ? source.stage ?? 'Active' : 'Active');
+    } else if (source.kind === 'local') {
       setDestinationMode('new');
       setNewProjectTitle(source.title?.trim() || source.file.name.replace(/\.[^.]+$/, ''));
       setNewProjectStage(source.stage ?? 'Active');
@@ -127,7 +134,7 @@ export function PaperScraperModal({
       setNewProjectTitle(source.title);
       setNewProjectStage('Active');
     }
-  }, [source, ownedProjects]);
+  }, [source, ownedProjects, defaultProjectId]);
 
   // Run extraction pipeline
   useEffect(() => {
@@ -302,9 +309,13 @@ export function PaperScraperModal({
       if (destinationMode === 'existing') {
         setStatusDetail('Updating project chapters…');
         const key = `${user.id}:paper:${targetProjectId}`;
-        const existing = (await readKV<PaperSection[]>(key)) ?? [];
+        const rawExisting = await readKV<PaperSection[]>(key);
+        const existing =
+          Array.isArray(rawExisting) && rawExisting.length > 0
+            ? rawExisting
+            : SECTION_TITLES.map((title, index) => ({ id: `section-${index}`, title, versions: [] }));
         const updated = applyScrapedSectionsToProject(
-          Array.isArray(existing) ? existing : [],
+          existing,
           sections,
           {
             sourceFileId,
@@ -316,7 +327,7 @@ export function PaperScraperModal({
             preserveExistingEmptyDefaults: true,
           },
         );
-        await writeKV(key, updated, existing, true);
+        await writeKV(key, updated, rawExisting ?? null, true);
         void recordActivity(targetProjectId, {
           type: 'upload',
           author: currentUser.name,

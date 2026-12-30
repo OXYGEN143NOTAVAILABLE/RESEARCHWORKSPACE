@@ -14,6 +14,7 @@ import {
   Pencil,
   Plus,
   RotateCcw,
+  Scissors,
   Trash2,
   Upload,
 } from 'lucide-react';
@@ -28,6 +29,7 @@ import {
 } from '../data/paper';
 import { usePaperSections } from '../context/AppStore';
 import { AddVersionModal } from './AddVersionModal';
+import { PaperScraperModal, type ScraperSource } from './PaperScraperModal';
 import { useCurrentUser } from '../context/CurrentUser';
 import { recordActivity as logActivity, safeWebUrl } from '../utils/api';
 import { formatWorkspaceTimestamp } from '../utils/formatDate';
@@ -396,6 +398,8 @@ export function YourPaperTab({
   const [activeSectionId, setActiveSectionId] = useState<string | null>(null);
   const [addingSection, setAddingSection] = useState(false);
   const [newSectionTitle, setNewSectionTitle] = useState('');
+  const [scraperSource, setScraperSource] = useState<ScraperSource | null>(null);
+  const scrapeInputRef = React.useRef<HTMLInputElement>(null);
   const currentUser = useCurrentUser();
 
   React.useEffect(() => {
@@ -416,6 +420,32 @@ export function YourPaperTab({
   const activeSection = visibleSections.find(s => s.id === activeSectionId);
   const nextVersion = 1 + Math.max(0, ...(activeSection?.versions.map(v => v.versionNumber) ?? []));
   const filled = visibleSections.filter(s => s.versions.length > 0).length;
+  const baselineFileVersion = useMemo(() => {
+    const baseline = visibleSections.find(s => s.id === 'imported-research');
+    const latest = baseline?.versions[0];
+    if (
+      latest?.type === 'file' &&
+      latest.fileId &&
+      ['PDF', 'DOCX'].includes((latest.fileType ?? '').toUpperCase())
+    ) {
+      return latest;
+    }
+    return undefined;
+  }, [visibleSections]);
+
+  const handleExtractChaptersClick = () => {
+    if (baselineFileVersion?.fileId) {
+      setScraperSource({
+        kind: 'library',
+        fileId: baselineFileVersion.fileId,
+        title: baselineFileVersion.title || projectTitle,
+        fileName: baselineFileVersion.title || `${projectTitle}.${(baselineFileVersion.fileType || 'pdf').toLowerCase()}`,
+        fileType: baselineFileVersion.fileType || 'PDF',
+      });
+      return;
+    }
+    scrapeInputRef.current?.click();
+  };
 
   const openModal = (sectionId: string) => {
     setActiveSectionId(sectionId);
@@ -619,6 +649,36 @@ export function YourPaperTab({
         <div className="flex flex-wrap items-center gap-2">
           {viewMode === 'chapters' && (
             <>
+              {!shared && (
+                <>
+                  <input
+                    ref={scrapeInputRef}
+                    type="file"
+                    accept=".pdf,.docx"
+                    className="sr-only"
+                    aria-label="Choose a PDF or Word manuscript to extract chapters from"
+                    onChange={event => {
+                      const picked = event.target.files?.[0];
+                      event.target.value = '';
+                      if (picked) {
+                        setScraperSource({ kind: 'local', file: picked, title: projectTitle });
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={handleExtractChaptersClick}
+                    title={
+                      baselineFileVersion
+                        ? `Detect and map chapters from ${baselineFileVersion.title || 'Original research'}`
+                        : 'Upload a full PDF or DOCX manuscript to extract Chapters 1–5'
+                    }
+                    className="inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-lg border border-input bg-card px-3 text-sm font-medium text-foreground hover:bg-muted"
+                  >
+                    <Scissors className="size-3.5" aria-hidden="true" /> Extract chapters
+                  </button>
+                </>
+              )}
               <button
                 type="button"
                 onClick={() => setAddingSection(prev => !prev)}
@@ -732,6 +792,14 @@ export function YourPaperTab({
           onSectionChange={setActiveSectionId}
         />
       )}
+      <PaperScraperModal
+        source={scraperSource}
+        defaultProjectId={projectId}
+        onClose={() => setScraperSource(null)}
+        onImported={() => {
+          void reload().catch(() => {});
+        }}
+      />
     </div>
   );
 }

@@ -27,7 +27,65 @@ export function setCachedExtraction(key: string, doc: ExtractedDocument) {
 interface PdfTextItemLike {
   str?: string;
   transform?: number[];
+  width?: number;
   hasEOL?: boolean;
+}
+
+interface PdfLineItem {
+  x: number;
+  width: number;
+  str: string;
+  fontSize: number;
+}
+
+function joinPdfLineItems(items: PdfLineItem[]): { text: string; maxFontSize: number } {
+  const sorted = [...items].sort((a, b) => a.x - b.x);
+  let text = '';
+  let maxFontSize = 0;
+  let prevEndX: number | null = null;
+  let prevFontSize = 11;
+  let prevEndsWithSpace = false;
+
+  for (const item of sorted) {
+    const raw = item.str;
+    if (!raw) continue;
+    maxFontSize = Math.max(maxFontSize, item.fontSize);
+
+    if (!text) {
+      text = raw;
+    } else {
+      const startsWithSpace = /^\s/.test(raw);
+      const trimmedItem = raw.trim();
+      const gap = prevEndX != null ? item.x - prevEndX : 0;
+      const refSize = Math.max(6, Math.min(prevFontSize, item.fontSize));
+
+      if (prevEndsWithSpace || startsWithSpace) {
+        text += raw;
+      } else if (gap >= refSize * 3.5 && /^[ivxlcdm\d]{1,5}$/i.test(trimmedItem)) {
+        // Preserve wide horizontal gap before right-aligned page numbers so TOC detection catches them.
+        text += `    ${trimmedItem}`;
+      } else if (gap > refSize * 0.18) {
+        text += ` ${raw}`;
+      } else {
+        // Join kerning-split runs inside the same word (e.g. "CH" + "APTER") without inserting a space.
+        text += raw;
+      }
+    }
+
+    const estimatedWidth = item.width > 0 ? item.width : Math.max(0, raw.length * item.fontSize * 0.48);
+    prevEndX = item.x + estimatedWidth;
+    prevFontSize = item.fontSize;
+    prevEndsWithSpace = /\s$/.test(raw);
+  }
+
+  // Collapse internal runs of 2-3 spaces to 1, while keeping 4+ space gaps before trailing page numbers intact.
+  const normalized = text
+    .replace(/\t+/g, ' ')
+    .replace(/ {2,3}(?!\s*[ivxlcdm\d]{1,5}\s*$)/gi, ' ')
+    .replace(/ {4,}(?=[ivxlcdm\d]{1,5}\s*$)/i, '    ')
+    .trim();
+
+  return { text: normalized, maxFontSize };
 }
 
 async function extractPdfPages(
@@ -60,35 +118,33 @@ async function extractPdfPages(
       }
       const page = await doc.getPage(pageNumber);
       const textContent = await page.getTextContent();
-      const lines: Array<{ y: number; parts: string[]; maxFontSize: number }> = [];
+      const lines: Array<{ y: number; items: PdfLineItem[] }> = [];
 
       for (const rawItem of textContent.items as PdfTextItemLike[]) {
         const str = typeof rawItem.str === 'string' ? rawItem.str : '';
         if (!str && !rawItem.hasEOL) continue;
+        const x = Array.isArray(rawItem.transform) ? (rawItem.transform[4] ?? 0) : 0;
         const y = Array.isArray(rawItem.transform) ? Math.round(rawItem.transform[5] ?? 0) : 0;
         const fontSize = Array.isArray(rawItem.transform)
           ? Math.hypot(rawItem.transform[0] ?? 0, rawItem.transform[1] ?? 0) || Math.abs(rawItem.transform[3] ?? 0)
           : 11;
+        const width = typeof rawItem.width === 'number' ? rawItem.width : 0;
         if (pageNumber <= 5 && str.trim().length > 2 && fontSize > 4 && fontSize < 72) {
           sampledSizes.push(Math.round(fontSize * 2) / 2);
         }
 
         const last = lines[lines.length - 1];
         if (last && Math.abs(last.y - y) <= 3) {
-          last.parts.push(str);
-          last.maxFontSize = Math.max(last.maxFontSize, fontSize);
+          last.items.push({ x, width, str, fontSize });
         } else {
-          lines.push({ y, parts: [str], maxFontSize: fontSize });
+          lines.push({ y, items: [{ x, width, str, fontSize }] });
         }
       }
 
       rawPageLines.push({
         pageNumber,
         lines: lines
-          .map(line => ({
-            text: line.parts.join(' ').replace(/\s+/g, ' ').trim(),
-            maxFontSize: line.maxFontSize,
-          }))
+          .map(line => joinPdfLineItems(line.items))
           .filter(line => line.text.length > 0),
       });
     }
