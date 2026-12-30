@@ -3,19 +3,20 @@ import {
   AlertTriangle,
   ArrowUpRight,
   CheckCircle2,
+  FileCheck2,
   FileSearch,
   FileUp,
   Globe2,
   ListChecks,
   Loader2,
   Search,
-  Sparkles,
 } from 'lucide-react';
 import { askAI, getAIProviders, getFile, safeWebUrl } from '../utils/api';
 import { checkReferences } from '../utils/referenceChecks';
 import { parseReferences, REFERENCE_LIMIT, type ParsedReference, type ReferenceReport } from '../utils/references';
 import { useLibraryItems, usePaperSections, useResources } from '../context/AppStore';
 import { isCanonicalChapterSection } from '../data/paper';
+import { WorkspaceSelect } from './ui/WorkspacePrimitives';
 import { extractDocumentFromBlob } from '../utils/documentExtractor';
 import type { DocumentChunk } from '../utils/documentIntelligence';
 import {
@@ -228,6 +229,11 @@ export function ReferenceChecker({
     return () => controller.abort();
   }, [aiPanelOpen, projectId, aiProviders]);
 
+  const parsedPreview = useMemo(
+    () => (input.trim() ? parseReferences(input) : { entries: [], duplicates: 0 }),
+    [input],
+  );
+
   async function runChecks(sourceText: string) {
     setError('');
     setNotice('');
@@ -241,7 +247,7 @@ export function ReferenceChecker({
         !entries.length
           ? 'Paste at least one reference to check.'
           : entries.length > REFERENCE_LIMIT
-            ? `Check up to ${REFERENCE_LIMIT} unique references at a time.`
+            ? `Detected ${entries.length} unique references. Check up to ${REFERENCE_LIMIT} at a time.`
             : 'One link is longer than 1,800 characters.',
       );
       return;
@@ -472,7 +478,7 @@ export function ReferenceChecker({
                 Paste your bibliography
               </label>
               <p id={`${inputId}-help`} className="mt-1 text-sm text-muted-foreground">
-                One entry per line. You can mix citations, links, and DOIs. Check up to {REFERENCE_LIMIT} unique entries.
+                Paste citations, links, or DOIs—wrapped multi-line entries from PDFs or Word are merged automatically. Up to {REFERENCE_LIMIT} unique entries per check.
               </p>
             </div>
           </div>
@@ -483,14 +489,14 @@ export function ReferenceChecker({
             onChange={event => setInput(event.target.value)}
             readOnly={checking}
             rows={6}
-            maxLength={18000}
+            maxLength={60000}
             placeholder={'https://example.org/\n10.1038/nature14539'}
             className="block w-full resize-y rounded-lg border border-input bg-input-background p-3 text-sm leading-6 text-foreground placeholder:text-muted-foreground"
           />
           <p className="text-sm text-muted-foreground">
             Use public references only. Lookups send identifiers, citation text, or link paths to public providers, without URL query strings or fragments. No AI is used.
           </p>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-3">
             <button type="submit" className={primary} disabled={checking || saving}>
               <Search className="size-4" aria-hidden="true" />
               {checking ? 'Checking…' : 'Check references'}
@@ -499,6 +505,23 @@ export function ReferenceChecker({
               <button type="button" className={secondary} onClick={() => request.current?.abort()}>
                 Cancel checks
               </button>
+            )}
+            {input.trim() && (
+              <span
+                className={`text-xs tabular-nums ${
+                  parsedPreview.entries.length > REFERENCE_LIMIT
+                    ? 'font-medium text-destructive'
+                    : 'text-muted-foreground'
+                }`}
+              >
+                {parsedPreview.entries.length > REFERENCE_LIMIT
+                  ? `${parsedPreview.entries.length} references detected — split into batches of up to ${REFERENCE_LIMIT}.`
+                  : `${parsedPreview.entries.length} ${parsedPreview.entries.length === 1 ? 'reference' : 'references'} detected${
+                      parsedPreview.duplicates
+                        ? ` · ${parsedPreview.duplicates} duplicate${parsedPreview.duplicates === 1 ? '' : 's'} skipped`
+                        : ''
+                    }`}
+              </span>
             )}
           </div>
         </form>
@@ -791,7 +814,7 @@ export function ReferenceChecker({
               <div className="flex flex-wrap items-start justify-between gap-3 p-4 sm:p-6">
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex items-center gap-2">
-                    <Sparkles className="size-4 text-primary" aria-hidden="true" />
+                    <FileCheck2 className="size-4 text-primary" aria-hidden="true" />
                     <h2 className="text-base font-semibold text-foreground">
                       Citation Accuracy Analysis (Optional AI)
                     </h2>
@@ -826,21 +849,17 @@ export function ReferenceChecker({
                     <>
                       <div className="flex flex-wrap items-end gap-3">
                         {aiProviders && aiProviders.length > 0 && (
-                          <label className="grid gap-1 text-xs font-semibold text-foreground">
-                            AI provider
-                            <select
+                          <div className="grid gap-1 text-xs font-semibold text-foreground">
+                            <span>AI provider</span>
+                            <WorkspaceSelect
                               value={aiProvider}
-                              onChange={event => setAiProvider(event.target.value)}
+                              onValueChange={setAiProvider}
+                              options={aiProviders.map(p => ({ value: p.id, label: p.label }))}
+                              ariaLabel="AI provider"
                               disabled={aiRunning}
-                              className="h-11 rounded-lg border border-input bg-background px-3 text-sm font-medium text-foreground"
-                            >
-                              {aiProviders.map(p => (
-                                <option key={p.id} value={p.id}>
-                                  {p.label}
-                                </option>
-                              ))}
-                            </select>
-                          </label>
+                              triggerClassName="h-11 min-w-44 bg-background"
+                            />
+                          </div>
                         )}
                         <button
                           type="button"
@@ -851,7 +870,7 @@ export function ReferenceChecker({
                           {aiRunning ? (
                             <Loader2 className="size-4 animate-spin" aria-hidden="true" />
                           ) : (
-                            <Sparkles className="size-4" aria-hidden="true" />
+                            <FileCheck2 className="size-4" aria-hidden="true" />
                           )}
                           {aiRunning ? 'Analyzing cited claims…' : aiResults ? 'Re-run accuracy analysis' : 'Run citation accuracy analysis'}
                         </button>

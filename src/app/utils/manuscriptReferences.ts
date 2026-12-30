@@ -1,4 +1,4 @@
-import type { ReferenceReport } from './references';
+import { splitReferenceBlocks, stripReferencePrefix, type ReferenceReport } from './references';
 import {
   computeTextFingerprint,
   retrieveRelevantPassages,
@@ -226,7 +226,7 @@ function parseBibliographyEntry(raw: string, index: number): BibliographyEntry {
   const trimmed = raw.trim();
   const numMatch = trimmed.match(/^(?:\[(\d{1,3})\]|(\d{1,3})[.)])\s+/);
   const number = numMatch ? Number(numMatch[1] ?? numMatch[2]) : undefined;
-  const withoutNum = numMatch ? trimmed.slice(numMatch[0].length).trim() : trimmed;
+  const withoutNum = stripReferencePrefix(trimmed);
 
   // Extract first author surname (e.g. "Smith, J. A. (2021)..." or "Garcia, M., & Lee, K. 2020...")
   let firstAuthor: string | undefined;
@@ -294,16 +294,17 @@ export function extractBibliographyBlock(fullText: string): {
     return { bodyText, bibliographyEntries: [], hasHeading: true };
   }
 
-  // Split by blank lines first; if that produces only 1 giant block with multiple lines, split line-by-line
+  // Split by blank lines first; if that produces only 1 giant block with multiple lines, regroup wrapped entries
   let rawEntries = rawBlock
     .split(/\n{2,}/)
-    .map(chunk => chunk.replace(/\s+/g, ' ').trim())
+    .map(chunk => splitReferenceBlocks(chunk).map(block => block.replace(/\s+/g, ' ').trim()))
+    .flat()
     .filter(chunk => chunk.length >= 8);
 
   if (rawEntries.length <= 1 && refLines.filter(l => l.trim().length >= 8).length > 1) {
-    rawEntries = refLines
-      .map(l => l.trim())
-      .filter(l => l.length >= 8);
+    rawEntries = splitReferenceBlocks(rawBlock)
+      .map(entry => entry.trim())
+      .filter(entry => entry.length >= 8);
   }
 
   const bibliographyEntries = rawEntries.map((entry, idx) => parseBibliographyEntry(entry, idx + 1));
