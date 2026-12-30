@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  compareMetadataDiscrepancies,
   parseReferences,
   REFERENCE_LIMIT,
   splitReferenceBlocks,
   stripReferencePrefix,
 } from '../src/app/utils/references.ts';
+import { checkReference } from '../src/app/utils/referenceChecks.ts';
 
 test('REFERENCE_LIMIT supports typical thesis bibliographies', () => {
   assert.equal(REFERENCE_LIMIT, 250);
@@ -190,4 +192,230 @@ test('PDF page numbers, References headings, and Retrieved tails are handled cle
   assert.match(entries[0].citation, /Retrieved March 2024\.$/);
   assert.equal(entries[1].kind, 'url');
   assert.equal(entries[1].value, 'https://example.org/archive-study');
+});
+
+test('trailing slash URL does not glue onto uppercase org/author line', () => {
+  const sample = [
+    'OECD. (2022). Skills outlook report. https://www.oecd.org/education/skills-outlook/',
+    'UK Department for Education. (2019). Laboratory resources in UK schools.',
+    'https://www.gov.uk/government/publications/laboratory-resources-in-uk-schools',
+  ].join('\n');
+
+  const { entries } = parseReferences(sample);
+  assert.equal(entries.length, 2);
+  assert.equal(entries[0].kind, 'url');
+  assert.equal(entries[0].value, 'https://www.oecd.org/education/skills-outlook/');
+  assert.equal(entries[1].kind, 'url');
+  assert.equal(entries[1].value, 'https://www.gov.uk/government/publications/laboratory-resources-in-uk-schools');
+  assert.match(entries[1].citation, /^UK Department for Education/);
+});
+
+test('consecutive entries each containing a URL never glue together', () => {
+  const sample = [
+    'Wörner, S. (2022). Virtual labs note. https://example.org/worner',
+    'Paytaren, A. (2023). Simulation design. https://example.org/paytaren',
+    'Freeman, S. (2014). Active learning. https://doi.org/10.1073/pnas.1319030111',
+    'Chernikova, O. (2020). Simulation-based learning. https://doi.org/10.3102/0034654320933544',
+  ].join('\n');
+
+  const { entries } = parseReferences(sample);
+  assert.equal(entries.length, 4);
+  assert.match(entries[0].citation, /^Wörner/);
+  assert.match(entries[1].citation, /^Paytaren/);
+  assert.equal(entries[2].kind, 'doi');
+  assert.equal(entries[3].kind, 'doi');
+});
+
+test('thesis headings and notes are stripped as block breaks', () => {
+  const sample = [
+    'Chapter I References',
+    'Abarca. (2024).',
+    'Clean APA 7th Edition Reference List',
+    'Aboobaker, N. (2022). Effectiveness of web-based learning environment. https://doi.org/10.1108/dlo-07-2021-0139',
+    'RRL',
+    'Source Verification Section (Manual Paste)',
+    'Checked Duplications: 4 entries reviewed',
+  ].join('\n');
+
+  const { entries } = parseReferences(sample);
+  assert.equal(entries.length, 2);
+  assert.equal(entries[0].citation, 'Abarca. (2024).');
+  assert.equal(entries[1].kind, 'doi');
+  assert.match(entries[1].citation, /^Aboobaker, N\./);
+});
+
+test('malformed DOIs like 100.1007/... are flagged with suggested fix', async () => {
+  const sample = [
+    'Brummer, L. (2024). Meta-analysis of digital feedback. https://doi.org/100.1007/s10984-024-09501-4',
+    'Alt, D. (2023). Bare typo DOI. 100.1000/xyz-999',
+  ].join('\n');
+
+  const { entries } = parseReferences(sample);
+  assert.equal(entries.length, 2);
+  assert.deepEqual(entries[0].malformedDoi, {
+    raw: '100.1007/s10984-024-09501-4',
+    suggested: '10.1007/s10984-024-09501-4',
+  });
+  assert.deepEqual(entries[1].malformedDoi, {
+    raw: '100.1000/xyz-999',
+    suggested: '10.1000/xyz-999',
+  });
+
+  let fetchCalled = false;
+  const report = await checkReference(entries[0], async () => {
+    fetchCalled = true;
+    throw new Error('Should not call network for malformed DOI');
+  });
+  assert.equal(fetchCalled, false);
+  assert.equal(report.signals[0].state, 'missing');
+  assert.equal(report.signals[0].label, 'Malformed DOI');
+  assert.match(report.signals[0].detail ?? '', /10\.1007\/s10984-024-09501-4/);
+});
+
+test('short stubs and bare topic headings return Incomplete reference without calling Crossref', async () => {
+  let fetchCalled = false;
+  const stubFetcher = async () => {
+    fetchCalled = true;
+    throw new Error('Should not hit Crossref');
+  };
+
+  for (const input of ['Abragan et al. (2025).', 'Li (2023)', 'Virtual-reality and metaverse systems']) {
+    const report = await checkReference({ kind: 'citation', value: input }, stubFetcher);
+    assert.equal(report.signals[0].label, 'Incomplete reference');
+  }
+  assert.equal(fetchCalled, false);
+});
+
+test('checkReference populates Crossref metadata including online/print years and author count', async () => {
+  const mockCrossref = {
+    message: {
+      DOI: '10.1007/s10055-021-00607-1',
+      title: ['Immersive virtual-reality computer-assembly serious game to enhance autonomous learning'],
+      author: [
+        { given: 'David', family: 'Checa' },
+        { given: 'Ines', family: 'Miguel-Alonso' },
+        { given: 'Andres', family: 'Bustillo' },
+      ],
+      'container-title': ['Virtual Reality'],
+      publisher: 'Springer Science and Business Media LLC',
+      volume: '27',
+      issue: '4',
+      page: '3301-3318',
+      issued: { 'date-parts': [[2021]] },
+      'published-online': { 'date-parts': [[2021]] },
+      'published-print': { 'date-parts': [[2023]] },
+    },
+  };
+
+  const report = await checkReference(
+    { kind: 'doi', value: '10.1007/s10055-021-00607-1' },
+    async () => new Response(JSON.stringify(mockCrossref), { status: 200, headers: { 'Content-Type': 'application/json' } }),
+  );
+  assert.equal(report.metadata?.authorCount, 3);
+  assert.equal(report.metadata?.onlineYear, 2021);
+  assert.equal(report.metadata?.printYear, 2023);
+  assert.equal(report.metadata?.volume, '27');
+  assert.equal(report.metadata?.issue, '4');
+
+  // OnlineFirst vs print year should not raise a hard Year mismatch
+  const printCitation = 'Checa, D., Miguel-Alonso, I., & Bustillo, A. (2023). Immersive virtual-reality computer-assembly serious game to enhance autonomous learning. Virtual Reality, 27(4), 3301–3318.';
+  assert.deepEqual(compareMetadataDiscrepancies(printCitation, report), []);
+});
+
+test('compareMetadataDiscrepancies detects title, initial, sole-author, incomplete-list, year, and issue mismatches', () => {
+  // 1. Title mismatch on wrong DOI
+  const wrongDoiReport = {
+    signals: [{ source: 'Crossref', state: 'found', label: 'DOI registration found', detail: 'Unrelated Chemistry Paper' }],
+    metadata: {
+      title: 'Catalytic Hydrogenation of Aromatic Ketones Over Palladium Surfaces',
+      authors: [{ given: 'Jane', family: 'Doe', full: 'Jane Doe' }],
+      authorCount: 1,
+      year: 2022,
+    },
+  };
+  const titleWarnings = compareMetadataDiscrepancies(
+    'Doe, J. (2022). Virtual laboratories for computer assembly instruction in higher education. https://doi.org/10.1000/wrong',
+    wrongDoiReport,
+  );
+  assert.ok(titleWarnings.some(w => w.startsWith('Title mismatch:')));
+
+  // 2. Author initial mismatch (Li, S. vs Jiaxing Li)
+  const liReport = {
+    signals: [{ source: 'Crossref', state: 'found', label: 'DOI registration found', detail: 'Effectiveness of virtual laboratory' }],
+    metadata: {
+      title: 'Effectiveness of virtual laboratory in engineering education: A meta-analysis',
+      authors: [
+        { given: 'Jiaxing', family: 'Li', full: 'Jiaxing Li' },
+        { given: 'Wenhong', family: 'Liang', full: 'Wenhong Liang' },
+      ],
+      authorCount: 2,
+      year: 2024,
+    },
+  };
+  const liWarnings = compareMetadataDiscrepancies(
+    'Li, S., & Liang, X. (2024). Effectiveness of virtual laboratory in engineering education: A meta-analysis.',
+    liReport,
+  );
+  assert.ok(liWarnings.some(w => w.startsWith('Author initial mismatch:')));
+
+  // 3. Sole author vs multi-author
+  const soleReport = {
+    signals: [{ source: 'Crossref', state: 'found', label: 'DOI registration found', detail: 'Web-based learning' }],
+    metadata: {
+      title: 'Effectiveness of web-based learning environment',
+      authors: [{ given: 'Nimitha', family: 'Aboobaker', full: 'Nimitha Aboobaker' }],
+      authorCount: 1,
+      year: 2022,
+    },
+  };
+  const soleWarnings = compareMetadataDiscrepancies(
+    'Aboobaker, N., & Muneer, K. H. (2022). Effectiveness of web-based learning environment.',
+    soleReport,
+  );
+  assert.ok(soleWarnings.some(w => w.startsWith('Author count mismatch:')));
+
+  // 4. Incomplete author list (4 listed vs 6 actual)
+  const osmanReport = {
+    signals: [{ source: 'Crossref', state: 'found', label: 'DOI registration found', detail: 'PC assembly AR' }],
+    metadata: {
+      title: 'Using augmented reality application to reduce time completion and error rate in PC assembly',
+      authors: [
+        { given: 'S.', family: 'Osman', full: 'S. Osman' },
+        { given: 'D. N.', family: 'Eh Phon', full: 'D. N. Eh Phon' },
+        { given: 'N. A.', family: 'Omar', full: 'N. A. Omar' },
+        { given: 'M. R. M.', family: 'Rameli', full: 'M. R. M. Rameli' },
+        { given: 'N. S. A.', family: 'Alhassora', full: 'N. S. A. Alhassora' },
+        { given: 'T.', family: 'Gusman', full: 'T. Gusman' },
+      ],
+      authorCount: 6,
+      year: 2020,
+      volume: '4',
+      issue: '3',
+    },
+  };
+  const osmanWarnings = compareMetadataDiscrepancies(
+    'Osman, S., Eh Phon, D. N., Omar, N. A., & Rameli, M. R. M. (2020). Using augmented reality application to reduce time completion and error rate in PC assembly. JOIV, 4(4), 245–250.',
+    osmanReport,
+  );
+  assert.ok(osmanWarnings.some(w => w.startsWith('Incomplete author list:')));
+  assert.ok(osmanWarnings.some(w => w.startsWith('Issue mismatch:')));
+
+  // 5. Year + issue mismatch (Wahyudi 2023 7(1) vs 2024 7(2))
+  const wahyudiReport = {
+    signals: [{ source: 'Crossref', state: 'review', label: 'Possible title match', detail: 'Understanding Virtual Laboratories' }],
+    metadata: {
+      title: 'Understanding Virtual Laboratories in Engineering Education: A Systematic Literature Review',
+      authors: [{ given: 'A.', family: 'Wahyudi', full: 'A. Wahyudi' }],
+      authorCount: 1,
+      year: 2024,
+      volume: '7',
+      issue: '2',
+    },
+  };
+  const wahyudiWarnings = compareMetadataDiscrepancies(
+    'Wahyudi, A. (2023). Understanding virtual laboratories in engineering education: A systematic literature review. IJPTE, 7(1), 12–28.',
+    wahyudiReport,
+  );
+  assert.ok(wahyudiWarnings.some(w => w.startsWith('Year mismatch:')));
+  assert.ok(wahyudiWarnings.some(w => w.startsWith('Issue mismatch:')));
 });

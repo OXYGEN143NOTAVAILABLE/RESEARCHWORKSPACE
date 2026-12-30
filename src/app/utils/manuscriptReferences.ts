@@ -1,4 +1,5 @@
-import { splitReferenceBlocks, stripReferencePrefix, type ReferenceReport } from './references';
+import { compareMetadataDiscrepancies, splitReferenceBlocks, stripReferencePrefix } from './references';
+export { compareMetadataDiscrepancies };
 import {
   computeTextFingerprint,
   retrieveRelevantPassages,
@@ -381,45 +382,6 @@ export function auditManuscriptReferences(
     missingFromBibliography,
     unusedReferences,
   };
-}
-
-/**
- * Compares user-supplied citation text against Crossref/DataCite report metadata
- * to surface publication year or author surname discrepancies deterministically.
- */
-export function compareMetadataDiscrepancies(citationText: string, report: ReferenceReport): string[] {
-  const discrepancies: string[] = [];
-  const primarySignal = report.signals.find(
-    signal =>
-      (signal.source === 'Crossref' || signal.source === 'DataCite') &&
-      (signal.state === 'found' || signal.label === 'Possible title match') &&
-      signal.detail,
-  );
-  if (!primarySignal?.detail) return discrepancies;
-
-  const citationYearMatch =
-    citationText.match(/\(((?:19|20)\d{2})[a-z]?\)/) ?? citationText.match(/\b((?:19|20)\d{2})\b/);
-  const recordYearMatch = primarySignal.detail.match(/\b((?:19|20)\d{2})\b/);
-  if (citationYearMatch && recordYearMatch && citationYearMatch[1] !== recordYearMatch[1]) {
-    discrepancies.push(
-      `Year mismatch: citation lists ${citationYearMatch[1]}, while ${primarySignal.source} records ${recordYearMatch[1]}.`,
-    );
-  }
-
-  // Compare first author surname when the record detail includes authors (Crossref/DataCite DOI hits)
-  const detailSegments = primarySignal.detail.split('·').map(s => s.trim());
-  if (detailSegments.length >= 3 && primarySignal.state === 'found') {
-    const recordAuthorsNorm = normalizeSurname(detailSegments[1] ?? '');
-    const parsed = parseBibliographyEntry(citationText, 1);
-    const citedSurname = parsed.firstAuthor ? normalizeSurname(parsed.firstAuthor) : '';
-    if (citedSurname.length >= 3 && recordAuthorsNorm.length >= 3 && !recordAuthorsNorm.includes(citedSurname)) {
-      discrepancies.push(
-        `Author mismatch: "${parsed.firstAuthor}" does not appear in the ${primarySignal.source} author list (${detailSegments[1]}).`,
-      );
-    }
-  }
-
-  return discrepancies;
 }
 
 // ─── Optional AI Citation Accuracy Analysis Helpers ───────────────────────────

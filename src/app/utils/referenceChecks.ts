@@ -1,12 +1,68 @@
-import type { ParsedReference, ReferenceSignal, ReferenceReport } from './references';
+import type { ParsedReference, ReferenceMetadata, ReferenceSignal, ReferenceReport } from './references';
 
 const doiPattern = /^10\.\d{4,9}\/[^\s?#]{1,300}$/i;
+const yearPattern = /\b(?:19|20)\d{2}[a-z]?\b/;
 const normalized = (text: string) => text.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const text = (value: unknown) => typeof value === 'string' ? value.trim().slice(0, 320) : '';
 const doiUrl = (doi: string) => `https://doi.org/${doi.split('/').map(encodeURIComponent).join('/')}`;
 
+function parseAuthors(rawAuthors: unknown): { authors: { family?: string; given?: string; full: string }[]; authorCount: number } {
+  if (!Array.isArray(rawAuthors)) return { authors: [], authorCount: 0 };
+  const authors: { family?: string; given?: string; full: string }[] = [];
+  for (const author of rawAuthors.slice(0, 20) as { given?: string; family?: string; familyName?: string; givenName?: string; name?: string }[]) {
+    const family = text(author?.family ?? author?.familyName) || undefined;
+    const given = text(author?.given ?? author?.givenName) || undefined;
+    const full = text(author?.name ?? [given, family].filter(Boolean).join(' '));
+    if (full) authors.push({ family, given, full });
+  }
+  return { authors, authorCount: rawAuthors.length };
+}
+
+function formatAuthorsSummary(authors: { full: string }[], authorCount: number): string {
+  const shown = authors.slice(0, 3).map(a => a.full).join(', ');
+  if (!shown) return '';
+  return authorCount > 3 ? `${shown} et al.` : shown;
+}
+
+function buildMetadata(source: 'Crossref' | 'DataCite', item: Record<string, any>, doi: string): ReferenceMetadata {
+  const title = text(source === 'Crossref' ? item.title?.[0] : item.titles?.[0]?.title) || undefined;
+  const publisher = text(item.publisher?.name ?? item.publisher) || undefined;
+  const yearVal = Number(source === 'Crossref' ? item.issued?.['date-parts']?.[0]?.[0] : item.publicationYear);
+  const onlineVal = Number(source === 'Crossref' ? item['published-online']?.['date-parts']?.[0]?.[0] : undefined);
+  const printVal = Number(source === 'Crossref' ? item['published-print']?.['date-parts']?.[0]?.[0] : undefined);
+  const { authors, authorCount } = parseAuthors(source === 'Crossref' ? item.author : item.creators);
+  const journal = text(source === 'Crossref' ? item['container-title']?.[0] : item.container?.title) || undefined;
+  const volume = text(source === 'Crossref' ? item.volume : item.container?.volume) || undefined;
+  const issue = text(source === 'Crossref' ? item.issue : item.container?.issue) || undefined;
+  const page = text(source === 'Crossref' ? item.page : undefined) || undefined;
+  return {
+    title,
+    authors,
+    authorCount: authorCount || undefined,
+    year: yearVal > 0 ? yearVal : undefined,
+    onlineYear: onlineVal > 0 ? onlineVal : undefined,
+    printYear: printVal > 0 ? printVal : undefined,
+    journal,
+    volume,
+    issue,
+    page,
+    publisher,
+    doi,
+  };
+}
+
+function looksLikeShortStub(value: string): boolean {
+  const trimmed = value.trim();
+  if (trimmed.length < 25) return true;
+  // In-text style stubs like "Abragan et al. (2025)." or "Smith & Jones (2021)."
+  if (trimmed.length < 55 && /^[A-Z\u00C0-\u017F][A-Za-z\u00C0-\u024F'&.,\s-]+\((?:(?:19|20)\d{2}[a-z]?|n\.d\.)\)\.?$/.test(trimmed)) {
+    return true;
+  }
+  return false;
+}
+
 async function lookup(url: URL, fetcher: typeof fetch) {
-  const response = await fetcher(url, { redirect: 'error', credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(4500), headers: { Accept: 'application/json' } });
+  const response = await fetcher(url, { redirect: 'error', credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(8000), headers: { Accept: 'application/json' } });
   if (response.status === 404) return null;
   if (!response.ok) throw new Error('Provider offline');
   return response.json();
@@ -71,44 +127,67 @@ async function checkDoi(doi: string, fetcher: typeof fetch): Promise<ReferenceRe
       if (data === null) continue;
       const item = source === 'Crossref' ? data.message : data.data?.attributes;
       if (String(item?.DOI ?? item?.doi).toLowerCase() !== doi.toLowerCase()) { incomplete = true; continue; }
-      const title = text(source === 'Crossref' ? item.title?.[0] : item.titles?.[0]?.title);
-      const publisher = text(item.publisher?.name ?? item.publisher);
-      const year = Number(source === 'Crossref' ? item.issued?.['date-parts']?.[0]?.[0] : item.publicationYear);
-      const authors = (Array.isArray(item.author) ? item.author : Array.isArray(item.creators) ? item.creators : []).slice(0, 3)
-        .map((author: { given?: string; family?: string; name?: string }) => text(author?.name ?? [author?.given, author?.family].filter(Boolean).join(' '))).filter(Boolean).join(', ');
+      const metadata = buildMetadata(source, item, doi);
+      const authorsSummary = metadata.authors ? formatAuthorsSummary(metadata.authors, metadata.authorCount ?? metadata.authors.length) : '';
       const updates = Array.isArray(item['update-to']) ? item['update-to'] : [];
       const hasRetraction = updates.some((update: { type?: string }) => update?.type === 'retraction');
       const signals: ReferenceSignal[] = [{
         source, state: 'found', label: 'DOI registration found', href: doiUrl(doi),
-        detail: [title, authors, publisher, year > 0 ? String(year) : ''].filter(Boolean).join(' · '),
+        detail: [metadata.title, authorsSummary, metadata.journal ?? metadata.publisher, metadata.year ? String(metadata.year) : ''].filter(Boolean).join(' · '),
       }];
       if (hasRetraction) signals.push({ source, state: 'review', label: 'Record marks this work as a retraction notice', detail: 'Read the linked record and check which work it refers to.' });
-      return { signals, title };
+      return { signals, title: metadata.title, metadata };
     } catch { incomplete = true; }
   }
   return { signals: [{ source: 'Crossref / DataCite', state: incomplete ? 'unavailable' : 'review', label: incomplete ? 'DOI lookup incomplete' : 'DOI not found in these registries', detail: 'This does not rule out registration with another agency.' }] };
 }
 
 async function suggestCitation(citation: string, fetcher: typeof fetch): Promise<ReferenceReport> {
+  const hasYear = yearPattern.test(citation);
+  const wordCount = citation.trim().split(/\s+/).filter(Boolean).length;
+  if (!hasYear && (citation.trim().length < 45 || wordCount < 6)) {
+    return {
+      signals: [{
+        source: 'Input',
+        state: 'review',
+        label: 'Incomplete reference',
+        detail: 'Add author, publication year, title, or a DOI/URL to verify this entry.',
+      }],
+    };
+  }
   const source = 'Crossref';
   try {
     const url = new URL('https://api.crossref.org/works');
-    url.search = new URLSearchParams({ 'query.bibliographic': citation, rows: '3', select: 'DOI,title,issued,publisher' }).toString();
+    url.search = new URLSearchParams({
+      'query.bibliographic': citation,
+      rows: '3',
+      select: 'DOI,title,author,container-title,issued,published-online,published-print,volume,issue,page,publisher',
+    }).toString();
     const data = await lookup(url, fetcher);
     const words = normalized(citation);
+    const citationWordCount = words.split(' ').filter(Boolean).length;
     const candidates = data?.message?.items;
     if (!Array.isArray(candidates)) throw new Error('Invalid response');
     const matches = candidates.filter(item => {
       const title = normalized(text(item?.title?.[0]));
-      return title.length >= 12 && ` ${words} `.includes(` ${title} `) && doiPattern.test(item?.DOI ?? '');
+      const titleWordCount = title.split(' ').filter(Boolean).length;
+      const hasExtraContext = hasYear || citationWordCount >= titleWordCount + 2;
+      return title.length >= 12 && hasExtraContext && ` ${words} `.includes(` ${title} `) && doiPattern.test(item?.DOI ?? '');
     });
     if (matches.length === 1) {
       const match = matches[0];
       const suggestedUrl = doiUrl(match.DOI);
-      return { title: text(match.title[0]), suggestedUrl, signals: [{
-        source, state: 'review', label: 'Possible title match', href: suggestedUrl,
-        detail: [text(match.title[0]), text(match.publisher), match.issued?.['date-parts']?.[0]?.[0], 'Compare author and year before using this result.'].filter(Boolean).join(' · '),
-      }] };
+      const metadata = buildMetadata('Crossref', match, String(match.DOI).toLowerCase());
+      const authorsSummary = metadata.authors ? formatAuthorsSummary(metadata.authors, metadata.authorCount ?? metadata.authors.length) : '';
+      return {
+        title: metadata.title,
+        suggestedUrl,
+        metadata,
+        signals: [{
+          source, state: 'review', label: 'Possible title match', href: suggestedUrl,
+          detail: [metadata.title, authorsSummary, metadata.journal ?? metadata.publisher, metadata.year, 'Compare author and year before using this result.'].filter(Boolean).join(' · '),
+        }],
+      };
     }
     return { signals: [{ source, state: 'review', label: matches.length > 1 ? 'Multiple possible title matches' : 'No clear title match', detail: 'Add a DOI or public URL to check a specific record.' }] };
   } catch {
@@ -117,19 +196,43 @@ async function suggestCitation(citation: string, fetcher: typeof fetch): Promise
 }
 
 export async function checkReference(input: unknown, fetcher: typeof fetch = fetch): Promise<ReferenceReport> {
-  const entry = input as { kind?: unknown; value?: unknown } | null;
+  const entry = input as { kind?: unknown; value?: unknown; malformedDoi?: { raw: string; suggested?: string } } | null;
+  if (entry?.malformedDoi) {
+    return {
+      signals: [{
+        source: 'DOI check',
+        state: 'missing',
+        label: 'Malformed DOI',
+        detail: entry.malformedDoi.suggested
+          ? `Found "${entry.malformedDoi.raw}" — valid DOIs start with "10.". Did you mean ${entry.malformedDoi.suggested}?`
+          : `"${entry.malformedDoi.raw}" is not a valid DOI format (expected 10.xxxx/...).`,
+      }],
+    };
+  }
   const value = typeof entry?.value === 'string' && entry.value.length <= 1800 ? entry.value.trim() : '';
   if (entry?.kind === 'doi' && doiPattern.test(value)) return checkDoi(value, fetcher);
   if (entry?.kind === 'url') {
     const url = publicWebUrl(value);
     if (url) return { signals: await checkWebsite(url, fetcher) };
   }
-  if (entry?.kind === 'citation' && value.length >= 12) return suggestCitation(value.slice(0, 500), fetcher);
+  if (entry?.kind === 'citation') {
+    if (looksLikeShortStub(value)) {
+      return {
+        signals: [{
+          source: 'Input',
+          state: 'review',
+          label: 'Incomplete reference',
+          detail: 'Looks like an in-text citation or short stub. Add the full title, DOI, or URL to verify.',
+        }],
+      };
+    }
+    return suggestCitation(value.slice(0, 500), fetcher);
+  }
   return { signals: [{ source: 'Input', state: 'review', label: 'Not a supported public reference', detail: 'Enter a DOI, a public HTTP(S) link, or a full citation.' }] };
 }
 
 export function checkReferences(entries: ParsedReference[], signal: AbortSignal) {
-  return Promise.all(entries.map(({ kind, value }) => checkReference({ kind, value: kind === 'citation' ? value.slice(0, 500) : value }, (url, options) => {
+  return Promise.all(entries.map(({ kind, value, malformedDoi }) => checkReference({ kind, value: kind === 'citation' ? value.slice(0, 500) : value, malformedDoi }, (url, options) => {
     signal.throwIfAborted();
     const deadline = options?.signal;
     return fetch(url, { ...options, signal: deadline ? AbortSignal.any([signal, deadline]) : signal });

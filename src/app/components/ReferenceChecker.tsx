@@ -9,11 +9,18 @@ import {
   Globe2,
   ListChecks,
   Loader2,
+  RotateCw,
   Search,
 } from 'lucide-react';
 import { askAI, getAIProviders, getFile, safeWebUrl } from '../utils/api';
 import { checkReferences } from '../utils/referenceChecks';
-import { parseReferences, REFERENCE_LIMIT, type ParsedReference, type ReferenceReport } from '../utils/references';
+import {
+  compareMetadataDiscrepancies,
+  parseReferences,
+  REFERENCE_LIMIT,
+  type ParsedReference,
+  type ReferenceReport,
+} from '../utils/references';
 import { useLibraryItems, usePaperSections, useResources } from '../context/AppStore';
 import { isCanonicalChapterSection } from '../data/paper';
 import { WorkspaceSelect } from './ui/WorkspacePrimitives';
@@ -23,7 +30,6 @@ import {
   auditManuscriptReferences,
   buildAccuracyCacheKey,
   buildCitationAccuracyPrompt,
-  compareMetadataDiscrepancies,
   extractBibliographyBlock,
   extractCitedClaims,
   matchClaimToSources,
@@ -33,7 +39,46 @@ import {
 } from '../utils/manuscriptReferences';
 
 type Row = { entry: ParsedReference; report?: ReferenceReport };
+type ResultCategory = 'attention' | 'verified' | 'unverified' | 'incomplete';
+type ResultFilter = 'all' | ResultCategory;
 export type ReviewedLink = { url: string; title: string };
+
+const ATTENTION_SIGNAL_LABELS = new Set([
+  'DOI not found in these registries',
+  'Incomplete reference',
+  'Not a supported public reference',
+  'Record marks this work as a retraction notice',
+]);
+
+function classifyRow(row: Row, discrepancies: string[]): ResultCategory {
+  if (!row.report) return 'unverified';
+  const signals = row.report.signals;
+  const hasFound = signals.some(s => s.state === 'found');
+  const hasUnavailable = signals.some(s => s.state === 'unavailable');
+  const hasMissing = signals.some(s => s.state === 'missing');
+  const hasAttentionLabel = signals.some(s => ATTENTION_SIGNAL_LABELS.has(s.label));
+  const hasPossibleMatch = signals.some(s => s.label === 'Possible title match');
+
+  if (discrepancies.length > 0 || row.entry.malformedDoi || hasMissing || hasAttentionLabel) {
+    return 'attention';
+  }
+  if (hasUnavailable && !hasFound) return 'incomplete';
+  if (hasFound || hasPossibleMatch) return 'verified';
+  return 'unverified';
+}
+
+function categoryMeta(category: ResultCategory) {
+  switch (category) {
+    case 'attention':
+      return { label: 'Needs attention', tone: 'text-amber-700 dark:text-amber-400' };
+    case 'verified':
+      return { label: 'Evidence found', tone: 'text-emerald-700 dark:text-emerald-400' };
+    case 'incomplete':
+      return { label: 'Incomplete', tone: 'text-muted-foreground' };
+    default:
+      return { label: 'Unverified', tone: 'text-muted-foreground' };
+  }
+}
 
 const primary =
   'inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:brightness-95 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground';
@@ -74,11 +119,13 @@ export function ReferenceChecker({
   const [rows, setRows] = useState<Row[]>([]);
   const [duplicates, setDuplicates] = useState(0);
   const [selected, setSelected] = useState<number[]>([]);
+  const [resultFilter, setResultFilter] = useState<ResultFilter>('all');
   const [checking, setChecking] = useState(false);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const request = useRef<AbortController | null>(null);
+  const wasCheckingRef = useRef(false);
   useEffect(() => () => request.current?.abort(), []);
 
   // Audit Manuscript state
@@ -257,6 +304,7 @@ export function ReferenceChecker({
     setRows(entries.map(entry => ({ entry })));
     setDuplicates(ignored);
     setSelected([]);
+    setResultFilter('all');
     setChecking(true);
     try {
       for (let offset = 0; offset < entries.length; offset += 4) {
@@ -273,6 +321,43 @@ export function ReferenceChecker({
       }
     } catch (cause) {
       if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Could not complete checks.');
+    } finally {
+      if (request.current === controller) {
+        setChecking(false);
+        request.current = null;
+      }
+    }
+  }
+
+  async function retryIncomplete() {
+    if (checking || saving) return;
+    const indices = annotatedRows.filter(item => item.row.report && item.category === 'incomplete').map(item => item.index);
+    if (!indices.length) return;
+    const controller = new AbortController();
+    request.current = controller;
+    setError('');
+    setNotice('');
+    setChecking(true);
+    try {
+      for (let offset = 0; offset < indices.length; offset += 4) {
+        if (controller.signal.aborted) break;
+        if (offset > 0 && indices.length > 20) {
+          await new Promise(resolve => setTimeout(resolve, 120));
+          if (controller.signal.aborted) break;
+        }
+        const batchIndices = indices.slice(offset, offset + 4);
+        const batchEntries = batchIndices.map(i => rows[i].entry);
+        const reports = await checkReferences(batchEntries, controller.signal);
+        if (controller.signal.aborted) break;
+        setRows(previous =>
+          previous.map((row, i) => {
+            const pos = batchIndices.indexOf(i);
+            return pos >= 0 && reports[pos] ? { ...row, report: reports[pos] } : row;
+          }),
+        );
+      }
+    } catch (cause) {
+      if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Could not retry incomplete checks.');
     } finally {
       if (request.current === controller) {
         setChecking(false);
@@ -417,6 +502,94 @@ export function ReferenceChecker({
       setAiRunning(false);
     }
   }
+
+  const annotatedRows = useMemo(
+    () =>
+      rows.map((row, index) => {
+        const discrepancies = row.report ? compareMetadataDiscrepancies(row.entry.citation, row.report) : [];
+        const category = classifyRow(row, discrepancies);
+        return { row, index, discrepancies, category };
+      }),
+    [rows],
+  );
+
+  const counts = useMemo(() => {
+    let attention = 0;
+    let verified = 0;
+    let unverified = 0;
+    let incomplete = 0;
+    let metadataMismatches = 0;
+    let malformedDois = 0;
+    let missingRecords = 0;
+    let retractions = 0;
+    let stubs = 0;
+
+    for (const item of annotatedRows) {
+      if (!item.row.report) continue;
+      if (item.category === 'attention') attention++;
+      else if (item.category === 'verified') verified++;
+      else if (item.category === 'incomplete') incomplete++;
+      else unverified++;
+
+      if (item.discrepancies.length > 0) metadataMismatches++;
+      if (item.row.entry.malformedDoi) malformedDois++;
+      if (item.row.report.signals.some(s => s.label === 'DOI not found in these registries' || s.label === 'Domain not found')) {
+        missingRecords++;
+      }
+      if (item.row.report.signals.some(s => s.label === 'Record marks this work as a retraction notice')) {
+        retractions++;
+      }
+      if (item.row.report.signals.some(s => s.label === 'Incomplete reference' || s.label === 'Not a supported public reference')) {
+        stubs++;
+      }
+    }
+
+    return {
+      attention,
+      verified,
+      unverified,
+      incomplete,
+      metadataMismatches,
+      malformedDois,
+      missingRecords,
+      retractions,
+      stubs,
+    };
+  }, [annotatedRows]);
+
+  const issueSummaryParts = useMemo(() => {
+    const parts: string[] = [];
+    if (counts.metadataMismatches > 0) {
+      parts.push(`${counts.metadataMismatches} metadata ${counts.metadataMismatches === 1 ? 'mismatch' : 'mismatches'}`);
+    }
+    if (counts.malformedDois > 0) {
+      parts.push(`${counts.malformedDois} malformed ${counts.malformedDois === 1 ? 'DOI' : 'DOIs'}`);
+    }
+    if (counts.missingRecords > 0) {
+      parts.push(`${counts.missingRecords} not found`);
+    }
+    if (counts.retractions > 0) {
+      parts.push(`${counts.retractions} retraction ${counts.retractions === 1 ? 'notice' : 'notices'}`);
+    }
+    if (counts.stubs > 0) {
+      parts.push(`${counts.stubs} incomplete ${counts.stubs === 1 ? 'stub' : 'stubs'}`);
+    }
+    return parts;
+  }, [counts]);
+
+  useEffect(() => {
+    if (wasCheckingRef.current && !checking && rows.length > 0) {
+      if (counts.attention > 0) {
+        setResultFilter('attention');
+      }
+    }
+    wasCheckingRef.current = checking;
+  }, [checking, rows.length, counts.attention]);
+
+  const filteredRows = useMemo(() => {
+    if (resultFilter === 'all') return annotatedRows;
+    return annotatedRows.filter(item => item.row.report && item.category === resultFilter);
+  }, [annotatedRows, resultFilter]);
 
   const complete = rows.filter(row => row.report).length;
   const evidence = rows.filter(row => row.report?.signals.some(signal => signal.state === 'found')).length;
@@ -932,26 +1105,73 @@ export function ReferenceChecker({
 
       {/* Existing Registry / DNS / Wayback Review Evidence results (shared by both modes!) */}
       <section aria-label="Reference results" className="overflow-hidden rounded-xl border border-border bg-card">
-        <div className="space-y-2 border-b border-border p-4 sm:p-6">
+        <div className="space-y-3 border-b border-border p-4 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="font-serif text-2xl text-foreground">Review evidence</h2>
-            {onSave && rows.length > 0 && (
-              <button
-                type="button"
-                className={primary}
-                disabled={!selected.length || checking || saving}
-                onClick={() => void save()}
-              >
-                {saving ? 'Saving…' : `Add selected (${selected.length})`}
-              </button>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {!checking && counts.incomplete > 0 && (
+                <button
+                  type="button"
+                  className={secondary}
+                  disabled={saving}
+                  onClick={() => void retryIncomplete()}
+                >
+                  <RotateCw className="size-4" aria-hidden="true" />
+                  Retry incomplete ({counts.incomplete})
+                </button>
+              )}
+              {onSave && rows.length > 0 && (
+                <button
+                  type="button"
+                  className={primary}
+                  disabled={!selected.length || checking || saving}
+                  onClick={() => void save()}
+                >
+                  {saving ? 'Saving…' : `Add selected (${selected.length})`}
+                </button>
+              )}
+            </div>
           </div>
           <p role="status" className="text-sm tabular-nums text-muted-foreground">
             {rows.length
               ? `${complete} of ${rows.length} checked · ${evidence} with evidence${duplicates ? ` · ${duplicates} duplicate${duplicates === 1 ? '' : 's'} skipped` : ''}`
               : 'Results will appear here after you run a check.'}
           </p>
-          <p className="text-sm text-muted-foreground">
+          {complete > 0 && issueSummaryParts.length > 0 && (
+            <p className="rounded-lg border border-amber-300/70 bg-amber-50/70 px-3 py-2 text-xs font-medium tabular-nums text-amber-950 dark:border-amber-700/60 dark:bg-amber-950/30 dark:text-amber-100">
+              {issueSummaryParts.join(' · ')}
+            </p>
+          )}
+          {complete > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 pt-0.5" role="group" aria-label="Filter reference results">
+              {(
+                [
+                  ['attention', `Needs attention (${counts.attention})`],
+                  ['unverified', `Unverified (${counts.unverified})`],
+                  ['verified', `Evidence found (${counts.verified})`],
+                  ...(counts.incomplete > 0 ? ([['incomplete', `Incomplete (${counts.incomplete})`]] as const) : []),
+                  ['all', `All (${rows.length})`],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={resultFilter === key}
+                  onClick={() => setResultFilter(key)}
+                  className={`min-h-9 rounded-md px-3 text-xs font-semibold tabular-nums transition-colors ${
+                    resultFilter === key
+                      ? 'bg-accent text-accent-foreground'
+                      : key === 'attention' && counts.attention > 0
+                        ? 'text-amber-700 hover:bg-muted dark:text-amber-400'
+                        : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+          <p className="text-xs text-muted-foreground">
             A registry record, DNS result, or archived copy is evidence—not a verdict. Open the original to check live content, relevance, and credibility.
           </p>
           {notice && (
@@ -966,89 +1186,113 @@ export function ReferenceChecker({
           )}
         </div>
         {rows.length > 0 && (
-          <ol className="divide-y divide-border">
-            {rows.map((row, index) => {
-              const link = reviewedLink(row);
-              const discrepancies = row.report
-                ? compareMetadataDiscrepancies(row.entry.citation, row.report)
-                : [];
-              return (
-                <li key={`${row.entry.kind}-${row.entry.value}`} className="space-y-3 p-4 sm:p-6">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-semibold text-foreground">
-                        {row.entry.kind === 'doi' ? 'DOI' : row.entry.kind === 'url' ? 'Web link' : 'Citation'}{' '}
-                        {index + 1}
-                      </p>
-                      <p className="mt-1 break-words text-sm text-muted-foreground">{row.entry.citation}</p>
+          filteredRows.length === 0 ? (
+            <p className="px-4 py-6 text-sm text-muted-foreground sm:px-6">
+              No references in this category.
+            </p>
+          ) : (
+            <ol className="divide-y divide-border">
+              {filteredRows.map(({ row, index, discrepancies, category }) => {
+                const link = reviewedLink(row);
+                const meta = row.report ? categoryMeta(category) : null;
+                return (
+                  <li key={`${row.entry.kind}-${row.entry.value}`} className="space-y-2.5 px-4 py-3.5 sm:px-6 sm:py-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-baseline gap-2">
+                        <span className="text-sm font-semibold tabular-nums text-foreground">
+                          {row.entry.kind === 'doi' ? 'DOI' : row.entry.kind === 'url' ? 'Web link' : 'Citation'}{' '}
+                          #{index + 1}
+                        </span>
+                        {meta && (
+                          <span className={`text-xs font-medium ${meta.tone}`}>
+                            {meta.label}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {row.entry.href && link && (
+                          <a
+                            href={link.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-input bg-card px-2.5 text-xs font-medium text-foreground hover:bg-muted"
+                          >
+                            <Globe2 className="size-3.5" aria-hidden="true" />
+                            Open original
+                            <ArrowUpRight className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                            <span className="sr-only">for reference {index + 1} in a new tab</span>
+                          </a>
+                        )}
+                        {onSave && link && row.report && (
+                          <label className="flex min-h-9 cursor-pointer items-center gap-1.5 rounded-md border border-border px-2.5 text-xs font-medium">
+                            <input
+                              type="checkbox"
+                              className="accent-primary"
+                              checked={selected.includes(index)}
+                              disabled={saving}
+                              onChange={() =>
+                                setSelected(previous =>
+                                  previous.includes(index) ? previous.filter(i => i !== index) : [...previous, index],
+                                )
+                              }
+                              aria-label={`Select reference ${index + 1}`}
+                            />
+                            Select
+                          </label>
+                        )}
+                      </div>
                     </div>
-                    {onSave && link && row.report && (
-                      <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-border px-3 text-sm">
-                        <input
-                          type="checkbox"
-                          className="accent-primary"
-                          checked={selected.includes(index)}
-                          disabled={saving}
-                          onChange={() =>
-                            setSelected(previous =>
-                              previous.includes(index) ? previous.filter(i => i !== index) : [...previous, index],
-                            )
-                          }
-                          aria-label={`Select reference ${index + 1}`}
-                        />
-                        Select
-                      </label>
+
+                    <p className="break-words text-sm text-muted-foreground">{row.entry.citation}</p>
+
+                    {discrepancies.length > 0 && (
+                      <div className="space-y-1 rounded-md border border-amber-300/70 bg-amber-50/70 px-3 py-2 text-xs text-amber-950 dark:border-amber-700/60 dark:bg-amber-950/30 dark:text-amber-100">
+                        {discrepancies.map(item => (
+                          <p key={item} className="flex items-start gap-1.5 font-medium">
+                            <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                            <span>{item}</span>
+                          </p>
+                        ))}
+                      </div>
                     )}
-                  </div>
 
-                  {discrepancies.length > 0 && (
-                    <div className="space-y-1 rounded-lg border border-amber-300/70 bg-amber-50/70 px-3 py-2 text-xs text-amber-950 dark:border-amber-700/60 dark:bg-amber-950/30 dark:text-amber-100">
-                      {discrepancies.map(item => (
-                        <p key={item} className="flex items-start gap-1.5 font-medium">
-                          <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
-                          <span>{item}</span>
-                        </p>
-                      ))}
-                    </div>
-                  )}
-
-                  {row.report ? (
-                    <ul className="space-y-2">
-                      {row.report.signals.map(signal => {
-                        const href = signal.href && safeWebUrl(signal.href);
-                        return (
-                          <li key={`${signal.source}-${signal.label}`} className="rounded-lg border border-border bg-muted px-3 py-2 text-sm">
-                            <p className="font-semibold text-foreground">
-                              {signal.label} <span className="font-normal text-muted-foreground">· {signal.source}</span>
-                            </p>
-                            {signal.detail && <p className="mt-1 break-words text-muted-foreground">{signal.detail}</p>}
-                            {href && (
-                              <a
-                                href={href}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex min-h-10 items-center gap-1 font-medium text-primary underline underline-offset-4"
-                              >
-                                Open evidence <ArrowUpRight className="size-4" aria-hidden="true" />
-                              </a>
-                            )}
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  ) : (
-                    <p className="text-sm text-muted-foreground">{checking ? 'Waiting for checks…' : 'Not checked'}</p>
-                  )}
-                  {row.entry.href && link && (
-                    <a href={link.url} target="_blank" rel="noopener noreferrer" className={secondary}>
-                      <Globe2 className="size-4" aria-hidden="true" />
-                      Open original <span className="sr-only">for reference {index + 1} in a new tab</span>
-                    </a>
-                  )}
-                </li>
-              );
-            })}
-          </ol>
+                    {row.report ? (
+                      <ul className="space-y-1.5">
+                        {row.report.signals.map(signal => {
+                          const href = signal.href && safeWebUrl(signal.href);
+                          return (
+                            <li
+                              key={`${signal.source}-${signal.label}`}
+                              className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-md border border-border/70 bg-muted/50 px-3 py-1.5 text-xs"
+                            >
+                              <p className="min-w-0 flex-1 break-words text-muted-foreground">
+                                <span className="font-semibold text-foreground">{signal.label}</span>
+                                {' · '}
+                                {signal.source}
+                                {signal.detail ? ` — ${signal.detail}` : ''}
+                              </p>
+                              {href && (
+                                <a
+                                  href={href}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex shrink-0 items-center gap-0.5 font-medium text-primary underline underline-offset-4"
+                                >
+                                  Open evidence <ArrowUpRight className="size-3.5" aria-hidden="true" />
+                                </a>
+                              )}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    ) : (
+                      <p className="text-xs text-muted-foreground">{checking ? 'Waiting for checks…' : 'Not checked'}</p>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          )
         )}
       </section>
     </div>
