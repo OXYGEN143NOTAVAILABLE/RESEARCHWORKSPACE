@@ -260,6 +260,11 @@ export function ReferenceChecker({
     setChecking(true);
     try {
       for (let offset = 0; offset < entries.length; offset += 4) {
+        if (controller.signal.aborted) break;
+        if (offset > 0 && entries.length > 40) {
+          await new Promise(resolve => setTimeout(resolve, 120));
+          if (controller.signal.aborted) break;
+        }
         const reports = await checkReferences(entries.slice(offset, offset + 4), controller.signal);
         if (controller.signal.aborted) break;
         setRows(previous =>
@@ -489,7 +494,7 @@ export function ReferenceChecker({
             onChange={event => setInput(event.target.value)}
             readOnly={checking}
             rows={6}
-            maxLength={60000}
+            maxLength={200000}
             placeholder={'https://example.org/\n10.1038/nature14539'}
             className="block w-full resize-y rounded-lg border border-input bg-input-background p-3 text-sm leading-6 text-foreground placeholder:text-muted-foreground"
           />
@@ -499,7 +504,7 @@ export function ReferenceChecker({
           <div className="flex flex-wrap items-center gap-3">
             <button type="submit" className={primary} disabled={checking || saving}>
               <Search className="size-4" aria-hidden="true" />
-              {checking ? 'Checking…' : 'Check references'}
+              {checking ? (rows.length ? `Checking ${complete} of ${rows.length}…` : 'Checking…') : 'Check references'}
             </button>
             {checking && (
               <button type="button" className={secondary} onClick={() => request.current?.abort()}>

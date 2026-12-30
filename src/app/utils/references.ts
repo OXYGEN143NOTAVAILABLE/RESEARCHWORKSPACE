@@ -1,22 +1,27 @@
 export type ParsedReference = { kind: 'url' | 'doi' | 'citation'; value: string; citation: string; href?: string };
 export type ReferenceSignal = { source: string; state: 'found' | 'missing' | 'review' | 'unavailable'; label: string; detail?: string; href?: string };
 export type ReferenceReport = { signals: ReferenceSignal[]; title?: string; suggestedUrl?: string };
-export const REFERENCE_LIMIT = 60;
+export const REFERENCE_LIMIT = 250;
 
 const LIST_MARKER_PREFIX = /^(?:\[(?:[A-Za-z]{1,8}[- ]?\d{1,4}[a-z]?|\d{1,3}[a-z]?)\]\s*|\d{1,3}[.)]\s+|[-•▪◦*]\s+)/;
 const BRACKET_CODE_PREFIX = /^\[(?:[A-Za-z]{1,8}[- ]?\d{1,4}[a-z]?|\d{1,3}[a-z]?)\]\s*/;
+const BIB_HEADING = /^(?:references|bibliography|works\s+cited|reference\s+list|literature\s+cited)$/i;
+const PAGE_NUMBER_LINE = /^(?:page\s+\d{1,4}|\d{1,3})$/i;
 const BARE_URL_OR_DOI_START = /^(?:https?:\/\/|www\.|10\.\d{4,9}\/)/i;
 const CONTAINS_URL_OR_DOI = /(?:https?:\/\/|www\.|\b10\.\d{4,9}\/)/i;
 const ENDS_WITH_URL_OR_DOI = /(?:https?:\/\/|www\.|\b10\.\d{4,9}\/)[^\s<>"'“”]*[.,;]?$/i;
+const URL_TAIL_CONTINUATION = /^(?:retrieved|accessed|available\s+(?:at|from)|viewed|\(?(?:accessed|retrieved))\b/i;
 const YEAR_TOKEN = /\b(?:19|20)\d{2}[a-z]?\b/;
 const PAREN_YEAR = /\((?:19|20)\d{2}[a-z]?\)/;
-const APA_SURNAME_COMMA = /^[A-Z\u00C0-\u017F][A-Za-z\u00C0-\u024F'-]{1,25}(?:\s+(?:de|del|de\s+la|van|von|der|den|la|le|da|dos|das)){0,2}\s*,\s*(?:[A-Z]\.|[A-Z][a-z]+)/;
+const APA_SURNAME_INITIAL = /^[A-Z\u00C0-\u017F][A-Za-z\u00C0-\u024F'-]{1,25}(?:\s+(?:de|del|de\s+la|van|von|der|den|la|le|da|dos|das)){0,2}\s*,\s*[A-Z]\./;
+const APA_SURNAME_NAME = /^[A-Z\u00C0-\u017F][A-Za-z\u00C0-\u024F'-]{1,25}(?:\s+(?:de|del|de\s+la|van|von|der|den|la|le|da|dos|das)){0,2}\s*,\s*[A-Z][a-z]+/;
 const NARRATIVE_OR_ORG_AUTHOR_YEAR = /^[A-Z\u00C0-\u017F][A-Za-z\u00C0-\u024F'-]{1,25}(?:\s+(?:et\s+al\.?|(?:&|and)\s+[A-Z\u00C0-\u017F][A-Za-z\u00C0-\u024F'-]{1,25}))?\s*\.?\s*\((?:19|20)\d{2}[a-z]?\)/;
 const IEEE_INITIALS_SURNAME = /^(?:[A-Z]\.\s*){1,3}[A-Z\u00C0-\u017F][A-Za-z\u00C0-\u024F'-]{2,25},/;
 
 function startsWithNewAuthorEntry(line: string): boolean {
   return (
-    APA_SURNAME_COMMA.test(line) ||
+    APA_SURNAME_INITIAL.test(line) ||
+    (APA_SURNAME_NAME.test(line) && (YEAR_TOKEN.test(line) || /\s(?:&|and)\s/i.test(line))) ||
     NARRATIVE_OR_ORG_AUTHOR_YEAR.test(line) ||
     IEEE_INITIALS_SURNAME.test(line)
   );
@@ -69,6 +74,19 @@ export function splitReferenceBlocks(input: string): string[] {
       continue;
     }
 
+    if (BIB_HEADING.test(line)) {
+      if (current) {
+        blocks.push(current);
+        current = '';
+      }
+      afterBlank = true;
+      continue;
+    }
+
+    if (PAGE_NUMBER_LINE.test(line)) {
+      continue;
+    }
+
     if (!current) {
       current = line;
       afterBlank = false;
@@ -82,25 +100,16 @@ export function splitReferenceBlocks(input: string): string[] {
       startsNew = false;
     } else if (LIST_MARKER_PREFIX.test(line)) {
       startsNew = true;
-    } else if (hasListMarkers) {
-      startsNew =
-        !LIST_MARKER_PREFIX.test(current) &&
-        ENDS_WITH_URL_OR_DOI.test(current) &&
-        BARE_URL_OR_DOI_START.test(line);
     } else if (BARE_URL_OR_DOI_START.test(line)) {
-      if (CONTAINS_URL_OR_DOI.test(current)) {
-        startsNew = true;
-      } else if (YEAR_TOKEN.test(current) || (current.length >= 30 && current.includes('.'))) {
-        startsNew = false;
-      } else {
-        startsNew = true;
-      }
-    } else if (ENDS_WITH_URL_OR_DOI.test(current)) {
+      startsNew =
+        CONTAINS_URL_OR_DOI.test(current) ||
+        !(YEAR_TOKEN.test(current) || (current.length >= 30 && current.includes('.')));
+    } else if (ENDS_WITH_URL_OR_DOI.test(current) && !URL_TAIL_CONTINUATION.test(line)) {
       startsNew = true;
     } else if (/[.!?)"'”]$/.test(current) && (current.length >= 35 || YEAR_TOKEN.test(current))) {
       startsNew =
         startsWithNewAuthorEntry(line) ||
-        (PAREN_YEAR.test(current) && PAREN_YEAR.test(line));
+        (!hasListMarkers && PAREN_YEAR.test(current) && PAREN_YEAR.test(line));
     }
 
     afterBlank = false;
