@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   ArrowUpRight,
   CheckCircle2,
+  ChevronDown,
   Copy,
   FileCheck2,
   FileSearch,
@@ -84,6 +85,62 @@ function categoryMeta(category: ResultCategory) {
   }
 }
 
+type AnnotatedRow = {
+  row: Row;
+  index: number;
+  discrepancies: string[];
+  duplicateRefs: number[];
+  category: ResultCategory;
+};
+
+function shortIssueTag(item: AnnotatedRow): string | null {
+  if (item.category !== 'attention') return null;
+  if (item.row.entry.malformedDoi) return 'Malformed DOI';
+  const first = item.discrepancies[0] ?? '';
+  if (first.startsWith('Title mismatch:')) return 'Title mismatch';
+  if (first.startsWith('Year mismatch:')) return 'Year mismatch';
+  if (first.startsWith('Author initial mismatch:')) return 'Initial mismatch';
+  if (first.startsWith('Author count mismatch:')) return 'Author count';
+  if (first.startsWith('Incomplete author list:')) return 'Missing authors';
+  if (first.startsWith('Author mismatch:')) return 'Author mismatch';
+  if (first.startsWith('Issue mismatch:')) return 'Issue mismatch';
+  if (item.duplicateRefs.length > 0) return 'Possible duplicate';
+  const signals = item.row.report?.signals ?? [];
+  if (signals.some(s => s.label === 'Record marks this work as a retraction notice')) return 'Retraction notice';
+  if (signals.some(s => s.label === 'DOI not found in these registries' || s.label === 'Domain not found')) return 'Not found';
+  if (signals.some(s => s.label === 'Incomplete reference' || s.label === 'Not a supported public reference')) return 'Incomplete stub';
+  return null;
+}
+
+function matchesSubFilter(item: AnnotatedRow, resultFilter: ResultFilter, subFilter: string): boolean {
+  if (subFilter === 'all') return true;
+  if (resultFilter === 'attention') {
+    const signals = item.row.report?.signals ?? [];
+    switch (subFilter) {
+      case 'metadata':
+        return item.discrepancies.length > 0;
+      case 'duplicate':
+        return item.duplicateRefs.length > 0;
+      case 'malformed':
+        return Boolean(item.row.entry.malformedDoi);
+      case 'missing':
+        return signals.some(
+          s =>
+            s.label === 'DOI not found in these registries' ||
+            s.label === 'Domain not found' ||
+            s.label === 'Record marks this work as a retraction notice',
+        );
+      case 'stub':
+        return signals.some(
+          s => s.label === 'Incomplete reference' || s.label === 'Not a supported public reference',
+        );
+      default:
+        return true;
+    }
+  }
+  return item.row.entry.kind === subFilter;
+}
+
 const primary =
   'inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground';
 const secondary =
@@ -124,7 +181,10 @@ export function ReferenceChecker({
   const [duplicates, setDuplicates] = useState(0);
   const [selected, setSelected] = useState<number[]>([]);
   const [resultFilter, setResultFilter] = useState<ResultFilter>('all');
+  const [subFilter, setSubFilter] = useState('all');
   const [resultQuery, setResultQuery] = useState('');
+  const [inputCollapsed, setInputCollapsed] = useState(false);
+  const [expandedIndices, setExpandedIndices] = useState<Set<number>>(() => new Set());
   const [checking, setChecking] = useState(false);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState('');
@@ -310,7 +370,9 @@ export function ReferenceChecker({
     setDuplicates(ignored);
     setSelected([]);
     setResultFilter('all');
+    setSubFilter('all');
     setResultQuery('');
+    setExpandedIndices(new Set());
     setChecking(true);
     try {
       for (let offset = 0; offset < entries.length; offset += 4) {
@@ -597,8 +659,10 @@ export function ReferenceChecker({
 
   useEffect(() => {
     if (wasCheckingRef.current && !checking && rows.length > 0) {
+      setInputCollapsed(true);
       if (counts.attention > 0) {
         setResultFilter('attention');
+        setSubFilter('all');
       }
     }
     wasCheckingRef.current = checking;
@@ -608,6 +672,9 @@ export function ReferenceChecker({
     const query = resultQuery.trim().toLowerCase();
     return annotatedRows.filter(item => {
       if (resultFilter !== 'all' && (!item.row.report || item.category !== resultFilter)) {
+        return false;
+      }
+      if (!matchesSubFilter(item, resultFilter, subFilter)) {
         return false;
       }
       if (!query) return true;
@@ -621,7 +688,68 @@ export function ReferenceChecker({
         .toLowerCase();
       return haystack.includes(query);
     });
-  }, [annotatedRows, resultFilter, resultQuery]);
+  }, [annotatedRows, resultFilter, subFilter, resultQuery]);
+
+  const subFilterOptions = useMemo(() => {
+    if (resultFilter === 'attention') {
+      const options: { value: string; label: string }[] = [
+        { value: 'all', label: `All issues (${counts.attention})` },
+      ];
+      if (counts.metadataMismatches > 0) {
+        options.push({ value: 'metadata', label: `Metadata mismatches (${counts.metadataMismatches})` });
+      }
+      if (counts.possibleDuplicates > 0) {
+        options.push({ value: 'duplicate', label: `Possible duplicates (${counts.possibleDuplicates})` });
+      }
+      if (counts.malformedDois > 0) {
+        options.push({ value: 'malformed', label: `Malformed DOIs (${counts.malformedDois})` });
+      }
+      const missingOrRetraction = counts.missingRecords + counts.retractions;
+      if (missingOrRetraction > 0) {
+        options.push({ value: 'missing', label: `Not found / retracted (${missingOrRetraction})` });
+      }
+      if (counts.stubs > 0) {
+        options.push({ value: 'stub', label: `Incomplete stubs (${counts.stubs})` });
+      }
+      return options;
+    }
+    const base = resultFilter === 'all'
+      ? annotatedRows
+      : annotatedRows.filter(item => item.row.report && item.category === resultFilter);
+    const doiCount = base.filter(item => item.row.entry.kind === 'doi').length;
+    const urlCount = base.filter(item => item.row.entry.kind === 'url').length;
+    const citationCount = base.filter(item => item.row.entry.kind === 'citation').length;
+    return [
+      { value: 'all', label: `All types (${base.length})` },
+      ...(doiCount > 0 ? [{ value: 'doi', label: `DOIs (${doiCount})` }] : []),
+      ...(urlCount > 0 ? [{ value: 'url', label: `Web links (${urlCount})` }] : []),
+      ...(citationCount > 0 ? [{ value: 'citation', label: `Citations (${citationCount})` }] : []),
+    ];
+  }, [annotatedRows, resultFilter, counts]);
+
+  const allFilteredExpanded =
+    filteredRows.length > 0 && filteredRows.every(item => expandedIndices.has(item.index));
+
+  function toggleRow(index: number) {
+    setExpandedIndices(prev => {
+      const next = new Set(prev);
+      if (next.has(index)) next.delete(index);
+      else next.add(index);
+      return next;
+    });
+  }
+
+  function toggleAllFiltered() {
+    setExpandedIndices(prev => {
+      const next = new Set(prev);
+      if (allFilteredExpanded) {
+        for (const item of filteredRows) next.delete(item.index);
+      } else {
+        for (const item of filteredRows) next.add(item.index);
+      }
+      return next;
+    });
+  }
 
   async function copySummary() {
     const flagged = annotatedRows.filter(
@@ -704,8 +832,33 @@ export function ReferenceChecker({
         </p>
       </div>
 
-      {/* Mode 1: Existing Paste bibliography form */}
+      {/* Mode 1: Existing Paste bibliography form (collapsible once results exist) */}
       {mode === 'bibliography' && (
+        rows.length > 0 && !checking && inputCollapsed ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 sm:px-6">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent text-accent-foreground">
+                <ListChecks className="size-4" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-foreground">Bibliography loaded</p>
+                <p className="truncate text-xs tabular-nums text-muted-foreground">
+                  {rows.length} {rows.length === 1 ? 'reference' : 'references'}
+                  {duplicates ? ` · ${duplicates} duplicate${duplicates === 1 ? '' : 's'} skipped` : ''}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              aria-expanded={false}
+              className={secondary}
+              onClick={() => setInputCollapsed(false)}
+            >
+              <ChevronDown className="size-4" aria-hidden="true" />
+              Edit bibliography
+            </button>
+          </div>
+        ) : (
         <form
           onSubmit={event => {
             event.preventDefault();
@@ -713,18 +866,31 @@ export function ReferenceChecker({
           }}
           className="space-y-4 rounded-xl border border-border bg-card p-4 sm:p-6"
         >
-          <div className="flex items-start gap-3">
-            <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-accent text-accent-foreground">
-              <ListChecks className="size-5" aria-hidden="true" />
-            </span>
-            <div>
-              <label htmlFor={inputId} className="text-base font-semibold text-foreground">
-                Paste your bibliography
-              </label>
-              <p id={`${inputId}-help`} className="mt-1 text-sm text-muted-foreground">
-                Paste citations, links, or DOIs—wrapped multi-line entries from PDFs or Word are merged automatically. Up to {REFERENCE_LIMIT} unique entries per check.
-              </p>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-accent text-accent-foreground">
+                <ListChecks className="size-5" aria-hidden="true" />
+              </span>
+              <div>
+                <label htmlFor={inputId} className="text-base font-semibold text-foreground">
+                  Paste your bibliography
+                </label>
+                <p id={`${inputId}-help`} className="mt-1 text-sm text-muted-foreground">
+                  Paste citations, links, or DOIs—wrapped multi-line entries from PDFs or Word are merged automatically. Up to {REFERENCE_LIMIT} unique entries per check.
+                </p>
+              </div>
             </div>
+            {rows.length > 0 && !checking && (
+              <button
+                type="button"
+                aria-expanded={true}
+                className={secondary}
+                onClick={() => setInputCollapsed(true)}
+              >
+                <ChevronDown className="size-4 rotate-180" aria-hidden="true" />
+                Hide input
+              </button>
+            )}
           </div>
           <textarea
             id={inputId}
@@ -756,6 +922,7 @@ export function ReferenceChecker({
                 className={secondary}
                 onClick={() => {
                   setInput('');
+                  setInputCollapsed(false);
                   setError('');
                   setNotice('');
                 }}
@@ -783,6 +950,7 @@ export function ReferenceChecker({
             )}
           </div>
         </form>
+        )
       )}
 
       {/* Mode 2: Audit manuscript (in-text ↔ bibliography + optional AI citation accuracy) */}
@@ -1252,7 +1420,7 @@ export function ReferenceChecker({
             </p>
           )}
           {complete > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+            <div className="space-y-3 pt-0.5">
               <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter reference results">
                 {(
                   [
@@ -1267,7 +1435,10 @@ export function ReferenceChecker({
                     key={key}
                     type="button"
                     aria-pressed={resultFilter === key}
-                    onClick={() => setResultFilter(key)}
+                    onClick={() => {
+                      setResultFilter(key);
+                      setSubFilter('all');
+                    }}
                     className={`min-h-11 rounded-md px-3 text-sm font-semibold tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
                       resultFilter === key
                         ? 'bg-accent text-accent-foreground'
@@ -1280,32 +1451,56 @@ export function ReferenceChecker({
                   </button>
                 ))}
               </div>
-              {rows.length > 8 && (
-                <div className="relative min-w-0 flex-1 sm:max-w-xs">
-                  <label htmlFor={`${inputId}-filter`} className="sr-only">
-                    Filter checked references
-                  </label>
-                  <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-                  <input
-                    id={`${inputId}-filter`}
-                    type="search"
-                    value={resultQuery}
-                    onChange={event => setResultQuery(event.target.value)}
-                    placeholder="Filter results…"
-                    className="h-11 w-full rounded-lg border border-input bg-background pl-9 pr-10 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              <div className="flex flex-wrap items-center gap-2">
+                {subFilterOptions.length > 1 && (
+                  <WorkspaceSelect
+                    value={subFilter}
+                    onValueChange={setSubFilter}
+                    options={subFilterOptions}
+                    ariaLabel={resultFilter === 'attention' ? 'Filter by issue type' : 'Filter by reference type'}
+                    triggerClassName="h-11 min-w-48 bg-background"
                   />
-                  {resultQuery && (
-                    <button
-                      type="button"
-                      aria-label="Clear filter query"
-                      onClick={() => setResultQuery('')}
-                      className="absolute right-0.5 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-                    >
-                      <X className="size-4" aria-hidden="true" />
-                    </button>
-                  )}
-                </div>
-              )}
+                )}
+                {rows.length > 8 && (
+                  <div className="relative min-w-44 flex-1 sm:max-w-xs">
+                    <label htmlFor={`${inputId}-filter`} className="sr-only">
+                      Filter checked references
+                    </label>
+                    <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                    <input
+                      id={`${inputId}-filter`}
+                      type="search"
+                      value={resultQuery}
+                      onChange={event => setResultQuery(event.target.value)}
+                      placeholder="Filter results…"
+                      className="h-11 w-full rounded-lg border border-input bg-background pl-9 pr-10 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    />
+                    {resultQuery && (
+                      <button
+                        type="button"
+                        aria-label="Clear filter query"
+                        onClick={() => setResultQuery('')}
+                        className="absolute right-0.5 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                      >
+                        <X className="size-4" aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
+                )}
+                {filteredRows.length > 0 && (
+                  <button
+                    type="button"
+                    className={`${secondary} ml-auto`}
+                    onClick={toggleAllFiltered}
+                  >
+                    <ChevronDown
+                      className={`size-4 transition-transform motion-reduce:transition-none ${allFilteredExpanded ? 'rotate-180' : ''}`}
+                      aria-hidden="true"
+                    />
+                    {allFilteredExpanded ? 'Collapse all' : 'Expand all'}
+                  </button>
+                )}
+              </div>
             </div>
           )}
           <p className="text-sm text-muted-foreground">
@@ -1327,7 +1522,7 @@ export function ReferenceChecker({
             <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-6 sm:px-6">
               <p className="text-sm text-muted-foreground">
                 {resultQuery.trim()
-                  ? `No references match “${resultQuery.trim()}” in this category.`
+                  ? `No references match “${resultQuery.trim()}” with the current filters.`
                   : 'No references in this category.'}
               </p>
               <button
@@ -1335,6 +1530,7 @@ export function ReferenceChecker({
                 className={secondary}
                 onClick={() => {
                   setResultFilter('all');
+                  setSubFilter('all');
                   setResultQuery('');
                 }}
               >
@@ -1343,111 +1539,145 @@ export function ReferenceChecker({
             </div>
           ) : (
             <ol className="divide-y divide-border">
-              {filteredRows.map(({ row, index, discrepancies, duplicateRefs, category }) => {
+              {filteredRows.map(item => {
+                const { row, index, discrepancies, duplicateRefs, category } = item;
                 const link = reviewedLink(row);
                 const meta = row.report ? categoryMeta(category) : null;
                 const StatusIcon = meta?.Icon;
+                const issueTag = shortIssueTag(item);
+                const isOpen = expandedIndices.has(index);
+                const panelId = `ref-detail-${inputId}-${index}`;
+                const kindLabel = row.entry.kind === 'doi' ? 'DOI' : row.entry.kind === 'url' ? 'Web link' : 'Citation';
                 return (
-                  <li key={`${row.entry.kind}-${row.entry.value}`} className="space-y-2.5 px-4 py-4 sm:px-6">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-semibold tabular-nums text-foreground">
-                          {row.entry.kind === 'doi' ? 'DOI' : row.entry.kind === 'url' ? 'Web link' : 'Citation'}{' '}
-                          #{index + 1}
-                        </span>
-                        {meta && StatusIcon && (
-                          <span className={`inline-flex items-center gap-1 text-xs font-medium ${meta.tone}`}>
-                            <StatusIcon className="size-3.5 shrink-0" aria-hidden="true" />
-                            {meta.label}
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        {row.entry.href && link && (
-                          <a
-                            href={link.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-input bg-card px-3 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                          >
-                            <Globe2 className="size-4" aria-hidden="true" />
-                            Open original
-                            <ArrowUpRight className="size-3.5 text-muted-foreground" aria-hidden="true" />
-                            <span className="sr-only">for reference {index + 1} in a new tab</span>
-                          </a>
-                        )}
-                        {onSave && link && row.report && (
-                          <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium">
-                            <input
-                              type="checkbox"
-                              className="size-4 accent-primary"
-                              checked={selected.includes(index)}
-                              disabled={saving}
-                              onChange={() =>
-                                setSelected(previous =>
-                                  previous.includes(index) ? previous.filter(i => i !== index) : [...previous, index],
-                                )
-                              }
-                              aria-label={`Select reference ${index + 1}`}
-                            />
-                            Select
-                          </label>
-                        )}
-                      </div>
+                  <li key={`${row.entry.kind}-${row.entry.value}`}>
+                    <div className="flex items-center gap-2 px-3 py-1.5 sm:px-5">
+                      {onSave && link && row.report && (
+                        <label className="flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-lg border border-border px-2.5 text-sm font-medium">
+                          <input
+                            type="checkbox"
+                            className="size-4 accent-primary"
+                            checked={selected.includes(index)}
+                            disabled={saving}
+                            onChange={() =>
+                              setSelected(previous =>
+                                previous.includes(index) ? previous.filter(i => i !== index) : [...previous, index],
+                              )
+                            }
+                            aria-label={`Select reference ${index + 1}`}
+                          />
+                          <span className="sr-only sm:not-sr-only">Select</span>
+                        </label>
+                      )}
+                      <button
+                        type="button"
+                        aria-expanded={isOpen}
+                        aria-controls={panelId}
+                        onClick={() => toggleRow(index)}
+                        className="flex min-h-11 min-w-0 flex-1 items-center justify-between gap-3 rounded-lg px-2 py-2 text-left transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                            <span className="text-xs font-semibold tabular-nums text-muted-foreground">
+                              #{index + 1} · {kindLabel}
+                            </span>
+                            {meta && StatusIcon && (
+                              <span className={`inline-flex items-center gap-1 text-xs font-medium ${meta.tone}`}>
+                                <StatusIcon className="size-3.5 shrink-0" aria-hidden="true" />
+                                {meta.label}
+                              </span>
+                            )}
+                            {issueTag && (
+                              <span className="rounded bg-amber-100/80 px-1.5 py-0.5 text-xs font-medium text-amber-900 dark:bg-amber-950/50 dark:text-amber-200">
+                                {issueTag}
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-0.5 truncate text-sm text-foreground">{row.entry.citation}</p>
+                        </div>
+                        <ChevronDown
+                          className={`size-4 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none ${isOpen ? 'rotate-180' : ''}`}
+                          aria-hidden="true"
+                        />
+                      </button>
                     </div>
 
-                    <p className="break-words text-sm leading-6 text-muted-foreground">{row.entry.citation}</p>
+                    {isOpen && (
+                      <div
+                        id={panelId}
+                        role="region"
+                        aria-label={`Details for reference ${index + 1}`}
+                        className="space-y-3 border-t border-border/60 bg-muted/20 px-4 py-3.5 sm:px-6"
+                      >
+                        <p className="break-words text-sm leading-6 text-foreground">{row.entry.citation}</p>
 
-                    {(discrepancies.length > 0 || duplicateRefs.length > 0) && (
-                      <div className="space-y-1.5 rounded-lg border border-amber-300/70 bg-amber-50/70 px-3 py-2 text-sm text-amber-950 dark:border-amber-700/60 dark:bg-amber-950/30 dark:text-amber-100">
-                        {duplicateRefs.length > 0 && (
-                          <p className="flex items-start gap-2 font-medium">
-                            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
-                            <span>
-                              Possible duplicate of {duplicateRefs.map(n => `#${n}`).join(', ')} — verify whether these cite the same publication and keep one consistent entry.
-                            </span>
-                          </p>
-                        )}
-                        {discrepancies.map(item => (
-                          <p key={item} className="flex items-start gap-2 font-medium">
-                            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
-                            <span>{item}</span>
-                          </p>
-                        ))}
-                      </div>
-                    )}
-
-                    {row.report ? (
-                      <ul className="space-y-1.5">
-                        {row.report.signals.map(signal => {
-                          const href = signal.href && safeWebUrl(signal.href);
-                          return (
-                            <li
-                              key={`${signal.source}-${signal.label}`}
-                              className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-md border border-border/70 bg-muted/50 px-3 py-2 text-sm"
-                            >
-                              <p className="min-w-0 flex-1 break-words text-muted-foreground">
-                                <span className="font-semibold text-foreground">{signal.label}</span>
-                                {' · '}
-                                {signal.source}
-                                {signal.detail ? ` — ${signal.detail}` : ''}
+                        {(discrepancies.length > 0 || duplicateRefs.length > 0) && (
+                          <div className="space-y-1.5 rounded-lg border border-amber-300/70 bg-amber-50/70 px-3 py-2 text-sm text-amber-950 dark:border-amber-700/60 dark:bg-amber-950/30 dark:text-amber-100">
+                            {duplicateRefs.length > 0 && (
+                              <p className="flex items-start gap-2 font-medium">
+                                <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                                <span>
+                                  Possible duplicate of {duplicateRefs.map(n => `#${n}`).join(', ')} — verify whether these cite the same publication and keep one consistent entry.
+                                </span>
                               </p>
-                              {href && (
-                                <a
-                                  href={href}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex min-h-9 shrink-0 items-center gap-0.5 font-medium text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                            )}
+                            {discrepancies.map(itemText => (
+                              <p key={itemText} className="flex items-start gap-2 font-medium">
+                                <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                                <span>{itemText}</span>
+                              </p>
+                            ))}
+                          </div>
+                        )}
+
+                        {row.report ? (
+                          <ul className="space-y-1.5">
+                            {row.report.signals.map(signal => {
+                              const href = signal.href && safeWebUrl(signal.href);
+                              return (
+                                <li
+                                  key={`${signal.source}-${signal.label}`}
+                                  className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-md border border-border/70 bg-card px-3 py-2 text-sm"
                                 >
-                                  Open evidence <ArrowUpRight className="size-3.5" aria-hidden="true" />
-                                </a>
-                              )}
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    ) : (
-                      <p className="text-sm text-muted-foreground">{checking ? 'Waiting for checks…' : 'Not checked'}</p>
+                                  <p className="min-w-0 flex-1 break-words text-muted-foreground">
+                                    <span className="font-semibold text-foreground">{signal.label}</span>
+                                    {' · '}
+                                    {signal.source}
+                                    {signal.detail ? ` — ${signal.detail}` : ''}
+                                  </p>
+                                  {href && (
+                                    <a
+                                      href={href}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex min-h-9 shrink-0 items-center gap-0.5 font-medium text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                    >
+                                      Open evidence <ArrowUpRight className="size-3.5" aria-hidden="true" />
+                                    </a>
+                                  )}
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        ) : (
+                          <p className="text-sm text-muted-foreground">{checking ? 'Waiting for checks…' : 'Not checked'}</p>
+                        )}
+
+                        {row.entry.href && link && (
+                          <div>
+                            <a
+                              href={link.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-input bg-card px-3 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                            >
+                              <Globe2 className="size-4" aria-hidden="true" />
+                              Open original
+                              <ArrowUpRight className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                              <span className="sr-only">for reference {index + 1} in a new tab</span>
+                            </a>
+                          </div>
+                        )}
+                      </div>
                     )}
                   </li>
                 );
