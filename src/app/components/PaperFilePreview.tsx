@@ -2,7 +2,7 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSPr
 import { ChevronLeft, ChevronRight, FileText, Presentation } from 'lucide-react';
 import type { PDFDocumentProxy, PDFPageProxy, RenderTask, TextLayer as PdfTextLayer } from 'pdfjs-dist';
 import { DocumentCanvasShell, DocumentPaperSheet, docToolbarButton } from './DocumentCanvasShell';
-import { detectDocKind, documentStats, type UnifiedDocKind } from '../utils/documentViewer';
+import { detectDocKind, documentStats, sliceDocxHtmlForSection, type DocxSectionWindow, type UnifiedDocKind } from '../utils/documentViewer';
 import { extractPptxSlides, type PptxSlide } from '../utils/pptxPreview';
 import './paper-preview.css';
 
@@ -179,10 +179,18 @@ interface UnifiedSlotProps {
   banner?: ReactNode;
 }
 
-function PdfDesk({ source, subtitle, leading, actions, banner, focusPage }: UnifiedSlotProps & {
+function PdfDesk({ source, subtitle, leading, actions, banner, focusPage, pageWindow }: UnifiedSlotProps & {
   source: PdfSource;
   focusPage?: { page: number; thread: string };
+  pageWindow?: { startPage: number; endPage: number };
 }) {
+  const firstPage = pageWindow ? Math.max(1, Math.min(source.doc.numPages, pageWindow.startPage)) : 1;
+  const lastPage = pageWindow ? Math.max(firstPage, Math.min(source.doc.numPages, pageWindow.endPage)) : source.doc.numPages;
+  const pageNumbers = useMemo(
+    () => Array.from({ length: lastPage - firstPage + 1 }, (_, i) => firstPage + i),
+    [firstPage, lastPage],
+  );
+  const isScoped = Boolean(pageWindow && (firstPage > 1 || lastPage < source.doc.numPages));
   const [page, setPage] = useState(1);
   const [pageInput, setPageInput] = useState('1');
   const [range, setRange] = useState<PageRange>({ first: 1, last: 2 });
@@ -192,18 +200,18 @@ function PdfDesk({ source, subtitle, leading, actions, banner, focusPage }: Unif
   const scroller = useRef<HTMLDivElement>(null);
   const stack = useRef<HTMLDivElement>(null);
   const zoomAnchor = useRef<number | null>(null);
-  const count = source.doc.numPages;
+  const count = pageNumbers.length;
 
   useEffect(() => {
     let active = true;
-    void source.doc.getPage(1).then(first => {
+    void source.doc.getPage(firstPage).then(first => {
       if (active) {
         const { width, height } = first.getViewport({ scale: 1 });
         setPageSize({ width, height });
       }
     }).catch(() => {});
     return () => { active = false; };
-  }, [source]);
+  }, [source, firstPage]);
 
   function jumpTo(number: number) {
     const target = stack.current?.children.item(number - 1) as HTMLElement | null | undefined;
@@ -219,8 +227,10 @@ function PdfDesk({ source, subtitle, leading, actions, banner, focusPage }: Unif
   }, [zoom]);
 
   useEffect(() => {
-    if (focusPage && paneWidth && focusPage.page >= 1 && focusPage.page <= count) jumpTo(focusPage.page);
-  }, [count, focusPage?.page, focusPage?.thread, paneWidth]);
+    if (!focusPage || !paneWidth) return;
+    const localPage = focusPage.page - firstPage + 1;
+    if (localPage >= 1 && localPage <= count) jumpTo(localPage);
+  }, [count, firstPage, focusPage?.page, focusPage?.thread, paneWidth]);
 
   useEffect(() => {
     const viewport = scroller.current;
@@ -283,6 +293,7 @@ function PdfDesk({ source, subtitle, leading, actions, banner, focusPage }: Unif
       scrollerRef={scroller}
       ariaLabel="PDF document pages"
       banner={banner}
+      status={isScoped ? <span>{firstPage === lastPage ? `p. ${firstPage}` : `pp. ${firstPage}–${lastPage}`}</span> : undefined}
       onPrint={() => window.print()}
       leading={
         <>
@@ -300,11 +311,11 @@ function PdfDesk({ source, subtitle, leading, actions, banner, focusPage }: Unif
       actions={actions}
     >
       <div ref={stack} className="flex w-max min-w-full flex-col items-center gap-5 px-3 py-6 sm:px-6 sm:py-8">
-        {Array.from({ length: count }, (_, index) => (
+        {pageNumbers.map((pdfPageNum, index) => (
           <PdfSheet
-            key={index}
+            key={pdfPageNum}
             source={source}
-            number={index + 1}
+            number={pdfPageNum}
             active={paneWidth > 0 && index + 1 >= range.first && index + 1 <= range.last}
             defaultWidth={pageSize.width}
             defaultHeight={pageSize.height}
@@ -321,10 +332,11 @@ export function PdfPreview({
   blob,
   actions,
   focusPage,
+  pageWindow,
   subtitle,
   leading,
   banner,
-}: UnifiedSlotProps & { blob: Blob; focusPage?: { page: number; thread: string } }) {
+}: UnifiedSlotProps & { blob: Blob; focusPage?: { page: number; thread: string }; pageWindow?: { startPage: number; endPage: number } }) {
   const [source, setSource] = useState<PdfSource>();
   const [issue, setIssue] = useState('');
   const [zoom, setZoom] = useState('fit');
@@ -360,6 +372,7 @@ export function PdfPreview({
         actions={actions}
         banner={banner}
         focusPage={focusPage}
+        pageWindow={pageWindow}
       />
     );
   }
@@ -379,7 +392,7 @@ export function PdfPreview({
   );
 }
 
-export function DocxPreview({ blob, subtitle, leading, actions, banner }: UnifiedSlotProps & { blob: Blob }) {
+export function DocxPreview({ blob, subtitle, leading, actions, banner, sectionWindow }: UnifiedSlotProps & { blob: Blob; sectionWindow?: DocxSectionWindow }) {
   const [content, setContent] = useState<string>();
   const [plainText, setPlainText] = useState('');
   const [failed, setFailed] = useState(false);
@@ -416,7 +429,16 @@ export function DocxPreview({ blob, subtitle, leading, actions, banner }: Unifie
     return () => { active = false; };
   }, [blob]);
 
-  const stats = useMemo(() => documentStats(plainText), [plainText]);
+  const scopedHtml = useMemo(
+    () => (content ? sliceDocxHtmlForSection(content, sectionWindow) : content),
+    [content, sectionWindow],
+  );
+  const statsText = useMemo(() => {
+    if (!scopedHtml) return plainText;
+    if (scopedHtml === content) return plainText;
+    return scopedHtml.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  }, [scopedHtml, content, plainText]);
+  const stats = useMemo(() => documentStats(statsText), [statsText]);
   const scale = zoom === 'fit' ? 1 : Number(zoom);
 
   return (
@@ -428,7 +450,7 @@ export function DocxPreview({ blob, subtitle, leading, actions, banner }: Unifie
       leading={leading}
       actions={actions}
       banner={banner}
-      onPrint={content ? () => window.print() : undefined}
+      onPrint={scopedHtml ? () => window.print() : undefined}
       ariaLabel="Word document reading view"
       status={
         stats.words > 0 ? (
@@ -440,9 +462,9 @@ export function DocxPreview({ blob, subtitle, leading, actions, banner }: Unifie
         <DocumentPaperSheet zoom={zoom} className="min-h-[70dvh] px-6 py-8 sm:px-14 sm:py-14">
           {failed ? (
             <PreviewMessage title="Document preview unavailable" detail="Download the original to open it in your word processor." state="alert" />
-          ) : content == null ? (
+          ) : scopedHtml == null ? (
             <PreviewMessage title="Preparing document" detail="Loading the document for reading…" state="status" />
-          ) : !content.trim() ? (
+          ) : !scopedHtml.trim() ? (
             <PreviewMessage title="Nothing to preview" detail="This document has no supported content. You can still download the original." />
           ) : (
             <div
@@ -452,7 +474,7 @@ export function DocxPreview({ blob, subtitle, leading, actions, banner }: Unifie
               aria-label="Document reading view"
               style={{ fontSize: `${Math.round(16 * scale)}px` }}
               className="overflow-x-auto wrap-anywhere font-serif leading-[1.75] text-foreground focus-visible:outline-2 focus-visible:outline-ring [&_blockquote]:border-l [&_blockquote]:border-border [&_blockquote]:pl-4 [&_blockquote]:italic [&_blockquote]:text-muted-foreground [&_h1]:mt-6 [&_h1]:mb-3 [&_h1]:text-[1.75em] [&_h1]:font-semibold [&_h1]:leading-tight [&_h2]:mt-5 [&_h2]:mb-2.5 [&_h2]:text-[1.35em] [&_h2]:font-semibold [&_h2]:leading-snug [&_h3]:mt-4 [&_h3]:mb-2 [&_h3]:text-[1.15em] [&_h3]:font-semibold [&_img]:mx-auto [&_img]:my-5 [&_img]:max-w-full [&_li]:my-1 [&_ol]:mb-4 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:mb-3.5 [&_table]:my-5 [&_table]:w-full [&_table]:border-collapse [&_td]:border [&_td]:border-border [&_td]:p-2.5 [&_th]:border [&_th]:border-border [&_th]:bg-muted [&_th]:p-2.5 [&_th]:text-left [&_ul]:mb-4 [&_ul]:list-disc [&_ul]:pl-6"
-              dangerouslySetInnerHTML={{ __html: content }}
+              dangerouslySetInnerHTML={{ __html: scopedHtml }}
             />
           )}
         </DocumentPaperSheet>
@@ -616,6 +638,8 @@ export function UnifiedFileViewer({
   actions,
   banner,
   focusPage,
+  pageWindow,
+  sectionWindow,
   loading,
   failed,
   missing,
@@ -624,6 +648,8 @@ export function UnifiedFileViewer({
   blob?: Blob;
   fileType?: string;
   focusPage?: { page: number; thread: string };
+  pageWindow?: { startPage: number; endPage: number };
+  sectionWindow?: DocxSectionWindow;
   loading?: boolean;
   failed?: boolean;
   missing?: boolean;
@@ -641,6 +667,7 @@ export function UnifiedFileViewer({
         actions={actions}
         banner={banner}
         focusPage={focusPage}
+        pageWindow={pageWindow}
       />
     );
   }
@@ -653,6 +680,7 @@ export function UnifiedFileViewer({
         leading={leading}
         actions={actions}
         banner={banner}
+        sectionWindow={sectionWindow}
       />
     );
   }

@@ -186,8 +186,14 @@ export function applyScrapedSectionsToProject(
   }
 
   // 2. Map each confirmed extracted section onto matching existing section or create a new one
+  const upperFormat = options.sourceFileType.toUpperCase();
+  const preserveOriginalFile = Boolean(
+    options.sourceFileId && (upperFormat === 'PDF' || upperFormat === 'DOCX'),
+  );
   const matchedIndices = new Set<number>();
-  for (const detected of confirmed) {
+  for (let idx = 0; idx < confirmed.length; idx++) {
+    const detected = confirmed[idx];
+    const nextDetected = confirmed[idx + 1];
     const detectedKey = normalizeSectionKey(detected.title);
     const matchIndex = next.findIndex((section, index) => {
       if (!isCanonicalChapterSection(section) || matchedIndices.has(index)) return false;
@@ -201,6 +207,8 @@ export function applyScrapedSectionsToProject(
       startPage: detected.startPage,
       endPage: detected.endPage,
       extractedAt: importedAt,
+      sectionTitle: detected.title,
+      nextSectionTitle: nextDetected?.title,
     };
 
     const pageNote =
@@ -212,26 +220,42 @@ export function applyScrapedSectionsToProject(
       matchedIndices.add(matchIndex);
       const target = next[matchIndex];
       const nextVersionNum = 1 + Math.max(0, ...target.versions.map(v => v.versionNumber));
-      const draftVersion: PaperVersion = {
-        versionNumber: nextVersionNum,
-        type: 'draft',
-        url: '',
-        draftText: detected.content,
-        draftSnapshot: false,
-        uploadedBy: options.uploadedBy,
-        uploadedAt: displayDate,
-        importedBaseline: target.versions.length === 0,
-        changeNote: pageNote,
-        sourceFingerprint: options.sourceFingerprint,
-        sourceMapping,
-      };
+      const chapterVersion: PaperVersion = preserveOriginalFile
+        ? {
+            versionNumber: nextVersionNum,
+            type: 'file',
+            fileType: upperFormat,
+            fileId: options.sourceFileId,
+            url: '',
+            title: detected.title,
+            draftText: detected.content,
+            uploadedBy: options.uploadedBy,
+            uploadedAt: displayDate,
+            importedBaseline: target.versions.length === 0,
+            changeNote: pageNote,
+            sourceFingerprint: options.sourceFingerprint,
+            sourceMapping,
+          }
+        : {
+            versionNumber: nextVersionNum,
+            type: 'draft',
+            url: '',
+            draftText: detected.content,
+            draftSnapshot: false,
+            uploadedBy: options.uploadedBy,
+            uploadedAt: displayDate,
+            importedBaseline: target.versions.length === 0,
+            changeNote: pageNote,
+            sourceFingerprint: options.sourceFingerprint,
+            sourceMapping,
+          };
       next[matchIndex] = {
         ...target,
         title: detected.title,
         sectionType: detected.sectionType,
         includeInManuscript: target.includeInManuscript ?? true,
         sourceMapping,
-        versions: [draftVersion, ...target.versions],
+        versions: [chapterVersion, ...target.versions],
       };
     } else {
       const slug = detected.title
@@ -245,19 +269,35 @@ export function applyScrapedSectionsToProject(
         candidateId = `scraped-${slug || 'section'}-${suffix++}`;
       }
 
-      const draftVersion: PaperVersion = {
-        versionNumber: 1,
-        type: 'draft',
-        url: '',
-        draftText: detected.content,
-        draftSnapshot: false,
-        uploadedBy: options.uploadedBy,
-        uploadedAt: displayDate,
-        importedBaseline: true,
-        changeNote: pageNote,
-        sourceFingerprint: options.sourceFingerprint,
-        sourceMapping,
-      };
+      const chapterVersion: PaperVersion = preserveOriginalFile
+        ? {
+            versionNumber: 1,
+            type: 'file',
+            fileType: upperFormat,
+            fileId: options.sourceFileId,
+            url: '',
+            title: detected.title,
+            draftText: detected.content,
+            uploadedBy: options.uploadedBy,
+            uploadedAt: displayDate,
+            importedBaseline: true,
+            changeNote: pageNote,
+            sourceFingerprint: options.sourceFingerprint,
+            sourceMapping,
+          }
+        : {
+            versionNumber: 1,
+            type: 'draft',
+            url: '',
+            draftText: detected.content,
+            draftSnapshot: false,
+            uploadedBy: options.uploadedBy,
+            uploadedAt: displayDate,
+            importedBaseline: true,
+            changeNote: pageNote,
+            sourceFingerprint: options.sourceFingerprint,
+            sourceMapping,
+          };
 
       const unifiedIndex = next.findIndex(s => s.id === UNIFIED_MANUSCRIPT_SECTION_ID);
       const newSection: PaperSection = {
@@ -266,7 +306,7 @@ export function applyScrapedSectionsToProject(
         sectionType: detected.sectionType,
         includeInManuscript: true,
         sourceMapping,
-        versions: [draftVersion],
+        versions: [chapterVersion],
       };
       if (unifiedIndex >= 0) {
         next.splice(unifiedIndex, 0, newSection);
@@ -390,7 +430,7 @@ export function assembleUnifiedManuscript(
       });
     } else {
       const fallbackKey = `${section.id}:${version.versionNumber}`;
-      const extracted = options.extractedFallbacks?.[fallbackKey]?.trim();
+      const extracted = (version.draftText ?? options.extractedFallbacks?.[fallbackKey] ?? '').trim();
       if (extracted) {
         items.push({
           sectionId: section.id,

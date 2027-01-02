@@ -6,7 +6,9 @@ import {
 } from '../src/app/utils/documentIntelligence.ts';
 import {
   applyScrapedSectionsToProject,
+  assembleUnifiedManuscript,
 } from '../src/app/utils/manuscriptComposition.ts';
+import { sliceDocxHtmlForSection } from '../src/app/utils/documentViewer.ts';
 import { SECTION_TITLES } from '../src/app/data/paper.ts';
 
 function defaultProjectSections() {
@@ -156,4 +158,69 @@ test('maps unprefixed standard 5-chapter headings into section-1 through section
   for (let i = 1; i <= 5; i++) {
     assert.equal(mapped.find(s => s.id === `section-${i}`)?.versions.length, 1);
   }
+});
+
+test('applyScrapedSectionsToProject preserves original PDF/DOCX format while storing text for assembly', () => {
+  const pages = [
+    { pageNumber: 1, text: 'Chapter 1 — Introduction\nIntro paragraph with study background.' },
+    { pageNumber: 3, text: 'Chapter 2 — Review of Related Literature\nLiterature synthesis paragraph.' },
+    { pageNumber: 6, text: 'Chapter 3 — Methodology\nMethodology description paragraph.' },
+  ];
+  const result = detectDocumentStructure(pages, 'proposal.pdf');
+  const mapped = applyScrapedSectionsToProject(defaultProjectSections(), result.sections, {
+    sourceFileId: 'pdf-orig-1',
+    sourceFileName: 'proposal.pdf',
+    sourceFileType: 'PDF',
+    sourceFingerprint: 'fp-pdf-orig-1',
+    uploadedBy: 'QA User',
+    preserveExistingEmptyDefaults: true,
+  });
+
+  const ch1 = mapped.find(s => s.id === 'section-1');
+  const ch2 = mapped.find(s => s.id === 'section-2');
+  assert.equal(ch1?.versions[0].type, 'file');
+  assert.equal(ch1?.versions[0].fileType, 'PDF');
+  assert.equal(ch1?.versions[0].fileId, 'pdf-orig-1');
+  assert.equal(ch1?.versions[0].sourceMapping?.startPage, 1);
+  assert.equal(ch1?.versions[0].sourceMapping?.sectionTitle, 'Chapter 1 — Introduction');
+  assert.equal(ch1?.versions[0].sourceMapping?.nextSectionTitle, 'Chapter 2 — Review of Related Literature');
+  assert.match(ch1?.versions[0].draftText ?? '', /Intro paragraph/);
+  assert.equal(ch2?.versions[0].type, 'file');
+  assert.equal(ch2?.versions[0].fileType, 'PDF');
+
+  const assembled = assembleUnifiedManuscript(mapped, { documentTitle: 'Proposal' });
+  assert.equal(assembled.warnings.length, 0);
+  assert.match(assembled.markdown, /Intro paragraph/);
+  assert.match(assembled.markdown, /Literature synthesis paragraph/);
+});
+
+test('sliceDocxHtmlForSection preserves formatting inside Chapter 2 and skips TOC entries', () => {
+  const html = [
+    '<h1>Table of Contents</h1>',
+    '<p>Chapter 2 — Review of Literature .... 5</p>',
+    '<h1>Chapter 1 — Introduction</h1>',
+    '<p>Introduction text.</p>',
+    '<h1>Chapter 2 — Review of Literature</h1>',
+    '<p><strong>Key finding:</strong> Virtual labs work well.</p>',
+    '<table><tr><th>Study</th><th>Year</th></tr><tr><td>Checa</td><td>2023</td></tr></table>',
+    '<img src="data:image/png;base64,abc" alt="Diagram"/>',
+    '<h1>Chapter 3 — Methodology</h1>',
+    '<p>Methodology text.</p>',
+  ].join('');
+
+  const sliced = sliceDocxHtmlForSection(html, {
+    sectionTitle: 'Chapter 2 — Review of Literature',
+    rawHeading: 'Chapter 2 — Review of Literature',
+    nextSectionTitle: 'Chapter 3 — Methodology',
+    nextRawHeading: 'Chapter 3 — Methodology',
+  });
+  assert.match(sliced, /<strong>Key finding:<\/strong>/);
+  assert.match(sliced, /<table>/);
+  assert.match(sliced, /<img /);
+  assert.doesNotMatch(sliced, /Introduction text\./);
+  assert.doesNotMatch(sliced, /Methodology text\./);
+  assert.doesNotMatch(sliced, /Table of Contents/);
+
+  // Fallback to full HTML if heading is absent
+  assert.equal(sliceDocxHtmlForSection(html, { sectionTitle: 'Chapter 9 — Unknown' }), html);
 });

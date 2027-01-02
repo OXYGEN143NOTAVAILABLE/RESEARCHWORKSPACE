@@ -192,7 +192,7 @@ export function ReferenceChecker({
         .filter(section => activeChapterIds.includes(section.id))
         .map(section => {
           const latest = section.versions[0];
-          const text = latest?.type === 'draft' ? latest.draftText ?? '' : '';
+          const text = latest?.draftText ?? '';
           return text ? `${section.title}\n\n${text}` : '';
         })
         .filter(Boolean)

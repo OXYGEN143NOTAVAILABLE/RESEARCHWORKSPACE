@@ -1,13 +1,15 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { ArrowLeft, ArrowRight, FileText, Link2, Scissors } from 'lucide-react';
+import { ArrowLeft, ArrowRight, FileText, Link2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useCurrentUser } from '../context/CurrentUser';
 import { useProjects } from '../context/ProjectsContext';
 import { SECTION_TITLES } from '../data/paper';
+import type { ResearchProject } from '../data/projects';
 import { safeWebUrl, uploadFile, writeKV } from '../utils/api';
+import { extractDocumentFromBlob } from '../utils/documentExtractor';
+import { applyScrapedSectionsToProject } from '../utils/manuscriptComposition';
 import { completeResearchImport, importStages, type ImportDraft, type ImportSource, type ImportStage } from '../utils/researchImport';
-import { PaperScraperModal, type ScraperSource } from './PaperScraperModal';
 
 const input = 'mt-1.5 block min-h-11 w-full rounded-lg border border-input bg-input-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground';
 const secondary = 'inline-flex min-h-11 items-center gap-2 rounded-lg border border-input px-4 text-sm font-semibold hover:bg-muted';
@@ -28,7 +30,6 @@ export function ImportResearchPage() {
   const [url, setUrl] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [extractChapters, setExtractChapters] = useState(true);
-  const [scraperSource, setScraperSource] = useState<ScraperSource | null>(null);
   const [phase, setPhase] = useState('');
   const [prepared, setPrepared] = useState(false);
   const [error, setError] = useState('');
@@ -48,18 +49,6 @@ export function ImportResearchPage() {
       if (!file?.size || file.size > 20 * 1024 * 1024 || !fileType || !['PDF', 'DOCX', 'PPTX'].includes(fileType)) {
         return showError('Choose a non-empty PDF, DOCX, or PPTX up to 20 MB.');
       }
-      if (extractChapters && ['PDF', 'DOCX'].includes(fileType)) {
-        setError('');
-        setScraperSource({
-          kind: 'local',
-          file,
-          title: title.trim(),
-          stage: status,
-          completedOn,
-          nextStep: nextStep.trim(),
-        });
-        return;
-      }
       source = { kind, file, fileType };
     } else {
       const link = safeWebUrl(url);
@@ -77,6 +66,84 @@ export function ImportResearchPage() {
     submitting.current = true;
     setError('');
     try {
+      if (source.kind === 'file' && extractChapters && ['PDF', 'DOCX'].includes(source.fileType)) {
+        setPhase('Connecting to projects…');
+        await projects.reload().catch(() => {
+          throw new Error('Couldn’t reach the project list. Your import details are still here; try again.');
+        });
+        if (!draft.version) {
+          setPhase('Uploading your private file…');
+          const fileId = await uploadFile(source.file, owner).catch(() => {
+            throw new Error('Couldn’t upload the baseline file. Select a valid file or try again.');
+          });
+          draft.version = {
+            versionNumber: 1,
+            importedBaseline: true,
+            uploadedBy: creator.name,
+            uploadedAt: new Date(draft.importedAt).toLocaleDateString(),
+            type: 'file',
+            fileId,
+            fileType: source.fileType,
+            url: '',
+            title: source.file.name,
+          };
+          setPrepared(true);
+        }
+
+        if (draft.version.fileId && !draft.paperSaved) {
+          setPhase('Detecting and separating chapters…');
+          let extracted;
+          try {
+            extracted = await extractDocumentFromBlob(source.file, source.file.name, source.fileType);
+          } catch {
+            extracted = null;
+          }
+          if (extracted && extracted.sections.length >= 2) {
+            const defaults = SECTION_TITLES.map((sectionTitle, index) => ({
+              id: `section-${index}`,
+              title: sectionTitle,
+              versions: [],
+            }));
+            const separated = applyScrapedSectionsToProject(defaults, extracted.sections, {
+              sourceFileId: draft.version.fileId,
+              sourceFileName: source.file.name,
+              sourceFileType: source.fileType,
+              sourceFingerprint: extracted.fingerprint,
+              uploadedBy: creator.name,
+              importedAt: draft.importedAt,
+              preserveExistingEmptyDefaults: status !== 'Completed',
+            });
+            setPhase('Saving chapters…');
+            await writeKV(`${owner}:paper:${draft.id}`, separated, null, true);
+            draft.paperSaved = true;
+            setPhase('Saving your project…');
+            const project: ResearchProject = {
+              id: draft.id,
+              title: title.trim(),
+              description: '',
+              field: 'Unspecified',
+              status,
+              progress: status === 'Completed' ? 100 : null,
+              members: [{ name: creator.name, initials: creator.initials }],
+              leader: { name: creator.name, initials: creator.initials },
+              lastUpdated: 'Just now',
+              createdDate: new Date(draft.importedAt).toLocaleDateString(),
+              currentMilestone: status === 'Completed' ? 'Research completed' : 'Imported research',
+              taskStats: { total: 0, completed: 0 },
+              imported: {
+                token: draft.token,
+                importedAt: draft.importedAt,
+                completedOn: status === 'Completed' ? completedOn || undefined : undefined,
+                nextStep: nextStep.trim() || undefined,
+              },
+            };
+            await projects.saveImportedProject(project);
+            navigate(`/project/${project.id}?tab=paper`, { replace: true });
+            return;
+          }
+        }
+      }
+
       const project = await completeResearchImport(draft, {
         title: title.trim(), status, completedOn, nextStep: nextStep.trim(), creator: { name: creator.name, initials: creator.initials },
       }, source, SECTION_TITLES, {
@@ -141,8 +208,8 @@ export function ImportResearchPage() {
                   className="mt-0.5 size-4 accent-primary"
                 />
                 <span className="space-y-0.5">
-                  <span className="block font-semibold text-foreground">Detect and review chapters before importing (PDF &amp; DOCX)</span>
-                  <span className="block text-xs text-muted-foreground">Automatically identifies chapters, IMRaD sections, and references so you can review, rename, merge, or split them while keeping the original file intact.</span>
+                  <span className="block font-semibold text-foreground">Automatically separate chapters into sections (PDF &amp; DOCX)</span>
+                  <span className="block text-xs text-muted-foreground">Detects existing chapters for completed or in-progress papers and keeps the original PDF/DOCX format.</span>
                 </span>
               </label>
             </div> : <label key="link" className="block text-sm font-medium">Existing document URL
@@ -159,13 +226,10 @@ export function ImportResearchPage() {
         <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-4">
           {!phase && <Link to="/projects" className={secondary}>Cancel</Link>}
           <button type="submit" disabled={!!phase} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:bg-muted disabled:text-muted-foreground">
-            {phase ? 'Importing…' : kind === 'file' && extractChapters && file && /\.(?:pdf|docx)$/i.test(file.name) ? (
-              <><Scissors className="size-4" aria-hidden="true" />Extract &amp; review chapters</>
-            ) : error && attempt.current ? 'Retry import' : 'Import research'}<ArrowRight className="size-4" aria-hidden="true" />
+            {phase ? 'Importing…' : error && attempt.current ? 'Retry import' : 'Import research'}<ArrowRight className="size-4" aria-hidden="true" />
           </button>
         </div>
       </form>
-      <PaperScraperModal source={scraperSource} onClose={() => setScraperSource(null)} />
     </main>
   );
 }

@@ -581,8 +581,22 @@ function UploadedSectionView({
 
   const format = fileType?.toUpperCase() || (result.blob?.type === 'application/pdf' ? 'PDF' : 'File');
   const extension = ['PDF', 'DOCX', 'PPTX'].includes(format) ? `.${format.toLowerCase()}` : '';
+  const downloadName = version.sourceMapping?.sourceFileName || `research-document${extension}`;
+  const pageWindow =
+    version.sourceMapping?.startPage && version.sourceMapping?.endPage
+      ? { startPage: version.sourceMapping.startPage, endPage: version.sourceMapping.endPage }
+      : undefined;
+  const sectionWindow =
+    version.sourceMapping?.sectionTitle || version.sourceMapping?.rawHeading
+      ? {
+          sectionTitle: version.sourceMapping.sectionTitle,
+          rawHeading: version.sourceMapping.rawHeading,
+          nextSectionTitle: version.sourceMapping.nextSectionTitle,
+          nextRawHeading: version.sourceMapping.nextRawHeading,
+        }
+      : undefined;
   const download = result.url && (
-    <a className={docToolbarButton} href={result.url} download={`research-document${extension}`} title="Download original">
+    <a className={docToolbarButton} href={result.url} download={downloadName} title="Download original">
       <Download className="size-3.5" aria-hidden="true" />
       <span className="hidden xl:inline">Download</span>
     </a>
@@ -596,6 +610,8 @@ function UploadedSectionView({
       leading={leading}
       banner={banner}
       focusPage={focusPage}
+      pageWindow={pageWindow}
+      sectionWindow={sectionWindow}
       loading={!!fileId && !result.blob && !result.failed}
       failed={result.failed}
       missing={!fileId}

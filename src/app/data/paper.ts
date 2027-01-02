@@ -16,6 +16,10 @@ export interface PaperSourceMapping {
   startPage?: number;
   endPage?: number;
   extractedAt?: string;
+  sectionTitle?: string;
+  rawHeading?: string;
+  nextSectionTitle?: string;
+  nextRawHeading?: string;
 }
 
 export interface ManuscriptCompositionMember {

@@ -21,6 +21,13 @@ interface AddVersionModalProps {
   sectionOptions?: Array<{ id: string; title: string }>;
   selectedSectionId?: string;
   onSectionChange?: (sectionId: string) => void;
+  onAutoSplitFile?: (
+    file: File,
+    fileType: 'PDF' | 'DOCX',
+    fileId: string,
+    changeNote?: string,
+  ) => Promise<{ split: boolean; count: number }>;
+  defaultAutoSplit?: boolean;
 }
 
 const emptyFile = { fileType: 'PDF', changeNote: '' };
@@ -36,13 +43,17 @@ export function AddVersionModal({
   sectionOptions,
   selectedSectionId,
   onSectionChange,
+  onAutoSplitFile,
+  defaultAutoSplit = false,
 }: AddVersionModalProps) {
   const [tab, setTab] = useState<Tab>(allowUpload ? 'file' : 'link');
   const [pickerOpen, setPickerOpen] = useState(false);
   const [file, setFile] = useState(emptyFile);
   const [link, setLink] = useState(emptyLink);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [autoSplit, setAutoSplit] = useState(Boolean(defaultAutoSplit));
   const [uploading, setUploading] = useState(false);
+  const [phaseLabel, setPhaseLabel] = useState('Saving…');
   const [error, setError] = useState('');
   const [storedFileId, setStoredFileId] = useState<string>();
   const returnFocus = useRef<HTMLElement | null>(null);
@@ -55,11 +66,13 @@ export function AddVersionModal({
       setFile(emptyFile);
       setLink(emptyLink);
       setSelectedFile(null);
+      setAutoSplit(Boolean(defaultAutoSplit));
       setUploading(false);
+      setPhaseLabel('Saving…');
       setError('');
       setStoredFileId(undefined);
     }
-  }, [isOpen, allowUpload]);
+  }, [isOpen, allowUpload, defaultAutoSplit]);
 
   const linkUrl = safeWebUrl(link.url);
   const detectedFileType = FILE_TYPES.find(ft => selectedFile?.name.toLowerCase().endsWith(`.${ft.toLowerCase()}`));
@@ -85,6 +98,7 @@ export function AddVersionModal({
     }
     setError('');
     setUploading(true);
+    setPhaseLabel(tab === 'file' ? 'Uploading…' : 'Saving…');
     const base: PaperVersion = {
       versionNumber: nextVersion,
       type: tab,
@@ -97,8 +111,24 @@ export function AddVersionModal({
     try {
       if (tab === 'file' && selectedFile && detectedFileType) {
         base.fileType = detectedFileType;
-        base.fileId = storedFileId ?? await uploadFile(selectedFile);
-        setStoredFileId(base.fileId);
+        const fileId = storedFileId ?? await uploadFile(selectedFile);
+        setStoredFileId(fileId);
+        base.fileId = fileId;
+
+        if (autoSplit && onAutoSplitFile && (detectedFileType === 'PDF' || detectedFileType === 'DOCX')) {
+          setPhaseLabel('Separating chapters…');
+          const outcome = await onAutoSplitFile(
+            selectedFile,
+            detectedFileType,
+            fileId,
+            file.changeNote.trim() || undefined,
+          );
+          if (outcome.split) {
+            onClose();
+            return;
+          }
+          setPhaseLabel('Saving…');
+        }
       }
       await onAdd(base);
       onClose();
@@ -106,6 +136,7 @@ export function AddVersionModal({
       setError(failure instanceof Error ? failure.message : 'Version could not be saved. Please try again.');
     } finally {
       setUploading(false);
+      setPhaseLabel('Saving…');
     }
   };
 
@@ -209,6 +240,22 @@ export function AddVersionModal({
                     <p className="text-xs text-muted-foreground">PDF, DOCX, or PPTX · up to 20 MB</p>
                   </label>
 
+                  {onAutoSplitFile && selectedFile && (detectedFileType === 'PDF' || detectedFileType === 'DOCX') && (
+                    <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-border bg-muted/40 px-3 py-2.5 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={autoSplit}
+                        disabled={uploading}
+                        onChange={e => setAutoSplit(e.target.checked)}
+                        className="mt-0.5 size-4 accent-primary"
+                      />
+                      <span className="space-y-0.5">
+                        <span className="block font-medium text-foreground">Automatically separate chapters if multiple are found</span>
+                        <span className="block text-xs text-muted-foreground">Keeps the original {detectedFileType} format and maps each chapter into its own section.</span>
+                      </span>
+                    </label>
+                  )}
+
                   <Field label="What changed?" htmlFor="version-file-note">
                     <textarea
                       id="version-file-note"
@@ -272,7 +319,7 @@ export function AddVersionModal({
                   disabled={!canSubmit || uploading || pickerOpen}
                   className="min-h-11 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
                 >
-                  {uploading ? 'Saving…' : tab === 'file' ? 'Upload' : 'Add Link'}
+                  {uploading ? phaseLabel : tab === 'file' ? 'Upload' : 'Add Link'}
                 </button>
               </div>
             </div>

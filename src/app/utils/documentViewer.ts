@@ -68,3 +68,137 @@ export function detectDocKind(fileType?: string, mimeType?: string): UnifiedDocK
   if (upper === 'PPTX' || mimeType === 'application/vnd.openxmlformats-officedocument.presentationml.presentation') return 'PPTX';
   return 'FILE';
 }
+
+export interface DocxSectionWindow {
+  sectionTitle?: string;
+  rawHeading?: string;
+  nextSectionTitle?: string;
+  nextRawHeading?: string;
+}
+
+const VOID_HTML_TAGS = new Set(['br', 'hr', 'img', 'input', 'meta', 'link']);
+
+function splitTopLevelHtmlBlocks(html: string): string[] {
+  const blocks: string[] = [];
+  const tagRegex = /<\/?([a-z][a-z0-9]*)\b[^>]*\/?>/gi;
+  let depth = 0;
+  let start = -1;
+  let match: RegExpExecArray | null;
+
+  while ((match = tagRegex.exec(html)) !== null) {
+    const token = match[0];
+    const tag = match[1].toLowerCase();
+    const isClosing = token.startsWith('</');
+    const isSelfClosing = token.endsWith('/>') || VOID_HTML_TAGS.has(tag);
+
+    if (depth === 0 && !isClosing) {
+      start = match.index;
+      if (isSelfClosing) {
+        blocks.push(html.slice(start, match.index + token.length));
+        start = -1;
+        continue;
+      }
+      depth = 1;
+    } else if (depth > 0) {
+      if (isClosing) {
+        depth--;
+        if (depth === 0 && start >= 0) {
+          blocks.push(html.slice(start, match.index + token.length));
+          start = -1;
+        }
+      } else if (!isSelfClosing) {
+        depth++;
+      }
+    }
+  }
+
+  return blocks;
+}
+
+function stripHtmlText(block: string): string {
+  return block
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function normalizeHeadingForMatch(raw: string): string {
+  return raw
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function headingVariants(title?: string, rawHeading?: string): string[] {
+  const out = new Set<string>();
+  for (const candidate of [rawHeading, title]) {
+    if (!candidate) continue;
+    const norm = normalizeHeadingForMatch(candidate);
+    if (norm) out.add(norm);
+    const withoutChapterPrefix = norm.replace(/^chapter\s+(?:[1-9]\d?|[ivx]{1,4}|one|two|three|four|five|six|seven|eight|nine|ten)\s+/, '').trim();
+    if (withoutChapterPrefix.length >= 6) out.add(withoutChapterPrefix);
+    const withoutNumberPrefix = norm.replace(/^(?:\d+|[ivx]{1,4})\s+/, '').trim();
+    if (withoutNumberPrefix.length >= 6) out.add(withoutNumberPrefix);
+  }
+  return Array.from(out);
+}
+
+function isTocLine(text: string): boolean {
+  return /(?:\.{3,}|…|\s{3,})\d{1,4}$/.test(text.trim());
+}
+
+function blockMatchesHeading(block: string, variants: string[]): boolean {
+  if (variants.length === 0) return false;
+  const text = stripHtmlText(block);
+  if (!text || text.length > 220) return false;
+  const norm = normalizeHeadingForMatch(text);
+  if (!norm) return false;
+  return variants.some(v => norm === v || norm.startsWith(`${v} `) || (v.length >= 10 && norm.includes(v) && norm.length <= v.length + 24));
+}
+
+/**
+ * Slices sanitized Mammoth DOCX HTML down to a single chapter/section window
+ * while keeping headings, tables, formatting, lists, and embedded images intact.
+ * Falls back to the full HTML if the heading cannot be found cleanly.
+ */
+export function sliceDocxHtmlForSection(html: string, window?: DocxSectionWindow): string {
+  if (!html || (!window?.sectionTitle && !window?.rawHeading)) return html;
+  const blocks = splitTopLevelHtmlBlocks(html);
+  if (blocks.length < 2) return html;
+
+  const startVariants = headingVariants(window.sectionTitle, window.rawHeading);
+  const startMatches: number[] = [];
+  for (let i = 0; i < blocks.length; i++) {
+    if (blockMatchesHeading(blocks[i], startVariants)) {
+      startMatches.push(i);
+    }
+  }
+  if (startMatches.length === 0) return html;
+
+  // Prefer a heading element or non-TOC match when duplicates exist (e.g. Table of Contents + real chapter)
+  const startIndex =
+    startMatches.find(i => !isTocLine(stripHtmlText(blocks[i])) && /^<h[1-6]\b/i.test(blocks[i])) ??
+    startMatches.find(i => !isTocLine(stripHtmlText(blocks[i]))) ??
+    startMatches[startMatches.length - 1];
+
+  const endVariants = headingVariants(window.nextSectionTitle, window.nextRawHeading);
+  let endIndex = blocks.length;
+  if (endVariants.length > 0) {
+    for (let i = startIndex + 1; i < blocks.length; i++) {
+      if (!isTocLine(stripHtmlText(blocks[i])) && blockMatchesHeading(blocks[i], endVariants)) {
+        endIndex = i;
+        break;
+      }
+    }
+  }
+
+  const sliced = blocks.slice(startIndex, endIndex).join('');
+  return sliced.trim() ? sliced : html;
+}
