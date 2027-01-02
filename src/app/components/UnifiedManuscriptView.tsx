@@ -13,22 +13,36 @@ import {
   History,
   Loader2,
   PanelLeft,
+  Pencil,
   Save,
   Sparkles,
+  Tag,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import type { PaperSection, PaperVersion } from '../data/paper';
+import { paperVersionLabel, type PaperSection, type PaperVersion } from '../data/paper';
 import {
   assembleUnifiedManuscript,
   getCanonicalChapters,
   getManuscriptCompositions,
   isCompositionStale,
+  renameManuscriptRelease,
   saveManuscriptComposition,
   triggerTextDownload,
 } from '../utils/manuscriptComposition';
 import { getFile, safeWebUrl } from '../utils/api';
 import { extractDocumentFromBlob } from '../utils/documentExtractor';
 import { DocumentCanvasShell, DocumentPaperSheet, docToolbarButton } from './DocumentCanvasShell';
+import { ModalShell } from './ui/WorkspacePrimitives';
+import { useGoogleWorkspace } from '../context/GoogleWorkspaceContext';
+import { createGoogleDocWithText } from '../lib/googleWorkspaceApi';
+import { GoogleConfirmModal } from './GoogleConfirmModal';
+
+const RELEASE_PRESETS = [
+  'Proposal Defense',
+  'Pre-Oral Draft',
+  'Committee Review',
+  'Final Submission',
+] as const;
 
 interface UnifiedManuscriptViewProps {
   projectId: number;
@@ -66,6 +80,16 @@ export function UnifiedManuscriptView({
   const [extractedFallbacks, setExtractedFallbacks] = useState<Record<string, string>>({});
   const [extractingKeys, setExtractingKeys] = useState<Record<string, boolean>>({});
   const [savingComposition, setSavingComposition] = useState(false);
+  const [releaseDialog, setReleaseDialog] = useState<
+    | null
+    | { mode: 'create' }
+    | { mode: 'rename'; compositionVersion: number }
+  >(null);
+  const [releaseNameInput, setReleaseNameInput] = useState('');
+  const [releaseNoteInput, setReleaseNoteInput] = useState('');
+  const { accessToken, isConnected, connect, handleApiError } = useGoogleWorkspace();
+  const [exportDocConfirmOpen, setExportDocConfirmOpen] = useState(false);
+  const [exportingDoc, setExportingDoc] = useState(false);
 
   const canonicalChapters = useMemo(() => getCanonicalChapters(sections), [sections]);
   const compositions = useMemo(() => getManuscriptCompositions(sections), [sections]);
@@ -94,23 +118,57 @@ export function UnifiedManuscriptView({
 
   const isViewingHistory = !!activeHistoricalSnapshot;
 
-  async function handleSaveComposition() {
+  function openCreateReleaseDialog() {
     if (assembled.members.length === 0) {
-      toast.error('Include at least one chapter with content before saving a composition.');
+      toast.error('Include at least one chapter with content before saving a release.');
       return;
     }
+    setReleaseNameInput('');
+    setReleaseNoteInput('');
+    setReleaseDialog({ mode: 'create' });
+  }
+
+  function openRenameReleaseDialog(snapshot: PaperVersion) {
+    const compVer = snapshot.compositionMeta?.compositionVersion ?? snapshot.versionNumber;
+    setReleaseNameInput(snapshot.compositionMeta?.releaseName ?? '');
+    setReleaseNoteInput(snapshot.compositionMeta?.note ?? '');
+    setReleaseDialog({ mode: 'rename', compositionVersion: compVer });
+  }
+
+  async function handleSaveRelease(event?: React.FormEvent) {
+    event?.preventDefault();
+    if (!releaseDialog || savingComposition) return;
     setSavingComposition(true);
     try {
-      let createdVersion = 1;
-      await onSaveSections(prev => {
-        const result = saveManuscriptComposition(prev, assembled, authorName);
-        createdVersion = result.compositionVersion;
-        return result.sections;
-      });
-      setViewingCompositionVersion('live');
-      toast.success(`Saved Composition v${createdVersion}`);
+      if (releaseDialog.mode === 'create') {
+        let createdVersion = 1;
+        const chosenName = releaseNameInput.trim();
+        await onSaveSections(prev => {
+          const result = saveManuscriptComposition(prev, assembled, authorName, {
+            releaseName: chosenName || undefined,
+            note: releaseNoteInput.trim() || undefined,
+          });
+          createdVersion = result.compositionVersion;
+          return result.sections;
+        });
+        setViewingCompositionVersion(createdVersion);
+        setReleaseDialog(null);
+        toast.success(
+          chosenName
+            ? `Saved release "${chosenName}" (v${createdVersion})`
+            : `Saved Manuscript Release v${createdVersion}`,
+        );
+      } else {
+        const targetVer = releaseDialog.compositionVersion;
+        const chosenName = releaseNameInput.trim();
+        await onSaveSections(prev =>
+          renameManuscriptRelease(prev, targetVer, chosenName, releaseNoteInput),
+        );
+        setReleaseDialog(null);
+        toast.success(chosenName ? `Renamed release to "${chosenName}"` : `Updated release v${targetVer}`);
+      }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Could not save manuscript composition.');
+      toast.error(err instanceof Error ? err.message : 'Could not save manuscript release.');
     } finally {
       setSavingComposition(false);
     }
@@ -189,7 +247,7 @@ export function UnifiedManuscriptView({
           <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
           <div className="min-w-0 space-y-0.5">
             <p className="font-semibold">
-              Latest saved manuscript (Composition v{latestComposition?.compositionMeta?.compositionVersion}) is out of date
+              Latest release ({latestComposition ? paperVersionLabel(latestComposition) : 'saved snapshot'}) is out of date
             </p>
             <ul className="list-disc space-y-0.5 pl-4 text-amber-900/90 dark:text-amber-200/90">
               {staleState.reasons.slice(0, 4).map(reason => (
@@ -200,12 +258,12 @@ export function UnifiedManuscriptView({
         </div>
         <button
           type="button"
-          onClick={() => void handleSaveComposition()}
+          onClick={openCreateReleaseDialog}
           disabled={savingComposition}
           className="inline-flex min-h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
         >
-          <Save className="size-3.5" aria-hidden="true" />
-          {savingComposition ? 'Saving…' : 'Regenerate & save'}
+          <Tag className="size-3.5" aria-hidden="true" />
+          Save updated release
         </button>
       </div>
     ) : isViewingHistory && activeHistoricalSnapshot ? (
@@ -214,25 +272,35 @@ export function UnifiedManuscriptView({
         className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"
       >
         <p>
-          Viewing saved read-only snapshot{' '}
+          Viewing frozen release{' '}
           <strong className="font-semibold text-foreground">
-            Composition v{activeHistoricalSnapshot.compositionMeta?.compositionVersion ?? activeHistoricalSnapshot.versionNumber}
+            {paperVersionLabel(activeHistoricalSnapshot)}
           </strong>
           {activeHistoricalSnapshot.uploadedAt ? ` · ${activeHistoricalSnapshot.uploadedAt}` : ''}
           {activeHistoricalSnapshot.uploadedBy ? ` · ${activeHistoricalSnapshot.uploadedBy}` : ''}
         </p>
-        <button
-          type="button"
-          onClick={() => setViewingCompositionVersion('live')}
-          className="min-h-9 rounded-md border border-input bg-background px-2.5 text-xs font-semibold text-foreground hover:bg-muted"
-        >
-          Return to live assembly
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => openRenameReleaseDialog(activeHistoricalSnapshot)}
+            className="inline-flex min-h-9 items-center gap-1 rounded-md border border-input bg-background px-2.5 text-xs font-medium text-foreground hover:bg-muted"
+          >
+            <Pencil className="size-3" aria-hidden="true" />
+            Rename release
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewingCompositionVersion('live')}
+            className="min-h-9 rounded-md border border-input bg-background px-2.5 text-xs font-semibold text-foreground hover:bg-muted"
+          >
+            Return to live assembly
+          </button>
+        </div>
       </div>
     ) : undefined;
 
-  const statusSummary = isViewingHistory
-    ? `Snapshot v${activeHistoricalSnapshot?.compositionMeta?.compositionVersion ?? activeHistoricalSnapshot?.versionNumber}`
+  const statusSummary = isViewingHistory && activeHistoricalSnapshot
+    ? paperVersionLabel(activeHistoricalSnapshot)
     : `${assembled.members.length} ${assembled.members.length === 1 ? 'section' : 'sections'} · ${assembled.wordCount.toLocaleString()} words · ~${assembled.estimatedPages} ${assembled.estimatedPages === 1 ? 'page' : 'pages'}`;
 
   return (
@@ -255,12 +323,12 @@ export function UnifiedManuscriptView({
             </p>
           </div>
 
-          {/* Historical composition switcher */}
+          {/* Historical releases switcher */}
           <div className="border-b border-border px-4 py-3">
             <label className="block text-xs font-semibold text-foreground" htmlFor="manuscript-composition-select">
               <span className="inline-flex items-center gap-1.5">
                 <History className="size-3.5 text-muted-foreground" aria-hidden="true" />
-                Assembly version
+                Manuscript releases
               </span>
             </label>
             <select
@@ -273,13 +341,13 @@ export function UnifiedManuscriptView({
               className="mt-1.5 h-10 w-full rounded-md border border-input bg-background px-2.5 text-xs font-medium text-foreground focus-visible:outline-2 focus-visible:outline-ring"
             >
               <option value="live">
-                Live assembly ({staleState.stale ? 'Unsaved changes' : latestComposition ? 'Up to date' : 'Draft'})
+                Live assembly ({staleState.stale ? 'Unsaved changes' : latestComposition ? 'Matches latest release' : 'Draft'})
               </option>
               {compositions.map(comp => {
                 const compVer = comp.compositionMeta?.compositionVersion ?? comp.versionNumber;
                 return (
                   <option key={compVer} value={String(compVer)}>
-                    Composition v{compVer} · {comp.uploadedAt} ({comp.compositionMeta?.includedSections.length ?? 0} sections)
+                    {paperVersionLabel(comp)} · {comp.uploadedAt} ({comp.compositionMeta?.includedSections.length ?? 0} sections)
                   </option>
                 );
               })}
@@ -414,15 +482,15 @@ export function UnifiedManuscriptView({
                 <button
                   type="button"
                   disabled={savingComposition || assembled.members.length === 0}
-                  onClick={() => void handleSaveComposition()}
+                  onClick={openCreateReleaseDialog}
                   className="inline-flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md bg-primary px-3 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-45"
                 >
                   {savingComposition ? (
                     <Loader2 className="size-4 animate-spin" aria-hidden="true" />
                   ) : (
-                    <Save className="size-4" aria-hidden="true" />
+                    <Tag className="size-4" aria-hidden="true" />
                   )}
-                  <span>Save composition</span>
+                  <span>Save release</span>
                 </button>
               )}
               <button
@@ -445,6 +513,16 @@ export function UnifiedManuscriptView({
                 <FileDown className="size-4" aria-hidden="true" />
                 <span className="hidden xl:inline">.doc</span>
               </button>
+              <button
+                type="button"
+                className={docToolbarButton}
+                disabled={exportingDoc || (isViewingHistory ? !activeHistoricalSnapshot?.draftText : assembled.members.length === 0)}
+                onClick={() => setExportDocConfirmOpen(true)}
+                title="Export to Google Docs"
+              >
+                <ExternalLink className="size-4" aria-hidden="true" />
+                <span className="hidden xl:inline">Google Doc</span>
+              </button>
             </>
           }
         >
@@ -453,24 +531,84 @@ export function UnifiedManuscriptView({
               {isViewingHistory && activeHistoricalSnapshot ? (
                 <article className="space-y-4">
                   <header className="border-b border-border pb-4">
-                    <p className="text-xs font-medium text-muted-foreground">
-                      Composition v{activeHistoricalSnapshot.compositionMeta?.compositionVersion ?? activeHistoricalSnapshot.versionNumber}
+                    <p className="text-xs font-medium text-muted-foreground tabular-nums">
+                      {paperVersionLabel(activeHistoricalSnapshot)}
                       {activeHistoricalSnapshot.uploadedAt ? ` · Saved ${activeHistoricalSnapshot.uploadedAt}` : ''}
                     </p>
                     <h1 className="mt-1 font-serif text-3xl font-semibold leading-tight text-foreground">
                       {activeHistoricalSnapshot.title || projectTitle}
                     </h1>
+                    {activeHistoricalSnapshot.compositionMeta?.note && (
+                      <p className="mt-2 text-sm text-muted-foreground">
+                        {activeHistoricalSnapshot.compositionMeta.note}
+                      </p>
+                    )}
                     {activeHistoricalSnapshot.compositionMeta && (
                       <p className="mt-2 text-xs text-muted-foreground">
-                        Included:{' '}
+                        Frozen chapters:{' '}
                         {activeHistoricalSnapshot.compositionMeta.includedSections
                           .map(member => `${member.title} (v${member.versionNumber})`)
                           .join(' · ')}
                       </p>
                     )}
                   </header>
-                  <div className="whitespace-pre-wrap font-serif text-[15px] leading-[1.8] text-foreground">
-                    {activeHistoricalSnapshot.draftText}
+                  <div className="space-y-4 font-serif text-[15px] leading-[1.85] text-foreground">
+                    {(activeHistoricalSnapshot.draftText || '')
+                      .split(/\n{2,}/)
+                      .map(block => block.trim())
+                      .filter(Boolean)
+                      .map((block, index) => {
+                        if (index === 0 && block.startsWith('# ')) {
+                          const heading = block.slice(2).trim();
+                          const headerTitle = (activeHistoricalSnapshot.title || projectTitle).trim();
+                          if (heading.toLowerCase() === headerTitle.toLowerCase()) return null;
+                        }
+                        if (block.startsWith('## ')) {
+                          return (
+                            <h2
+                              key={index}
+                              className="border-b border-border/60 pb-2 pt-4 font-serif text-xl font-semibold text-foreground"
+                            >
+                              {block.slice(3).trim()}
+                            </h2>
+                          );
+                        }
+                        if (block.startsWith('### ')) {
+                          return (
+                            <h3
+                              key={index}
+                              className="pt-2 font-serif text-base font-semibold text-foreground"
+                            >
+                              {block.slice(4).trim()}
+                            </h3>
+                          );
+                        }
+                        if (block.startsWith('# ')) {
+                          return (
+                            <h2
+                              key={index}
+                              className="pt-4 font-serif text-2xl font-semibold text-foreground"
+                            >
+                              {block.slice(2).trim()}
+                            </h2>
+                          );
+                        }
+                        if (block.startsWith('_') && block.endsWith('_') && block.length > 2) {
+                          return (
+                            <p
+                              key={index}
+                              className="rounded-lg border border-border bg-muted/40 px-4 py-2.5 font-sans text-xs italic text-muted-foreground"
+                            >
+                              {block.slice(1, -1)}
+                            </p>
+                          );
+                        }
+                        return (
+                          <p key={index} className="whitespace-pre-wrap">
+                            {block}
+                          </p>
+                        );
+                      })}
                   </div>
                 </article>
               ) : assembled.items.length === 0 ? (
@@ -587,7 +725,7 @@ export function UnifiedManuscriptView({
                     <footer className="flex items-center gap-2 border-t border-border pt-4 text-xs text-muted-foreground">
                       <Check className="size-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                       <span>
-                        Matches saved Composition v{latestComposition.compositionMeta?.compositionVersion} ({latestComposition.uploadedAt})
+                        Matches saved release {paperVersionLabel(latestComposition)} ({latestComposition.uploadedAt})
                       </span>
                     </footer>
                   )}
@@ -597,6 +735,160 @@ export function UnifiedManuscriptView({
           </div>
         </DocumentCanvasShell>
       </div>
+
+      {/* Save / Rename Manuscript Release Dialog */}
+      {releaseDialog && (
+        <ModalShell
+          onClose={() => { if (!savingComposition) setReleaseDialog(null); }}
+          busy={savingComposition}
+          title={releaseDialog.mode === 'rename' ? 'Rename manuscript release' : 'Save manuscript release'}
+          subtitle={
+            releaseDialog.mode === 'rename'
+              ? 'Update the milestone label or release note for this frozen snapshot.'
+              : 'Freeze the currently selected chapter versions as a milestone release for defense or submission.'
+          }
+          maxWidthClass="max-w-md"
+        footer={
+          <div className="flex w-full items-center justify-end gap-2">
+            <button
+              type="button"
+              disabled={savingComposition}
+              onClick={() => setReleaseDialog(null)}
+              className="min-h-10 rounded-lg px-4 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              form="manuscript-release-form"
+              disabled={savingComposition}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50"
+            >
+              <Save className="size-3.5" aria-hidden="true" />
+              {savingComposition
+                ? 'Saving…'
+                : releaseDialog?.mode === 'rename'
+                  ? 'Save changes'
+                  : 'Save release'}
+            </button>
+          </div>
+        }
+      >
+        <form id="manuscript-release-form" onSubmit={e => void handleSaveRelease(e)} className="space-y-4">
+          <div>
+            <label htmlFor="release-name-input" className="mb-1.5 block text-sm font-semibold text-foreground">
+              Milestone name
+            </label>
+            <input
+              id="release-name-input"
+              type="text"
+              value={releaseNameInput}
+              onChange={e => setReleaseNameInput(e.target.value)}
+              placeholder="e.g., Proposal Defense, Pre-Oral Draft, Final Manuscript"
+              autoFocus
+              className="min-h-11 w-full rounded-lg border border-input bg-input-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+            />
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {RELEASE_PRESETS.map(preset => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => setReleaseNameInput(preset)}
+                  className={`min-h-8 rounded-md border px-2.5 text-xs font-medium transition-colors ${
+                    releaseNameInput === preset
+                      ? 'border-primary bg-accent text-accent-foreground'
+                      : 'border-border bg-muted/40 text-muted-foreground hover:bg-muted hover:text-foreground'
+                  }`}
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label htmlFor="release-note-input" className="mb-1.5 block text-sm font-semibold text-foreground">
+              Release notes <span className="font-normal text-muted-foreground">(optional)</span>
+            </label>
+            <textarea
+              id="release-note-input"
+              rows={2}
+              value={releaseNoteInput}
+              onChange={e => setReleaseNoteInput(e.target.value)}
+              placeholder="What makes this milestone ready for review or submission?"
+              className="w-full resize-none rounded-lg border border-input bg-input-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+            />
+          </div>
+
+          {releaseDialog?.mode === 'create' && assembled.members.length > 0 && (
+            <div className="rounded-lg border border-border bg-muted/35 px-3.5 py-2.5 text-xs text-muted-foreground">
+              <p className="font-semibold text-foreground tabular-nums">
+                Freezing {assembled.members.length} {assembled.members.length === 1 ? 'chapter' : 'chapters'} · {assembled.wordCount.toLocaleString()} words
+              </p>
+              <p className="mt-1 leading-relaxed">
+                {assembled.members.map(m => `${m.title} (v${m.versionNumber})`).join(' · ')}
+              </p>
+            </div>
+          )}
+        </form>
+        </ModalShell>
+      )}
+
+      <GoogleConfirmModal
+        open={exportDocConfirmOpen}
+        title="Export manuscript to Google Docs?"
+        subtitle={
+          isConnected
+            ? 'Creates a new Google Doc in your connected Google Drive containing the current manuscript text.'
+            : 'Sign in with Google first to create a new Google Doc directly in your Drive.'
+        }
+        confirmLabel={isConnected ? 'Create Google Doc' : 'Connect Google'}
+        busy={exportingDoc}
+        onCancel={() => { if (!exportingDoc) setExportDocConfirmOpen(false); }}
+        onConfirm={async () => {
+          setExportingDoc(true);
+          try {
+            let token = accessToken;
+            if (!token) {
+              const result = await connect();
+              if (!result) return;
+              token = result.accessToken;
+            }
+            const title = isViewingHistory && activeHistoricalSnapshot
+              ? `${projectTitle} — ${paperVersionLabel(activeHistoricalSnapshot)}`
+              : projectTitle;
+            const body = isViewingHistory && activeHistoricalSnapshot
+              ? activeHistoricalSnapshot.draftText ?? ''
+              : assembled.markdown;
+            const created = await createGoogleDocWithText(token, title, body);
+            setExportDocConfirmOpen(false);
+            toast.success(`Exported "${created.title}" to Google Docs`, {
+              description: (
+                <a
+                  href={created.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-medium underline"
+                >
+                  Open in Google Docs
+                </a>
+              ),
+            });
+          } catch (err) {
+            toast.error(handleApiError(err));
+          } finally {
+            setExportingDoc(false);
+          }
+        }}
+      >
+        <p className="text-muted-foreground">
+          {isViewingHistory && activeHistoricalSnapshot ? (
+            <>Creates a Google Doc for release <strong className="text-foreground">{paperVersionLabel(activeHistoricalSnapshot)}</strong>.</>
+          ) : (
+            <>Creates a Google Doc with <strong className="text-foreground">{assembled.members.length}</strong> included chapters ({assembled.wordCount.toLocaleString()} words).</>
+          )}
+        </p>
+      </GoogleConfirmModal>
     </div>
   );
 }

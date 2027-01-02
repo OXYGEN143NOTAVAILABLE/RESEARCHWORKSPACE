@@ -579,8 +579,14 @@ export function saveManuscriptComposition(
   sections: PaperSection[],
   assembled: AssembledManuscript,
   authorName: string,
-  note?: string,
+  noteOrOptions?: string | { note?: string; releaseName?: string },
 ): { sections: PaperSection[]; compositionVersion: number } {
+  const options = typeof noteOrOptions === 'string'
+    ? { note: noteOrOptions }
+    : (noteOrOptions ?? {});
+  const releaseName = options.releaseName?.trim() || undefined;
+  const note = options.note?.trim() || undefined;
+
   const existingContainer = sections.find(s => s.id === UNIFIED_MANUSCRIPT_SECTION_ID);
   const existingCompositions = existingContainer?.versions ?? [];
   const nextCompVersion =
@@ -597,13 +603,16 @@ export function saveManuscriptComposition(
     uploadedBy: authorName,
     uploadedAt: new Date(assembledAt).toLocaleDateString(),
     changeNote:
-      note?.trim() ||
-      `Assembled ${assembled.members.length} ${assembled.members.length === 1 ? 'section' : 'sections'} (${assembled.wordCount.toLocaleString()} words)`,
+      note ||
+      (releaseName
+        ? `${releaseName} — ${assembled.members.length} ${assembled.members.length === 1 ? 'section' : 'sections'} (${assembled.wordCount.toLocaleString()} words)`
+        : `Assembled ${assembled.members.length} ${assembled.members.length === 1 ? 'section' : 'sections'} (${assembled.wordCount.toLocaleString()} words)`),
     compositionMeta: {
       compositionVersion: nextCompVersion,
       assembledAt,
       includedSections: assembled.members,
-      note: note?.trim() || undefined,
+      note,
+      releaseName,
     },
   };
 
@@ -630,6 +639,35 @@ export function saveManuscriptComposition(
       },
     ],
   };
+}
+
+export function renameManuscriptRelease(
+  sections: PaperSection[],
+  compositionVersion: number,
+  releaseName: string,
+  note?: string,
+): PaperSection[] {
+  const cleanName = releaseName.trim() || undefined;
+  const cleanNote = note !== undefined ? note.trim() || undefined : undefined;
+  return sections.map(section => {
+    if (section.id !== UNIFIED_MANUSCRIPT_SECTION_ID) return section;
+    return {
+      ...section,
+      versions: section.versions.map(version => {
+        const verNum = version.compositionMeta?.compositionVersion ?? version.versionNumber;
+        if (verNum !== compositionVersion || !version.compositionMeta) return version;
+        return {
+          ...version,
+          changeNote: cleanNote ?? version.changeNote,
+          compositionMeta: {
+            ...version.compositionMeta,
+            releaseName: cleanName,
+            note: note !== undefined ? cleanNote : version.compositionMeta.note,
+          },
+        };
+      }),
+    };
+  });
 }
 
 export function exportChapterMarkdown(section: PaperSection, version?: PaperVersion): string {

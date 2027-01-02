@@ -6,6 +6,7 @@ import { Sidebar, workspaceAreaLabel } from './Sidebar';
 import { AtSign, Menu, PanelLeft } from 'lucide-react';
 import { MotionConfig } from 'motion/react';
 import { ProjectsProvider } from '../context/ProjectsContext';
+import { GoogleWorkspaceProvider } from '../context/GoogleWorkspaceContext';
 import { useAuth } from '../context/AuthContext';
 import { ProfileModal } from './ProfileModal';
 import { AppearanceSettings, useAppearance } from './AppearanceSettings';
@@ -89,11 +90,13 @@ export function RootLayout() {
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>}
-      <ProjectsProvider>
-        <div id="workspace-content" tabIndex={-1} className={`min-h-screen min-w-0 ${isReading ? '' : desktopSidebar ? 'pt-14 lg:pl-60' : 'pt-14'}`}>
-          <Outlet />
-        </div>
-      </ProjectsProvider>
+      <GoogleWorkspaceProvider>
+        <ProjectsProvider>
+          <div id="workspace-content" tabIndex={-1} className={`min-h-screen min-w-0 ${isReading ? '' : desktopSidebar ? 'pt-14 lg:pl-60' : 'pt-14'}`}>
+            <Outlet />
+          </div>
+        </ProjectsProvider>
+      </GoogleWorkspaceProvider>
 
       <ProfileModal isOpen={profileOpen} onClose={() => setProfileOpen(false)} />
       <Toaster position="bottom-right" richColors closeButton />

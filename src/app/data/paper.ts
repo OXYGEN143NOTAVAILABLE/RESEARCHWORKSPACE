@@ -33,6 +33,7 @@ export interface ManuscriptCompositionMeta {
   assembledAt: string;
   includedSections: ManuscriptCompositionMember[];
   note?: string;
+  releaseName?: string;
 }
 
 export const UNIFIED_MANUSCRIPT_SECTION_ID = 'unified-manuscript';
@@ -56,7 +57,12 @@ export interface PaperVersion {
 }
 
 export function paperVersionLabel(version: PaperVersion) {
-  if (version.compositionMeta) return `Composition v${version.compositionMeta.compositionVersion}`;
+  if (version.compositionMeta) {
+    const num = version.compositionMeta.compositionVersion;
+    return version.compositionMeta.releaseName
+      ? `${version.compositionMeta.releaseName} (v${num})`
+      : `Composition v${num}`;
+  }
   if (version.type === 'draft') return version.draftSnapshot ? `Draft snapshot ${version.versionNumber}` : `Workspace draft ${version.versionNumber}`;
   return version.importedBaseline ? 'Imported baseline' : `Version ${version.versionNumber}`;
 }

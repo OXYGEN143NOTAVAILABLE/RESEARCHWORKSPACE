@@ -17,6 +17,7 @@ import { SECTION_TITLES, PaperSection } from '../data/paper';
 import { LibraryItem, defaultCategories, LibraryCategory } from '../data/library';
 import { useWorkspaceRecord } from './useWorkspaceRecord';
 import type { CommentThread } from '../data/comments';
+import type { TrashItem } from '../utils/workspaceTrash';
 
 const defaultPaperSections: PaperSection[] = SECTION_TITLES.map((title, index) => ({
   id: `section-${index}`, title, versions: [],
@@ -26,6 +27,7 @@ export const useTasks = (id: number) => useWorkspaceRecord<Task[]>(id ? `tasks:$
 export const useResources = (id: number) => useWorkspaceRecord<Resource[]>(id ? `resources:${id}` : null, []);
 export const useInboxItems = (id: number) => useWorkspaceRecord<InboxItem[]>(`inbox:${id}`, []);
 export const usePaperSections = (id: number) => useWorkspaceRecord<PaperSection[]>(id ? `paper:${id}` : null, defaultPaperSections);
+export const useProjectTrash = (id: number) => useWorkspaceRecord<TrashItem[]>(id ? `trash:${id}` : null, []);
 export const useLibraryItems = () => useWorkspaceRecord<LibraryItem[]>('library:items', []);
 export const useLibraryCategories = () => useWorkspaceRecord<LibraryCategory[]>('library:categories', defaultCategories);
 export const usePaperComments = (id: string | number) => useWorkspaceRecord<Record<string, CommentThread[]>>(id ? `comments:${id}` : null, {});

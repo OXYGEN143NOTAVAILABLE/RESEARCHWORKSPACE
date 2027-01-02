@@ -1,16 +1,26 @@
 import React, { useId, useState, useRef } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
-import { FileText, Link2, ExternalLink, FileSpreadsheet, Archive, FlaskConical, Search, X, Upload, Download, Eye } from 'lucide-react';
+import { FileText, Link2, ExternalLink, FileSpreadsheet, Archive, FlaskConical, Search, X, Upload, Download, Eye, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
 import { RESOURCE_CATEGORIES, Resource } from '../data/resources';
-import { useResources } from '../context/AppStore';
+import { usePaperSections, useProjectTrash, useResources } from '../context/AppStore';
 import { useCurrentUser } from '../context/CurrentUser';
 import { useAuth } from '../context/AuthContext';
 import { downloadPrivateFile, recordActivity as logActivity, safeWebUrl, uploadFile } from '../utils/api';
 import { saveResourceFile, type ResourceUploadDraft } from '../utils/resourceUpload';
+import {
+  removeTrashItem,
+  restoreTrashedResource,
+  restoreTrashedSection,
+  restoreTrashedVersion,
+  trashResource,
+  type TrashItem,
+} from '../utils/workspaceTrash';
 import { ReferenceChecker, type ReviewedLink } from './ReferenceChecker';
 import { FilePreviewModal, type PreviewableFile } from './FilePreviewModal';
+import { TrashModal } from './TrashModal';
+import { DrivePicker } from './DrivePicker';
 import { FilterSegmentedBar, WorkspaceEmptyState, InlineMetaRow } from './ui/WorkspacePrimitives';
 
 interface ResourcesTabProps {
@@ -26,7 +36,7 @@ const fileTypeConfig: Record<string, { bg: string; icon: React.ReactNode }> = {
   SAV:  { bg: 'bg-accent',    icon: <FlaskConical className="h-4 w-4 text-accent-foreground" /> },
 };
 
-function ResourceRow({ resource, query = '', onPreview }: { resource: Resource; query?: string; onPreview: (resource: Resource) => void }) {
+function ResourceRow({ resource, query = '', onPreview, onTrash }: { resource: Resource; query?: string; onPreview: (resource: Resource) => void; onTrash: (resource: Resource) => void }) {
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState('');
   const isLink = resource.type === 'link';
@@ -69,43 +79,54 @@ function ResourceRow({ resource, query = '', onPreview }: { resource: Resource; 
             )}
           </div>
 
-          {href && (
-            <a
-              href={href}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="grid size-10 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
-              aria-label={`Open ${resource.title} in a new tab`}
+          <div className="flex shrink-0 items-center gap-0.5">
+            {href && (
+              <a
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="grid size-10 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+                aria-label={`Open ${resource.title} in a new tab`}
+              >
+                <ExternalLink className="h-4 w-4" />
+              </a>
+            )}
+            {isLink && !href && <span className="px-2 text-xs text-muted-foreground">Link unavailable</span>}
+            {!isLink && (resource.fileId
+              ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => onPreview(resource)}
+                    aria-label={`View ${resource.title}`}
+                    title="View document"
+                    className="grid size-10 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+                  >
+                    <Eye className="size-4" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={downloading}
+                    onClick={() => void downloadFile()}
+                    aria-label={`${downloading ? 'Downloading' : 'Download'} ${resource.title}`}
+                    title="Download original"
+                    className="grid size-10 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:opacity-50"
+                  >
+                    <Download className="size-4" aria-hidden="true" />
+                  </button>
+                </>
+              )
+              : <span className="px-2 text-xs text-muted-foreground">File not stored</span>)}
+            <button
+              type="button"
+              onClick={() => onTrash(resource)}
+              aria-label={`Move ${resource.title} to Trash`}
+              title="Move to Trash"
+              className="grid size-10 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
             >
-              <ExternalLink className="h-4 w-4" />
-            </a>
-          )}
-          {isLink && !href && <span className="text-xs text-muted-foreground">Link unavailable</span>}
-          {!isLink && (resource.fileId
-            ? (
-              <div className="flex shrink-0 items-center gap-0.5">
-                <button
-                  type="button"
-                  onClick={() => onPreview(resource)}
-                  aria-label={`View ${resource.title}`}
-                  title="View document"
-                  className="grid size-10 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
-                >
-                  <Eye className="size-4" aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  disabled={downloading}
-                  onClick={() => void downloadFile()}
-                  aria-label={`${downloading ? 'Downloading' : 'Download'} ${resource.title}`}
-                  title="Download original"
-                  className="grid size-10 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:opacity-50"
-                >
-                  <Download className="size-4" aria-hidden="true" />
-                </button>
-              </div>
-            )
-            : <span className="text-xs text-muted-foreground">File not stored</span>)}
+              <Trash2 className="size-4" aria-hidden="true" />
+            </button>
+          </div>
         </div>
         {downloadError && <p role="alert" className="mt-1 text-xs font-medium text-destructive">{downloadError}</p>}
 
@@ -141,10 +162,13 @@ const resourceControl = 'min-h-11 w-full rounded-lg border border-input bg-input
 
 export function ResourcesTab({ projectId }: ResourcesTabProps) {
   const [resources, setResources, status, retry] = useResources(projectId);
+  const [, setSections] = usePaperSections(projectId);
+  const [trashItems, setTrashItems] = useProjectTrash(projectId);
   const { user } = useAuth();
   const [activeCategory, setActiveCategory] = useState('');
   const [query, setQuery] = useState('');
   const [checkerOpen, setCheckerOpen] = useState(false);
+  const [trashOpen, setTrashOpen] = useState(false);
   const [previewFile, setPreviewFile] = useState<PreviewableFile | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const currentUser = useCurrentUser();
@@ -239,6 +263,65 @@ export function ResourcesTab({ projectId }: ResourcesTabProps) {
     }
   }
 
+  async function handleTrashResource(resource: Resource) {
+    let createdTrash: TrashItem | null = null;
+    try {
+      await setResources(prev => {
+        const result = trashResource(prev, resource.id, currentUser.name);
+        createdTrash = result.item;
+        return result.resources;
+      });
+      if (createdTrash) {
+        const item = createdTrash;
+        await setTrashItems(prev => [item, ...prev]);
+        toast.success(`Moved "${resource.title}" to Trash`, {
+          action: { label: 'View Trash', onClick: () => setTrashOpen(true) },
+        });
+        void logActivity(projectId, {
+          type: 'resource',
+          author: currentUser.name,
+          initials: currentUser.initials,
+          action: 'moved resource to Trash',
+          detail: resource.title,
+        });
+      }
+    } catch {
+      toast.error('Could not move resource to Trash.');
+    }
+  }
+
+  async function handleRestoreTrashItem(item: TrashItem) {
+    try {
+      if (item.kind === 'resource') {
+        await setResources(prev => restoreTrashedResource(prev, item));
+      } else if (item.kind === 'section') {
+        await setSections(prev => restoreTrashedSection(prev, item));
+      } else if (item.kind === 'version') {
+        await setSections(prev => restoreTrashedVersion(prev, item));
+      }
+      await setTrashItems(prev => removeTrashItem(prev, item.id));
+      toast.success(`Restored "${item.title}"`);
+      void logActivity(projectId, {
+        type: 'resource',
+        author: currentUser.name,
+        initials: currentUser.initials,
+        action: `restored ${item.kind} from Trash`,
+        detail: item.title,
+      });
+    } catch {
+      toast.error('Could not restore item from Trash.');
+    }
+  }
+
+  async function handleDeleteTrashPermanent(item: TrashItem) {
+    try {
+      await setTrashItems(prev => removeTrashItem(prev, item.id));
+      toast.success(`Permanently removed "${item.title}"`);
+    } catch {
+      toast.error('Could not remove item from Trash.');
+    }
+  }
+
   const q = query.trim().toLowerCase();
 
   const afterSearch = q
@@ -310,6 +393,17 @@ export function ResourcesTab({ projectId }: ResourcesTabProps) {
           )}
 
           <div className="flex flex-wrap items-center gap-2">
+            {trashItems.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setTrashOpen(true)}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              >
+                <Trash2 className="size-3.5" aria-hidden="true" />
+                <span>Trash</span>
+                <span className="tabular-nums font-semibold text-foreground">{trashItems.length}</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setCheckerOpen(open => !open)}
@@ -318,6 +412,36 @@ export function ResourcesTab({ projectId }: ResourcesTabProps) {
             >
               {checkerOpen ? 'Hide reference checker' : 'Check references'}
             </button>
+            {status === 'ready' && (
+              <DrivePicker
+                mimeFilter="all"
+                buttonLabel="From Drive"
+                onPick={picked => {
+                  const cleanUrl = safeWebUrl(picked.url);
+                  if (!cleanUrl) return;
+                  const newResource: Resource = {
+                    id: crypto.randomUUID(),
+                    type: 'link',
+                    url: cleanUrl,
+                    title: picked.title,
+                    category: activeCategory || 'General Resources',
+                    description: 'Linked from Google Drive',
+                    addedBy: currentUser.name,
+                    addedAt: new Date().toLocaleDateString(),
+                  };
+                  void setResources(prev => (prev.some(item => item.url === cleanUrl) ? prev : [...prev, newResource])).then(() => {
+                    toast.success('Added from Google Drive', { description: picked.title });
+                    void logActivity(projectId, {
+                      type: 'resource',
+                      author: currentUser.name,
+                      initials: currentUser.initials,
+                      action: 'linked a Google Drive file',
+                      detail: picked.title,
+                    });
+                  });
+                }}
+              />
+            )}
             <button
               ref={linkTrigger}
               type="button"
@@ -408,6 +532,7 @@ export function ResourcesTab({ projectId }: ResourcesTabProps) {
                         key={r.id}
                         resource={r}
                         query={query}
+                        onTrash={item => void handleTrashResource(item)}
                         onPreview={item => {
                           if (!item.fileId) return;
                           setPreviewFile({
@@ -529,6 +654,17 @@ export function ResourcesTab({ projectId }: ResourcesTabProps) {
       </Dialog.Root>
 
       <FilePreviewModal file={previewFile} onClose={() => setPreviewFile(null)} />
+      <TrashModal
+        open={trashOpen}
+        onClose={() => setTrashOpen(false)}
+        items={trashItems}
+        onRestore={handleRestoreTrashItem}
+        onDeletePermanent={handleDeleteTrashPermanent}
+        onEmptyTrash={async () => {
+          await setTrashItems(() => []);
+          toast.success('Trash emptied');
+        }}
+      />
     </>
   );
 }

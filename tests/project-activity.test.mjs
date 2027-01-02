@@ -9,7 +9,7 @@ const sessionFixture = `
 const SUPABASE_URL = 'https://qa.example.org';
 const supabase = { auth: { getSession: async () => ({ data: { session: { access_token: 'test-token' } } }) } };
 `;
-const { outputText } = ts.transpileModule(sessionFixture + source.replace(/^import .+;\n/gm, ''), {
+const { outputText } = ts.transpileModule(sessionFixture + source.replace(/^import .+?;\r?\n/gm, ''), {
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
 });
 const { getActivity, logActivity, subscribeToActivity } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`);

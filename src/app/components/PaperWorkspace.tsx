@@ -1,9 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Link, useParams, useNavigate, useSearchParams } from 'react-router';
 import {
-  ArrowLeft, ChevronRight, ChevronLeft, ExternalLink, MessageSquare, MessageSquareText,
-  CheckCircle2, Plus, FileText, FilePenLine, Link2, PanelLeft, PanelRight, Download, ListPlus, Layers,
-  MoreHorizontal, Upload, Printer,
+  ArrowLeft, ChevronRight, ChevronLeft, ExternalLink, MessageSquare,
+  CheckCircle2, Plus, FileText, FilePenLine, Link2, PanelLeft, PanelRight, Download, ListPlus, Layers, Sparkles, GitCompareArrows,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useProjects } from '../context/ProjectsContext';
@@ -14,14 +13,6 @@ import type { CommentThread, CommentReply } from '../data/comments';
 import { getFile, recordActivity, safeWebUrl } from '../utils/api';
 import { UnifiedFileViewer, readerControl } from './PaperFilePreview';
 import { DocumentCanvasShell, DocumentPaperSheet, docToolbarButton } from './DocumentCanvasShell';
-import { WorkspaceSelect } from './ui/WorkspacePrimitives';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from './ui/dropdown-menu';
-import { AddVersionModal } from './AddVersionModal';
 import { MentionComposer, PaperTaskDialog, type PaperTaskDraft } from './PaperTeamActions';
 import type { ProjectMember } from '../data/projects';
 import type { Task } from '../data/tasks';
@@ -30,6 +21,10 @@ import { AskPaperAI, WorkspaceDraft, type PaperSelection } from './DraftTools';
 import { highlightQuote } from '../utils/paperAnchors';
 import { useProjectRoster } from './ProjectInvitations';
 import { useAuth } from '../context/AuthContext';
+import { VersionCompareView } from './VersionCompareView';
+import { GoogleDocEmbedView } from './GoogleDocEmbedView';
+import { extractGoogleDocId } from '../lib/googleWorkspaceHelpers';
+import type { LoadedGoogleDoc } from '../lib/googleWorkspaceApi';
 
 // ─── section navigator ───────────────────────────────────────────────────────
 
@@ -422,14 +417,31 @@ function ExternalSectionView({
   leading,
   extraActions,
   banner,
+  onSyncSnapshot,
 }: {
   version: PaperVersion;
   leading?: React.ReactNode;
   extraActions?: React.ReactNode;
   banner?: React.ReactNode;
+  onSyncSnapshot?: (doc: LoadedGoogleDoc) => Promise<void>;
 }) {
   const [zoom, setZoom] = useState('fit');
   const destination = safeWebUrl(version.url);
+  const googleDocId = destination ? extractGoogleDocId(destination) : null;
+  if (destination && googleDocId) {
+    return (
+      <GoogleDocEmbedView
+        url={destination}
+        title={version.title || 'Google Doc'}
+        subtitle={paperVersionLabel(version)}
+        changeNote={version.changeNote}
+        leading={leading}
+        extraActions={extraActions}
+        banner={banner}
+        onSyncSnapshot={onSyncSnapshot}
+      />
+    );
+  }
   const host = destination ? new URL(destination).hostname : '';
   const label = host === 'docs.google.com' ? 'Google Docs'
     : host === 'overleaf.com' || host.endsWith('.overleaf.com') ? 'Overleaf'
@@ -494,51 +506,59 @@ function ExternalSectionView({
 }
 
 function EmptySectionView({
-  title,
   onUpload,
   onStartDraft,
   creatingDraft,
-  canUpload = true,
 }: {
-  title: string;
   onUpload: () => void;
   onStartDraft: () => void;
   creatingDraft: boolean;
-  canUpload?: boolean;
 }) {
+  const [zoom, setZoom] = useState('fit');
   return (
-    <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto bg-background px-6 py-12">
-      <div className="flex w-full max-w-md flex-col items-center gap-3 text-center">
-        <span className="grid size-12 place-items-center rounded-xl border border-border bg-card text-muted-foreground">
-          <FileText className="size-5" aria-hidden="true" />
-        </span>
-        <h2 className="font-serif text-2xl font-semibold text-foreground">
-          No version in {title} yet
-        </h2>
-        <p className="text-sm leading-relaxed text-muted-foreground">
-          Upload a PDF, Word document, presentation, or link to start tracking versions here.
-        </p>
-        <div className="mt-2 flex flex-wrap items-center justify-center gap-2.5">
-          <button
-            type="button"
-            onClick={onUpload}
-            className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
-            <Upload className="size-4" aria-hidden="true" />
-            {canUpload ? 'Upload file or link' : 'Add linked version'}
-          </button>
-          <button
-            type="button"
-            disabled={creatingDraft}
-            onClick={onStartDraft}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3.5 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-ring"
-          >
-            <FilePenLine className="size-4" aria-hidden="true" />
-            {creatingDraft ? 'Creating…' : 'Or write a plain-text draft'}
-          </button>
-        </div>
+    <DocumentCanvasShell
+      kind="FILE"
+      subtitle="No version yet"
+      zoom={zoom}
+      onZoomChange={setZoom}
+      ariaLabel="Empty section document"
+      actions={
+        <button type="button" className={docToolbarButton} disabled={creatingDraft} onClick={onStartDraft}>
+          <FilePenLine className="size-4" aria-hidden="true" />
+          <span>{creatingDraft ? 'Creating…' : 'Create workspace draft'}</span>
+        </button>
+      }
+    >
+      <div className="px-3 py-6 sm:px-6 sm:py-8">
+        <DocumentPaperSheet zoom={zoom} className="flex min-h-[65dvh] flex-col items-center justify-center gap-3 px-6 py-12 text-center sm:px-14">
+          <span className="grid size-12 place-items-center rounded-lg border border-border bg-muted text-muted-foreground">
+            <FileText className="size-5" aria-hidden="true" />
+          </span>
+          <h2 className="font-serif text-xl font-semibold text-foreground">No version yet</h2>
+          <p className="max-w-md text-sm leading-relaxed text-muted-foreground">
+            Start writing directly in a workspace draft, or upload a PDF, Word document, presentation, or link from the Paper tab.
+          </p>
+          <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+            <button
+              type="button"
+              disabled={creatingDraft}
+              onClick={onStartDraft}
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+            >
+              <FilePenLine className="size-4" aria-hidden="true" />
+              {creatingDraft ? 'Creating…' : 'Create workspace draft'}
+            </button>
+            <button
+              type="button"
+              onClick={onUpload}
+              className="min-h-11 rounded-lg border border-input bg-card px-4 text-sm font-medium text-foreground hover:bg-muted"
+            >
+              Go to Paper tab to upload
+            </button>
+          </div>
+        </DocumentPaperSheet>
       </div>
-    </div>
+    </DocumentCanvasShell>
   );
 }
 
@@ -581,22 +601,8 @@ function UploadedSectionView({
 
   const format = fileType?.toUpperCase() || (result.blob?.type === 'application/pdf' ? 'PDF' : 'File');
   const extension = ['PDF', 'DOCX', 'PPTX'].includes(format) ? `.${format.toLowerCase()}` : '';
-  const downloadName = version.sourceMapping?.sourceFileName || `research-document${extension}`;
-  const pageWindow =
-    version.sourceMapping?.startPage && version.sourceMapping?.endPage
-      ? { startPage: version.sourceMapping.startPage, endPage: version.sourceMapping.endPage }
-      : undefined;
-  const sectionWindow =
-    version.sourceMapping?.sectionTitle || version.sourceMapping?.rawHeading
-      ? {
-          sectionTitle: version.sourceMapping.sectionTitle,
-          rawHeading: version.sourceMapping.rawHeading,
-          nextSectionTitle: version.sourceMapping.nextSectionTitle,
-          nextRawHeading: version.sourceMapping.nextRawHeading,
-        }
-      : undefined;
   const download = result.url && (
-    <a className={docToolbarButton} href={result.url} download={downloadName} title="Download original">
+    <a className={docToolbarButton} href={result.url} download={`research-document${extension}`} title="Download original">
       <Download className="size-3.5" aria-hidden="true" />
       <span className="hidden xl:inline">Download</span>
     </a>
@@ -610,8 +616,6 @@ function UploadedSectionView({
       leading={leading}
       banner={banner}
       focusPage={focusPage}
-      pageWindow={pageWindow}
-      sectionWindow={sectionWindow}
       loading={!!fileId && !result.blob && !result.failed}
       failed={result.failed}
       missing={!fileId}
@@ -631,8 +635,9 @@ function UploadedSectionView({
 export function PaperWorkspace() {
   const { id, sectionId } = useParams<{ id: string; sectionId: string }>();
   const navigate = useNavigate();
-  const [search] = useSearchParams();
+  const [search, setSearch] = useSearchParams();
   const linkedComment = search.get('comment');
+  const compareParam = search.get('compare');
   const { projects, status: projectStatus } = useProjects();
   const currentUser = useCurrentUser();
   const { user } = useAuth();
@@ -660,8 +665,7 @@ export function PaperWorkspace() {
     saveComments(previous => ({ ...previous, [threadKey]: update(previous[threadKey] ?? []) }));
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
   const [navOpen, setNavOpen] = useState(true);
-  const [commentsOpen, setCommentsOpen] = useState(() => !!linkedComment);
-  const [uploadOpen, setUploadOpen] = useState(false);
+  const [commentsOpen, setCommentsOpen] = useState(true);
   const [compactPane, setCompactPane] = useState<'document' | 'sections' | 'comments'>('document');
   const [wide, setWide] = useState(() => window.matchMedia('(min-width: 72rem)').matches);
   const [reviewTab, setReviewTab] = useState<'comments' | 'ai'>('comments');
@@ -671,6 +675,8 @@ export function PaperWorkspace() {
   const [aiExcerpt, setAIExcerpt] = useState('');
   const [draftDirty, setDraftDirty] = useState(false);
   const [creatingDraft, setCreatingDraft] = useState(false);
+  const [compareMode, setCompareMode] = useState(false);
+  const [compareBaseVersion, setCompareBaseVersion] = useState<number | undefined>();
   const [anchorState, setAnchorState] = useState<'found' | 'missing'>();
   const previewRef = useRef<HTMLDivElement>(null);
 
@@ -705,7 +711,15 @@ export function PaperWorkspace() {
     setSelection(undefined);
     setInlineSelection(undefined);
     setAIExcerpt('');
-  }, [id, sectionId]);
+    if (compareParam) {
+      const parsed = Number(compareParam);
+      setCompareBaseVersion(Number.isFinite(parsed) && parsed > 0 ? parsed : undefined);
+      setCompareMode(true);
+    } else {
+      setCompareMode(false);
+      setCompareBaseVersion(undefined);
+    }
+  }, [id, sectionId, compareParam]);
 
   const activeThread = threads.find(thread => thread.id === activeThreadId);
   const activeAnchor = activeThread?.anchor;
@@ -910,15 +924,47 @@ export function PaperWorkspace() {
           <h1 className="truncate font-semibold text-foreground">{section.title}</h1>
         </div>
 
-        {/* Quiet repository studio controls */}
+        {/* Quiet studio utility controls */}
         <div className="flex shrink-0 items-center gap-1.5">
+          {section.versions.length >= 2 && (
+            <button
+              type="button"
+              disabled={draftDirty}
+              aria-pressed={compareMode}
+              onClick={() => {
+                setCompareMode(prev => {
+                  const next = !prev;
+                  if (!next && compareParam) {
+                    const updated = new URLSearchParams(search);
+                    updated.delete('compare');
+                    setSearch(updated, { replace: true });
+                  }
+                  return next;
+                });
+              }}
+              className={`inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-45 ${
+                compareMode
+                  ? 'border-primary bg-accent text-accent-foreground'
+                  : 'border-input bg-background text-foreground hover:bg-muted'
+              }`}
+              aria-label={compareMode ? 'Exit version comparison' : 'Compare two versions of this chapter'}
+              title="Compare versions"
+            >
+              <GitCompareArrows className="size-3.5 text-primary" aria-hidden="true" />
+              <span className="hidden md:inline">{compareMode ? 'Comparing' : 'Compare'}</span>
+            </button>
+          )}
+
           <button
             type="button"
-            onClick={() => setUploadOpen(true)}
-            className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-ring"
+            data-paper-task-trigger
+            onClick={() => setTaskDraft({ sectionKey })}
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-input bg-background px-3 text-xs font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+            aria-label="Add task for this paper section"
+            title="Add task"
           >
-            <Upload className="size-3.5" aria-hidden="true" />
-            <span className="hidden sm:inline">{project.shared ? 'Add link' : 'Upload version'}</span>
+            <ListPlus className="size-3.5 text-primary" aria-hidden="true" />
+            <span className="hidden md:inline">Add task</span>
           </button>
 
           <span aria-hidden="true" className="mx-0.5 hidden h-4 w-px bg-border sm:block" />
@@ -953,37 +999,6 @@ export function PaperWorkspace() {
               </span>
             )}
           </button>
-
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                aria-label="More section actions"
-                title="More actions"
-                className="grid size-9 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-              >
-                <MoreHorizontal className="size-4" aria-hidden="true" />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-52">
-              <DropdownMenuItem data-paper-task-trigger onSelect={() => setTaskDraft({ sectionKey })}>
-                <ListPlus className="size-4" aria-hidden="true" />
-                <span>Add task for section</span>
-              </DropdownMenuItem>
-              {currentVersion?.type !== 'draft' && (
-                <DropdownMenuItem disabled={creatingDraft} onSelect={() => void startDraft()}>
-                  <FilePenLine className="size-4" aria-hidden="true" />
-                  <span>{creatingDraft ? 'Creating draft…' : 'Create plain-text draft'}</span>
-                </DropdownMenuItem>
-              )}
-              {currentVersion && (
-                <DropdownMenuItem onSelect={() => window.print()}>
-                  <Printer className="size-4" aria-hidden="true" />
-                  <span>Print</span>
-                </DropdownMenuItem>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
         </div>
       </header>
 
@@ -1012,20 +1027,38 @@ export function PaperWorkspace() {
         >
           {(() => {
             const versionControl = section.versions.length > 1 && currentVersion ? (
-              <WorkspaceSelect
-                value={String(currentVersion.versionNumber)}
-                onValueChange={next => {
-                  setSelection(undefined);
-                  setVersionChoice({ sectionKey, versionNumber: Number(next) });
-                }}
-                disabled={draftDirty}
-                ariaLabel="Paper version"
-                options={section.versions.map((version, index) => ({
-                  value: String(version.versionNumber),
-                  label: `${paperVersionLabel(version)}${index === 0 ? ' (current)' : ''}`,
-                }))}
-                triggerClassName="h-8 max-w-[13rem] px-2.5 text-xs"
-              />
+              <label className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                <span className="sr-only">Paper version</span>
+                <select
+                  aria-label="Paper version"
+                  disabled={draftDirty}
+                  value={currentVersion.versionNumber}
+                  onChange={event => {
+                    setSelection(undefined);
+                    setVersionChoice({ sectionKey, versionNumber: Number(event.target.value) });
+                  }}
+                  className="h-8 max-w-[13rem] rounded-md border border-input bg-background px-2 text-xs font-medium text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                >
+                  {section.versions.map((version, index) => (
+                    <option key={version.versionNumber} value={version.versionNumber}>
+                      {paperVersionLabel(version)}{index === 0 ? ' (current)' : ''}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : undefined;
+
+            const createDraftAction = currentVersion?.type !== 'draft' ? (
+              <button
+                type="button"
+                className={docToolbarButton}
+                disabled={creatingDraft}
+                onClick={() => void startDraft()}
+                title="Create editable draft"
+              >
+                <FilePenLine className="size-3.5" aria-hidden="true" />
+                <span className="hidden lg:inline">{creatingDraft ? 'Creating…' : 'Create draft'}</span>
+              </button>
             ) : undefined;
 
             const hasSelectionBanner = !!(selection && selection.anchor.version === currentVersion?.versionNumber);
@@ -1066,11 +1099,26 @@ export function PaperWorkspace() {
 
             return (
               <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+                {compareMode && section.versions.length >= 2 ? (
+                  <VersionCompareView
+                    section={section}
+                    projectId={project.id}
+                    initialBaseVersion={compareBaseVersion}
+                    initialCompareVersion={currentVersion?.versionNumber}
+                    onClose={() => {
+                      setCompareMode(false);
+                      if (compareParam) {
+                        const updated = new URLSearchParams(search);
+                        updated.delete('compare');
+                        setSearch(updated, { replace: true });
+                      }
+                    }}
+                  />
+                ) : (
+                  <>
                 {!currentVersion && (
                   <EmptySectionView
-                    title={section.title}
-                    canUpload={!project.shared}
-                    onUpload={() => setUploadOpen(true)}
+                    onUpload={() => navigate(`/project/${project.id}?tab=paper`)}
                     onStartDraft={() => void startDraft()}
                     creatingDraft={creatingDraft}
                   />
@@ -1080,7 +1128,27 @@ export function PaperWorkspace() {
                   <ExternalSectionView
                     version={currentVersion}
                     leading={versionControl}
+                    extraActions={createDraftAction}
                     banner={documentBanner}
+                    onSyncSnapshot={async (doc) => {
+                      await saveSections(previous => previous.map(item => {
+                        if (item.id !== section.id) return item;
+                        const nextNumber = Math.max(0, ...item.versions.map(v => v.versionNumber)) + 1;
+                        const nextVersion: PaperVersion = {
+                          versionNumber: nextNumber,
+                          type: 'draft',
+                          url: doc.url,
+                          title: doc.title,
+                          draftText: doc.text,
+                          uploadedBy: currentUser.name,
+                          uploadedAt: new Date().toISOString(),
+                          changeNote: `Synced from Google Docs (${doc.title})`,
+                        };
+                        return { ...item, versions: [nextVersion, ...item.versions] };
+                      }));
+                      const latest = section.versions.reduce((max, v) => Math.max(max, v.versionNumber), 0) + 1;
+                      navigate(`/project/${project.id}/paper/${encodeURIComponent(section.id)}?version=${latest}`, { replace: true });
+                    }}
                   />
                 )}
 
@@ -1097,6 +1165,7 @@ export function PaperWorkspace() {
                       projectId={project.id}
                       focusPage={focusPage}
                       leading={versionControl}
+                      extraActions={createDraftAction}
                       banner={documentBanner}
                     />
                   </div>
@@ -1123,6 +1192,8 @@ export function PaperWorkspace() {
                     onCheckpoint={() => makeDraft(currentVersion, true)}
                     onCopy={() => makeDraft(currentVersion)}
                   />
+                )}
+                  </>
                 )}
               </div>
             );
@@ -1206,7 +1277,7 @@ export function PaperWorkspace() {
                       : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
-                  <MessageSquareText className="size-3" aria-hidden="true" />
+                  <Sparkles className="size-3" aria-hidden="true" />
                   <span>Ask AI</span>
                 </button>
               </div>
@@ -1272,41 +1343,6 @@ export function PaperWorkspace() {
         onClose={() => setTaskDraft(undefined)}
         onSave={savePaperTask}
       />}
-      <AddVersionModal
-        isOpen={uploadOpen}
-        sectionTitle={section.title}
-        nextVersion={1 + Math.max(0, ...section.versions.map(v => v.versionNumber))}
-        onClose={() => setUploadOpen(false)}
-        allowUpload={!project.shared}
-        onAdd={async version => {
-          let versionNumber = version.versionNumber;
-          await saveSections(prev =>
-            prev.map(s =>
-              s.id === section.id
-                ? {
-                    ...s,
-                    versions: [
-                      {
-                        ...version,
-                        versionNumber: (versionNumber = 1 + Math.max(0, ...s.versions.map(v => v.versionNumber))),
-                      },
-                      ...s.versions,
-                    ],
-                  }
-                : s,
-            ),
-          );
-          setVersionChoice(undefined);
-          toast.success(`v${versionNumber} added to ${section.title}`);
-          void recordActivity(project.id, {
-            type: 'upload',
-            author: currentUser.name,
-            initials: currentUser.initials,
-            action: version.type === 'link' ? 'added a linked version' : 'uploaded a version',
-            detail: `${section.title} v${versionNumber}`,
-          });
-        }}
-      />
     </div>
   );
 }

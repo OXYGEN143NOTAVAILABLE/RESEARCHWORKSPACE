@@ -6,8 +6,6 @@ import { LoginPage } from './components/LoginPage';
 import { HomePage } from './components/HomePage';
 import { ProjectLibrary } from './components/ProjectLibrary';
 import { ReferenceCheckerPage } from './components/ReferenceChecker';
-import { RouteErrorBoundary } from './components/RouteErrorBoundary';
-import { lazyRoute } from './utils/chunkRecovery';
 import { commonsRoutes } from './features/commons/routes';
 
 function WorkspaceLoading() {
@@ -18,7 +16,6 @@ export const router = createBrowserRouter([
   // Auth wrapper — provides AuthProvider to every route
   {
     Component: AuthLayout,
-    ErrorBoundary: RouteErrorBoundary,
     HydrateFallback: WorkspaceLoading,
     children: [
       // Public
@@ -26,16 +23,16 @@ export const router = createBrowserRouter([
       // Protected — RootLayout redirects to /login if no session
       {
         Component: RootLayout,
-        ErrorBoundary: RouteErrorBoundary,
         children: [
           { path: '/', Component: HomePage },
           { path: '/projects', Component: ProjectLibrary },
-          { path: '/join-project', lazy: lazyRoute(() => import('./components/ProjectInvitations'), m => m.JoinProject) },
-          { path: '/mentions', lazy: lazyRoute(() => import('./components/ProjectMentions'), m => m.ProjectMentions) },
-          { path: '/projects/import', lazy: lazyRoute(() => import('./components/ImportResearchPage'), m => m.ImportResearchPage) },
-          { path: '/project/:id', lazy: lazyRoute(() => import('./components/ProjectWorkspace'), m => m.ProjectWorkspace) },
-          { path: '/project/:id/paper/:sectionId', lazy: lazyRoute(() => import('./components/PaperWorkspace'), m => m.PaperWorkspace) },
-          { path: '/library', lazy: lazyRoute(() => import('./components/PersonalLibrary'), m => m.PersonalLibrary) },
+          { path: '/join-project', lazy: async () => ({ Component: (await import('./components/ProjectInvitations')).JoinProject }) },
+          { path: '/mentions', lazy: async () => ({ Component: (await import('./components/ProjectMentions')).ProjectMentions }) },
+          { path: '/projects/import', lazy: async () => ({ Component: (await import('./components/ImportResearchPage')).ImportResearchPage }) },
+          { path: '/project/:id', lazy: async () => ({ Component: (await import('./components/ProjectWorkspace')).ProjectWorkspace }) },
+          { path: '/project/:id/paper/:sectionId', lazy: async () => ({ Component: (await import('./components/PaperWorkspace')).PaperWorkspace }) },
+          { path: '/library', lazy: async () => ({ Component: (await import('./components/PersonalLibrary')).PersonalLibrary }) },
+          { path: '/google', lazy: async () => ({ Component: (await import('./components/GoogleWorkspacePage')).GoogleWorkspacePage }) },
           { path: '/reference-checker', Component: ReferenceCheckerPage },
           ...commonsRoutes,
           { path: '*', element: createElement(Navigate, { to: '/projects', replace: true }) },

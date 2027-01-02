@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
-import { LayoutGrid, FolderOpen, Library, LogOut, X, ChevronsUpDown, ListChecks, BookOpen, AtSign } from 'lucide-react';
+import { LayoutGrid, FolderOpen, Library, LogOut, X, ChevronsUpDown, ListChecks, BookOpen, AtSign, Cloud } from 'lucide-react';
 import { signOut } from '../utils/api';
 import { useCurrentUser } from '../context/CurrentUser';
 import { WorkspaceMark } from './WorkspaceIdentity';
@@ -16,6 +16,7 @@ const NAV_GROUPS = [
     { label: 'Research Commons', path: '/commons', icon: BookOpen },
   ] },
   { label: 'Tools', links: [
+    { label: 'Google Workspace', path: '/google', icon: Cloud },
     { label: 'Reference Checker', path: '/reference-checker', icon: ListChecks },
   ] },
 ] as const;
