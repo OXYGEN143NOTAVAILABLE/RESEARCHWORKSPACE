@@ -1,9 +1,9 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Link, useParams, useNavigate, useSearchParams } from 'react-router';
 import {
-  ArrowLeft, ChevronRight, ChevronLeft, ExternalLink, MessageSquare, MessageSquareText,
-  CheckCircle2, Plus, FileText, FilePenLine, Link2, PanelLeft, PanelRight, Download, ListPlus, Layers,
-  MoreHorizontal, Upload, Printer,
+  ArrowLeft, ChevronRight, ChevronLeft, ExternalLink, Eye, MessageSquare, MessageSquareText,
+  CheckCircle2, Pencil, Plus, FileText, FilePenLine, Link2, PanelLeft, PanelRight, Download, ListPlus, Layers,
+  MoreHorizontal, RefreshCw, Upload, Printer,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useProjects } from '../context/ProjectsContext';
@@ -11,7 +11,9 @@ import { UNIFIED_MANUSCRIPT_SECTION_ID, PaperSection, PaperVersion, paperVersion
 import { useLibraryItems, usePaperComments, usePaperSections, useResources, useTasks } from '../context/AppStore';
 import { useCurrentUser } from '../context/CurrentUser';
 import type { CommentThread, CommentReply } from '../data/comments';
-import { getFile, recordActivity, safeWebUrl } from '../utils/api';
+import { getDriveConfig, getFile, recordActivity, safeWebUrl, uploadFile } from '../utils/api';
+import { extractDocumentFromBlob } from '../utils/documentExtractor';
+import { exportGoogleDocSnapshot, parseGoogleDocUrl, requestGoogleDriveReadToken } from '../utils/googleDocs';
 import { UnifiedFileViewer, readerControl } from './PaperFilePreview';
 import { DocumentCanvasShell, DocumentPaperSheet, docToolbarButton } from './DocumentCanvasShell';
 import { WorkspaceSelect } from './ui/WorkspacePrimitives';
@@ -422,19 +424,172 @@ function ExternalSectionView({
   leading,
   extraActions,
   banner,
+  onSyncSnapshot,
 }: {
   version: PaperVersion;
   leading?: React.ReactNode;
   extraActions?: React.ReactNode;
   banner?: React.ReactNode;
+  onSyncSnapshot?: (file: File, fileType: 'DOCX' | 'PPTX' | 'PDF', sourceUrl: string) => Promise<void>;
 }) {
   const [zoom, setZoom] = useState('fit');
+  const [embedMode, setEmbedMode] = useState<'preview' | 'edit'>('preview');
+  const [syncClientId, setSyncClientId] = useState<string | null | undefined>(undefined);
+  const [syncing, setSyncing] = useState(false);
+  const [syncMessage, setSyncMessage] = useState<{ tone: 'info' | 'error'; text: string } | null>(null);
   const destination = safeWebUrl(version.url);
+  const googleDoc = destination ? parseGoogleDocUrl(destination) : null;
   const host = destination ? new URL(destination).hostname : '';
-  const label = host === 'docs.google.com' ? 'Google Docs'
-    : host === 'overleaf.com' || host.endsWith('.overleaf.com') ? 'Overleaf'
-    : host === 'notion.so' || host.endsWith('.notion.so') ? 'Notion' : 'Linked document';
-  const ctaLabel = label === 'Google Docs' ? 'Open in Google Docs' : 'Open original';
+  const label = googleDoc?.label
+    ?? (host === 'docs.google.com' ? 'Google Docs'
+      : host === 'overleaf.com' || host.endsWith('.overleaf.com') ? 'Overleaf'
+      : host === 'notion.so' || host.endsWith('.notion.so') ? 'Notion' : 'Linked document');
+  const ctaLabel = label.startsWith('Google ') ? `Open in ${label}` : 'Open original';
+
+  useEffect(() => {
+    if (!googleDoc || !onSyncSnapshot) return;
+    const controller = new AbortController();
+    void getDriveConfig(controller.signal)
+      .then(data => {
+        if (!controller.signal.aborted) {
+          setSyncClientId(data.syncClientId ?? data.config?.clientId ?? null);
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setSyncClientId(null);
+      });
+    return () => controller.abort();
+  }, [googleDoc?.id, onSyncSnapshot]);
+
+  const handleSyncClick = async () => {
+    if (!googleDoc || !destination || !onSyncSnapshot || syncing) return;
+    setSyncMessage(null);
+    if (!syncClientId) {
+      setSyncMessage({
+        tone: 'info',
+        text: 'Google Drive sync isn’t configured on this workspace server yet (set RESEARCH_GOOGLE_CLIENT_ID). Keep using Preview or Live edit here, or download from Google Docs and click Upload version.',
+      });
+      return;
+    }
+    setSyncing(true);
+    try {
+      const token = await requestGoogleDriveReadToken(syncClientId);
+      const { file, fileType } = await exportGoogleDocSnapshot(googleDoc, token, version.title);
+      await onSyncSnapshot(file, fileType, destination);
+    } catch (err) {
+      setSyncMessage({
+        tone: 'error',
+        text: err instanceof Error ? err.message : 'Could not sync a snapshot from Google Drive.',
+      });
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  if (googleDoc && destination) {
+    const iframeSrc = embedMode === 'edit' ? googleDoc.editUrl : googleDoc.previewUrl;
+    const combinedBanner = (banner || syncMessage) ? (
+      <div className="space-y-1.5">
+        {banner}
+        {syncMessage && (
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <p role={syncMessage.tone === 'error' ? 'alert' : 'status'} className={syncMessage.tone === 'error' ? 'font-medium text-destructive' : 'text-muted-foreground'}>
+              {syncMessage.text}
+            </p>
+            <button
+              type="button"
+              onClick={() => setSyncMessage(null)}
+              className="shrink-0 rounded px-2 py-1 font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+      </div>
+    ) : undefined;
+
+    return (
+      <DocumentCanvasShell
+        kind="LINK"
+        subtitle={paperVersionLabel(version)}
+        zoom={zoom}
+        onZoomChange={setZoom}
+        leading={
+          <>
+            {leading}
+            <div
+              role="group"
+              aria-label="Google Docs view mode"
+              className="inline-flex items-center rounded-md border border-border bg-muted/60 p-0.5"
+            >
+              <button
+                type="button"
+                aria-pressed={embedMode === 'preview'}
+                onClick={() => setEmbedMode('preview')}
+                className={`inline-flex h-7 items-center gap-1 rounded px-2 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
+                  embedMode === 'preview' ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                <Eye className="size-3.5" aria-hidden="true" />
+                <span>Preview</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={embedMode === 'edit'}
+                onClick={() => setEmbedMode('edit')}
+                className={`inline-flex h-7 items-center gap-1 rounded px-2 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
+                  embedMode === 'edit' ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                <Pencil className="size-3.5" aria-hidden="true" />
+                <span>Live edit</span>
+              </button>
+            </div>
+          </>
+        }
+        banner={combinedBanner}
+        ariaLabel={`${googleDoc.label} embedded viewer, ${paperVersionLabel(version)}`}
+        status={<span className="truncate">{host}</span>}
+        actions={
+          <>
+            {extraActions}
+            {onSyncSnapshot && (
+              <button
+                type="button"
+                onClick={() => void handleSyncClick()}
+                disabled={syncing}
+                className={docToolbarButton}
+                title={`Save a versioned ${googleDoc.exportExtension} snapshot into Research Workspace`}
+              >
+                <RefreshCw className={`size-3.5 ${syncing ? 'animate-spin' : ''}`} aria-hidden="true" />
+                <span className="hidden sm:inline">{syncing ? 'Syncing…' : 'Sync snapshot'}</span>
+              </button>
+            )}
+            <a href={googleDoc.openUrl} target="_blank" rel="noopener noreferrer" className={docToolbarButton}>
+              <ExternalLink className="size-3.5" aria-hidden="true" />
+              <span className="hidden xl:inline">{ctaLabel}</span>
+            </a>
+          </>
+        }
+      >
+        <div className="flex h-full min-h-[70dvh] flex-1 flex-col bg-card">
+          <p className="shrink-0 border-b border-border bg-muted/40 px-4 py-1.5 text-xs text-muted-foreground">
+            {embedMode === 'edit'
+              ? `Editing live in ${googleDoc.label}. Use Sync snapshot to save a versioned copy into Research Workspace.`
+              : `Embedded ${googleDoc.label} preview. If a private file doesn’t load here, use ${ctaLabel} or Sync snapshot.`}
+          </p>
+          <iframe
+            key={iframeSrc}
+            src={iframeSrc}
+            title={`${version.title || googleDoc.label} (${embedMode === 'edit' ? 'live editor' : 'preview'})`}
+            referrerPolicy="no-referrer"
+            allow="clipboard-read; clipboard-write"
+            className="min-h-[65dvh] w-full flex-1 border-0 bg-card"
+          />
+        </div>
+      </DocumentCanvasShell>
+    );
+  }
 
   return (
     <DocumentCanvasShell
@@ -881,6 +1036,48 @@ export function PaperWorkspace() {
     catch (error) { toast.error(error instanceof Error ? error.message : 'Couldn’t create a draft.'); }
     finally { setCreatingDraft(false); }
   }
+  async function handleSyncGoogleSnapshot(file: File, fileType: 'DOCX' | 'PPTX' | 'PDF', sourceUrl: string) {
+    if (!project || !section) return;
+    const targetProjectId = project.id;
+    const targetSectionId = section.id;
+    const targetSectionTitle = section.title;
+    const fileId = await uploadFile(file);
+    let draftText: string | undefined;
+    try {
+      const extracted = await extractDocumentFromBlob(file, file.name, fileType);
+      const joined = extracted.pages.map(p => p.text).join('\n\n').trim();
+      if (joined) draftText = joined;
+    } catch {
+      // Snapshot still saves as a formatted file even if text extraction fails.
+    }
+    let versionNumber = 1;
+    await saveSections(previous => previous.map(item => {
+      if (item.id !== targetSectionId) return item;
+      versionNumber = 1 + Math.max(0, ...item.versions.map(v => v.versionNumber));
+      const snapshot: PaperVersion = {
+        versionNumber,
+        type: 'file',
+        fileType,
+        fileId,
+        url: sourceUrl,
+        title: file.name,
+        draftText,
+        uploadedBy: currentUser.name,
+        uploadedAt: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+        changeNote: 'Synced snapshot from Google Docs',
+      };
+      return { ...item, versions: [snapshot, ...item.versions] };
+    }));
+    setVersionChoice(undefined);
+    toast.success(`Synced v${versionNumber} from Google Docs`);
+    void recordActivity(targetProjectId, {
+      type: 'upload',
+      author: currentUser.name,
+      initials: currentUser.initials,
+      action: 'synced a Google Docs snapshot',
+      detail: `${targetSectionTitle} v${versionNumber}`,
+    });
+  }
   function openReview(tab: 'comments' | 'ai') {
     setReviewTab(tab); setCommentsOpen(true); if (!wide) setCompactPane('comments');
   }
@@ -1081,6 +1278,7 @@ export function PaperWorkspace() {
                     version={currentVersion}
                     leading={versionControl}
                     banner={documentBanner}
+                    onSyncSnapshot={!project.shared ? handleSyncGoogleSnapshot : undefined}
                   />
                 )}
 

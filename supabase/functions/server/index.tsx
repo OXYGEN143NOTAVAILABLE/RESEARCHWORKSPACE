@@ -89,7 +89,10 @@ app.get("/make-server-a01f8da9/drive/config", c => {
   const clientId = Deno.env.get("RESEARCH_GOOGLE_CLIENT_ID");
   const developerKey = Deno.env.get("RESEARCH_GOOGLE_PICKER_KEY");
   const appId = Deno.env.get("RESEARCH_GOOGLE_PROJECT_NUMBER");
-  return c.json({ config: clientId && developerKey && appId ? { clientId, developerKey, appId } : null });
+  return c.json({
+    config: clientId && developerKey && appId ? { clientId, developerKey, appId } : null,
+    syncClientId: clientId || null,
+  });
 });
 
 app.post("/make-server-a01f8da9/ai/:projectId", async c => {

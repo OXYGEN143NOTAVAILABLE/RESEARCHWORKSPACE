@@ -54,7 +54,7 @@ export const getAIProviders = (signal?: AbortSignal) => request<{ providers: { i
 export const askAI = (id: number, provider: string, question: string, excerpt: string, signal?: AbortSignal) =>
   request<{ answer: string }>(`/ai/${id}`, { signal, method: 'POST', body: JSON.stringify({ provider, question, excerpt }) });
 export type DriveConfig = { clientId: string; developerKey: string; appId: string };
-export const getDriveConfig = (signal?: AbortSignal) => request<{ config: DriveConfig | null }>('/drive/config', { signal, cache: 'no-store' });
+export const getDriveConfig = (signal?: AbortSignal) => request<{ config: DriveConfig | null; syncClientId?: string | null }>('/drive/config', { signal, cache: 'no-store' });
 export type ProjectMention = { id: string; projectId: number; title: string; sectionId: string; threadId: string; author: string; text: string; timestamp: string };
 export const getProjectMentions = (signal?: AbortSignal) => request<{ mentions: ProjectMention[] }>('/mentions', { signal, cache: 'no-store' });
 
