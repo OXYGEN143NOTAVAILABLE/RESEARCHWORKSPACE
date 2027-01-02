@@ -490,3 +490,322 @@ export function detectPossibleDuplicates(entries: ParsedReference[]): Map<number
   }
   return result;
 }
+
+export type ReferenceCategory = 'attention' | 'verified' | 'unverified' | 'incomplete';
+export type AuditReadiness = 'ready' | 'needs-fixes' | 'needs-review';
+
+export type ReferenceAuditItem = {
+  index: number;
+  entry: ParsedReference;
+  report?: ReferenceReport;
+  discrepancies: string[];
+  duplicateRefs: number[];
+  category: ReferenceCategory;
+  issueTag: string | null;
+};
+
+export type ReferenceAuditTopIssue = {
+  index: number;
+  kind: ParsedReference['kind'];
+  tag: string;
+  finding: string;
+  citationPreview: string;
+};
+
+export type ReferenceAuditSummary = {
+  readiness: AuditReadiness;
+  headline: string;
+  detail: string;
+  total: number;
+  checked: number;
+  exactDuplicatesSkipped: number;
+  doiVerified: number;
+  doiTotal: number;
+  webResolved: number;
+  webArchived: number;
+  webTotal: number;
+  citationMatched: number;
+  citationTotal: number;
+  counts: {
+    attention: number;
+    verified: number;
+    unverified: number;
+    incomplete: number;
+    metadataMismatches: number;
+    possibleDuplicates: number;
+    malformedDois: number;
+    missingRecords: number;
+    retractions: number;
+    stubs: number;
+  };
+  topIssues: ReferenceAuditTopIssue[];
+};
+
+const ATTENTION_SIGNAL_LABELS = new Set([
+  'DOI not found in these registries',
+  'Incomplete reference',
+  'Not a supported public reference',
+  'Record marks this work as a retraction notice',
+]);
+
+export function classifyReferenceItem(
+  entry: ParsedReference,
+  report: ReferenceReport | undefined,
+  discrepancies: string[],
+  duplicateRefs: number[],
+): ReferenceCategory {
+  if (!report) return 'unverified';
+  const signals = report.signals;
+  const hasFound = signals.some(s => s.state === 'found');
+  const hasUnavailable = signals.some(s => s.state === 'unavailable');
+  const hasMissing = signals.some(s => s.state === 'missing');
+  const hasAttentionLabel = signals.some(s => ATTENTION_SIGNAL_LABELS.has(s.label));
+  const hasPossibleMatch = signals.some(s => s.label === 'Possible title match');
+
+  if (discrepancies.length > 0 || duplicateRefs.length > 0 || entry.malformedDoi || hasMissing || hasAttentionLabel) {
+    return 'attention';
+  }
+  if (hasUnavailable && !hasFound) return 'incomplete';
+  if (hasFound || hasPossibleMatch) return 'verified';
+  return 'unverified';
+}
+
+export function shortReferenceIssueTag(
+  entry: ParsedReference,
+  report: ReferenceReport | undefined,
+  discrepancies: string[],
+  duplicateRefs: number[],
+  category: ReferenceCategory,
+): string | null {
+  if (category !== 'attention') return null;
+  if (entry.malformedDoi) return 'Malformed DOI';
+  const first = discrepancies[0] ?? '';
+  if (first.startsWith('Title mismatch:')) return 'Title mismatch';
+  if (first.startsWith('Year mismatch:')) return 'Year mismatch';
+  if (first.startsWith('Author initial mismatch:')) return 'Initial mismatch';
+  if (first.startsWith('Author count mismatch:')) return 'Author count';
+  if (first.startsWith('Incomplete author list:')) return 'Missing authors';
+  if (first.startsWith('Author mismatch:')) return 'Author mismatch';
+  if (first.startsWith('Issue mismatch:')) return 'Issue mismatch';
+  if (duplicateRefs.length > 0) return 'Possible duplicate';
+  const signals = report?.signals ?? [];
+  if (signals.some(s => s.label === 'Record marks this work as a retraction notice')) return 'Retraction notice';
+  if (signals.some(s => s.label === 'DOI not found in these registries' || s.label === 'Domain not found')) return 'Not found';
+  if (signals.some(s => s.label === 'Incomplete reference' || s.label === 'Not a supported public reference')) return 'Incomplete stub';
+  return null;
+}
+
+function issuePriority(item: ReferenceAuditItem): number {
+  const signals = item.report?.signals ?? [];
+  if (item.entry.malformedDoi) return 1;
+  if (signals.some(s => s.label === 'Record marks this work as a retraction notice')) return 2;
+  if (item.discrepancies.length > 0) return 3;
+  if (signals.some(s => s.label === 'DOI not found in these registries' || s.label === 'Domain not found')) return 4;
+  if (item.duplicateRefs.length > 0) return 5;
+  if (signals.some(s => s.label === 'Incomplete reference' || s.label === 'Not a supported public reference')) return 6;
+  return 7;
+}
+
+function issueFinding(item: ReferenceAuditItem): string {
+  const signals = item.report?.signals ?? [];
+  if (item.entry.malformedDoi) {
+    return item.entry.malformedDoi.suggested
+      ? `Replace "${item.entry.malformedDoi.raw}" with ${item.entry.malformedDoi.suggested}.`
+      : `Invalid DOI format: "${item.entry.malformedDoi.raw}".`;
+  }
+  const retraction = signals.find(s => s.label === 'Record marks this work as a retraction notice');
+  if (retraction) return retraction.detail ?? retraction.label;
+  if (item.discrepancies.length > 0) return item.discrepancies[0];
+  const missing = signals.find(s => s.label === 'DOI not found in these registries' || s.label === 'Domain not found');
+  if (missing) return missing.label;
+  if (item.duplicateRefs.length > 0) {
+    return `Possible duplicate of ${item.duplicateRefs.map(n => `#${n}`).join(', ')}.`;
+  }
+  const stub = signals.find(s => s.label === 'Incomplete reference' || s.label === 'Not a supported public reference');
+  if (stub) return stub.detail ?? stub.label;
+  return 'Needs manual review.';
+}
+
+export function buildReferenceAuditSummary(
+  items: ReferenceAuditItem[],
+  exactDuplicatesSkipped: number,
+): ReferenceAuditSummary {
+  let checked = 0;
+  let doiTotal = 0;
+  let doiVerified = 0;
+  let webTotal = 0;
+  let webResolved = 0;
+  let webArchived = 0;
+  let citationTotal = 0;
+  let citationMatched = 0;
+
+  let attention = 0;
+  let verified = 0;
+  let unverified = 0;
+  let incomplete = 0;
+  let metadataMismatches = 0;
+  let possibleDuplicates = 0;
+  let malformedDois = 0;
+  let missingRecords = 0;
+  let retractions = 0;
+  let stubs = 0;
+
+  const flagged: ReferenceAuditItem[] = [];
+
+  for (const item of items) {
+    if (item.entry.kind === 'doi') doiTotal++;
+    else if (item.entry.kind === 'url') webTotal++;
+    else citationTotal++;
+
+    if (!item.report) continue;
+    checked++;
+
+    const signals = item.report.signals;
+    if (item.entry.kind === 'doi' && signals.some(s => s.label === 'DOI registration found' && s.state === 'found')) {
+      doiVerified++;
+    } else if (item.entry.kind === 'url') {
+      if (signals.some(s => s.label === 'Domain resolves' && s.state === 'found')) webResolved++;
+      if (signals.some(s => s.label === 'Archived copy found' && s.state === 'found')) webArchived++;
+    } else if (item.entry.kind === 'citation' && signals.some(s => s.label === 'Possible title match')) {
+      citationMatched++;
+    }
+
+    if (item.category === 'attention') {
+      attention++;
+      flagged.push(item);
+    } else if (item.category === 'verified') {
+      verified++;
+    } else if (item.category === 'incomplete') {
+      incomplete++;
+    } else {
+      unverified++;
+    }
+
+    if (item.discrepancies.length > 0) metadataMismatches++;
+    if (item.duplicateRefs.length > 0) possibleDuplicates++;
+    if (item.entry.malformedDoi) malformedDois++;
+    if (signals.some(s => s.label === 'DOI not found in these registries' || s.label === 'Domain not found')) {
+      missingRecords++;
+    }
+    if (signals.some(s => s.label === 'Record marks this work as a retraction notice')) {
+      retractions++;
+    }
+    if (signals.some(s => s.label === 'Incomplete reference' || s.label === 'Not a supported public reference')) {
+      stubs++;
+    }
+  }
+
+  const hardIssueCount = metadataMismatches + malformedDois + missingRecords + retractions + possibleDuplicates;
+  let readiness: AuditReadiness = 'ready';
+  let headline = 'Public records found for all entries';
+  let detail = `Checked ${checked} references with no metadata errors, malformed DOIs, or unverified entries flagged.`;
+
+  if (hardIssueCount > 0) {
+    readiness = 'needs-fixes';
+    headline = 'Needs corrections before submission';
+    detail = `${attention} ${attention === 1 ? 'entry needs' : 'entries need'} attention before this bibliography is reliable.`;
+  } else if (unverified > 0 || incomplete > 0 || stubs > 0) {
+    readiness = 'needs-review';
+    headline = 'Needs manual verification';
+    detail = `${unverified + incomplete + stubs} ${unverified + incomplete + stubs === 1 ? 'entry could' : 'entries could'} not be matched automatically in public registries.`;
+  }
+
+  const topIssues = flagged
+    .sort((a, b) => issuePriority(a) - issuePriority(b) || a.index - b.index)
+    .map(item => ({
+      index: item.index,
+      kind: item.entry.kind,
+      tag: item.issueTag ?? 'Needs attention',
+      finding: issueFinding(item),
+      citationPreview:
+        item.entry.citation.length > 110
+          ? `${item.entry.citation.slice(0, 107).trimEnd()}…`
+          : item.entry.citation,
+    }));
+
+  return {
+    readiness,
+    headline,
+    detail,
+    total: items.length,
+    checked,
+    exactDuplicatesSkipped,
+    doiVerified,
+    doiTotal,
+    webResolved,
+    webArchived,
+    webTotal,
+    citationMatched,
+    citationTotal,
+    counts: {
+      attention,
+      verified,
+      unverified,
+      incomplete,
+      metadataMismatches,
+      possibleDuplicates,
+      malformedDois,
+      missingRecords,
+      retractions,
+      stubs,
+    },
+    topIssues,
+  };
+}
+
+export function formatReferenceAuditMarkdown(
+  summary: ReferenceAuditSummary,
+  items: ReferenceAuditItem[],
+): string {
+  const lines: string[] = [
+    '# Reference Audit Report',
+    '',
+    `**Status:** ${summary.headline}`,
+    `${summary.detail}`,
+    '',
+    '## Breakdown',
+    '| Category | Count |',
+    '| --- | ---: |',
+    `| Checked | ${summary.checked} of ${summary.total} |`,
+    `| Evidence found | ${summary.counts.verified} (${summary.doiVerified}/${summary.doiTotal} DOIs · ${summary.webResolved}/${summary.webTotal} domains · ${summary.citationMatched} title matches) |`,
+    `| Needs attention | ${summary.counts.attention} |`,
+    `| Metadata mismatches | ${summary.counts.metadataMismatches} |`,
+    `| Malformed DOIs | ${summary.counts.malformedDois} |`,
+    `| Not found | ${summary.counts.missingRecords} |`,
+    `| Retraction notices | ${summary.counts.retractions} |`,
+    `| Possible duplicates | ${summary.counts.possibleDuplicates} |`,
+    `| Exact duplicates skipped | ${summary.exactDuplicatesSkipped} |`,
+    `| Incomplete stubs | ${summary.counts.stubs} |`,
+    `| Unverified | ${summary.counts.unverified} |`,
+    `| Incomplete (timeout/unavailable) | ${summary.counts.incomplete} |`,
+  ];
+
+  const attentionItems = items.filter(i => i.report && i.category === 'attention');
+  if (attentionItems.length > 0) {
+    lines.push('', '## Needs attention');
+    for (const item of attentionItems) {
+      lines.push(`- **#${item.index + 1}${item.issueTag ? ` · ${item.issueTag}` : ''}:** ${item.entry.citation}`);
+      if (item.duplicateRefs.length > 0) {
+        lines.push(`  - Possible duplicate of ${item.duplicateRefs.map(n => `#${n}`).join(', ')}`);
+      }
+      for (const warning of item.discrepancies) {
+        lines.push(`  - ${warning}`);
+      }
+      for (const signal of item.report?.signals ?? []) {
+        if (signal.state !== 'found') {
+          lines.push(`  - ${signal.label} (${signal.source})${signal.detail ? `: ${signal.detail}` : ''}`);
+        }
+      }
+    }
+  }
+
+  const unverifiedItems = items.filter(i => i.report && i.category === 'unverified');
+  if (unverifiedItems.length > 0) {
+    lines.push('', '## Unverified');
+    for (const item of unverifiedItems) {
+      lines.push(`- **#${item.index + 1}:** ${item.entry.citation}`);
+    }
+  }
+
+  return lines.join('\n');
+}

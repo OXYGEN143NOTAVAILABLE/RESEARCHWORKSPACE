@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   ChevronDown,
   Copy,
+  Download,
   FileCheck2,
   FileSearch,
   FileUp,
@@ -19,11 +20,17 @@ import {
 import { askAI, getAIProviders, getFile, safeWebUrl } from '../utils/api';
 import { checkReferences } from '../utils/referenceChecks';
 import {
+  buildReferenceAuditSummary,
+  classifyReferenceItem,
   compareMetadataDiscrepancies,
   detectPossibleDuplicates,
+  formatReferenceAuditMarkdown,
   parseReferences,
   REFERENCE_LIMIT,
+  shortReferenceIssueTag,
   type ParsedReference,
+  type ReferenceAuditItem,
+  type ReferenceCategory,
   type ReferenceReport,
 } from '../utils/references';
 import { useLibraryItems, usePaperSections, useResources } from '../context/AppStore';
@@ -44,35 +51,10 @@ import {
 } from '../utils/manuscriptReferences';
 
 type Row = { entry: ParsedReference; report?: ReferenceReport };
-type ResultCategory = 'attention' | 'verified' | 'unverified' | 'incomplete';
-type ResultFilter = 'all' | ResultCategory;
+type ResultFilter = 'summary' | 'all' | ReferenceCategory;
 export type ReviewedLink = { url: string; title: string };
 
-const ATTENTION_SIGNAL_LABELS = new Set([
-  'DOI not found in these registries',
-  'Incomplete reference',
-  'Not a supported public reference',
-  'Record marks this work as a retraction notice',
-]);
-
-function classifyRow(row: Row, discrepancies: string[], duplicateRefs: number[]): ResultCategory {
-  if (!row.report) return 'unverified';
-  const signals = row.report.signals;
-  const hasFound = signals.some(s => s.state === 'found');
-  const hasUnavailable = signals.some(s => s.state === 'unavailable');
-  const hasMissing = signals.some(s => s.state === 'missing');
-  const hasAttentionLabel = signals.some(s => ATTENTION_SIGNAL_LABELS.has(s.label));
-  const hasPossibleMatch = signals.some(s => s.label === 'Possible title match');
-
-  if (discrepancies.length > 0 || duplicateRefs.length > 0 || row.entry.malformedDoi || hasMissing || hasAttentionLabel) {
-    return 'attention';
-  }
-  if (hasUnavailable && !hasFound) return 'incomplete';
-  if (hasFound || hasPossibleMatch) return 'verified';
-  return 'unverified';
-}
-
-function categoryMeta(category: ResultCategory) {
+function categoryMeta(category: ReferenceCategory) {
   switch (category) {
     case 'attention':
       return { label: 'Needs attention', tone: 'text-amber-700 dark:text-amber-400', Icon: AlertTriangle };
@@ -85,44 +67,17 @@ function categoryMeta(category: ResultCategory) {
   }
 }
 
-type AnnotatedRow = {
-  row: Row;
-  index: number;
-  discrepancies: string[];
-  duplicateRefs: number[];
-  category: ResultCategory;
-};
-
-function shortIssueTag(item: AnnotatedRow): string | null {
-  if (item.category !== 'attention') return null;
-  if (item.row.entry.malformedDoi) return 'Malformed DOI';
-  const first = item.discrepancies[0] ?? '';
-  if (first.startsWith('Title mismatch:')) return 'Title mismatch';
-  if (first.startsWith('Year mismatch:')) return 'Year mismatch';
-  if (first.startsWith('Author initial mismatch:')) return 'Initial mismatch';
-  if (first.startsWith('Author count mismatch:')) return 'Author count';
-  if (first.startsWith('Incomplete author list:')) return 'Missing authors';
-  if (first.startsWith('Author mismatch:')) return 'Author mismatch';
-  if (first.startsWith('Issue mismatch:')) return 'Issue mismatch';
-  if (item.duplicateRefs.length > 0) return 'Possible duplicate';
-  const signals = item.row.report?.signals ?? [];
-  if (signals.some(s => s.label === 'Record marks this work as a retraction notice')) return 'Retraction notice';
-  if (signals.some(s => s.label === 'DOI not found in these registries' || s.label === 'Domain not found')) return 'Not found';
-  if (signals.some(s => s.label === 'Incomplete reference' || s.label === 'Not a supported public reference')) return 'Incomplete stub';
-  return null;
-}
-
-function matchesSubFilter(item: AnnotatedRow, resultFilter: ResultFilter, subFilter: string): boolean {
+function matchesSubFilter(item: ReferenceAuditItem, resultFilter: ResultFilter, subFilter: string): boolean {
   if (subFilter === 'all') return true;
   if (resultFilter === 'attention') {
-    const signals = item.row.report?.signals ?? [];
+    const signals = item.report?.signals ?? [];
     switch (subFilter) {
       case 'metadata':
         return item.discrepancies.length > 0;
       case 'duplicate':
         return item.duplicateRefs.length > 0;
       case 'malformed':
-        return Boolean(item.row.entry.malformedDoi);
+        return Boolean(item.entry.malformedDoi);
       case 'missing':
         return signals.some(
           s =>
@@ -138,7 +93,7 @@ function matchesSubFilter(item: AnnotatedRow, resultFilter: ResultFilter, subFil
         return true;
     }
   }
-  return item.row.entry.kind === subFilter;
+  return item.entry.kind === subFilter;
 }
 
 const primary =
@@ -184,6 +139,7 @@ export function ReferenceChecker({
   const [subFilter, setSubFilter] = useState('all');
   const [resultQuery, setResultQuery] = useState('');
   const [inputCollapsed, setInputCollapsed] = useState(false);
+  const [topIssuesOpen, setTopIssuesOpen] = useState(true);
   const [expandedIndices, setExpandedIndices] = useState<Set<number>>(() => new Set());
   const [checking, setChecking] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -399,7 +355,7 @@ export function ReferenceChecker({
 
   async function retryIncomplete() {
     if (checking || saving) return;
-    const indices = annotatedRows.filter(item => item.row.report && item.category === 'incomplete').map(item => item.index);
+    const indices = annotatedRows.filter(item => item.report && item.category === 'incomplete').map(item => item.index);
     if (!indices.length) return;
     const controller = new AbortController();
     request.current = controller;
@@ -576,102 +532,39 @@ export function ReferenceChecker({
     [rows],
   );
 
-  const annotatedRows = useMemo(
+  const annotatedRows: ReferenceAuditItem[] = useMemo(
     () =>
       rows.map((row, index) => {
         const discrepancies = row.report ? compareMetadataDiscrepancies(row.entry.citation, row.report) : [];
         const duplicateRefs = possibleDuplicateMap.get(index) ?? [];
-        const category = classifyRow(row, discrepancies, duplicateRefs);
-        return { row, index, discrepancies, duplicateRefs, category };
+        const category = classifyReferenceItem(row.entry, row.report, discrepancies, duplicateRefs);
+        const issueTag = shortReferenceIssueTag(row.entry, row.report, discrepancies, duplicateRefs, category);
+        return { index, entry: row.entry, report: row.report, discrepancies, duplicateRefs, category, issueTag };
       }),
     [rows, possibleDuplicateMap],
   );
 
-  const counts = useMemo(() => {
-    let attention = 0;
-    let verified = 0;
-    let unverified = 0;
-    let incomplete = 0;
-    let metadataMismatches = 0;
-    let possibleDuplicates = 0;
-    let malformedDois = 0;
-    let missingRecords = 0;
-    let retractions = 0;
-    let stubs = 0;
-
-    for (const item of annotatedRows) {
-      if (!item.row.report) continue;
-      if (item.category === 'attention') attention++;
-      else if (item.category === 'verified') verified++;
-      else if (item.category === 'incomplete') incomplete++;
-      else unverified++;
-
-      if (item.discrepancies.length > 0) metadataMismatches++;
-      if (item.duplicateRefs.length > 0) possibleDuplicates++;
-      if (item.row.entry.malformedDoi) malformedDois++;
-      if (item.row.report.signals.some(s => s.label === 'DOI not found in these registries' || s.label === 'Domain not found')) {
-        missingRecords++;
-      }
-      if (item.row.report.signals.some(s => s.label === 'Record marks this work as a retraction notice')) {
-        retractions++;
-      }
-      if (item.row.report.signals.some(s => s.label === 'Incomplete reference' || s.label === 'Not a supported public reference')) {
-        stubs++;
-      }
-    }
-
-    return {
-      attention,
-      verified,
-      unverified,
-      incomplete,
-      metadataMismatches,
-      possibleDuplicates,
-      malformedDois,
-      missingRecords,
-      retractions,
-      stubs,
-    };
-  }, [annotatedRows]);
-
-  const issueSummaryParts = useMemo(() => {
-    const parts: string[] = [];
-    if (counts.metadataMismatches > 0) {
-      parts.push(`${counts.metadataMismatches} metadata ${counts.metadataMismatches === 1 ? 'mismatch' : 'mismatches'}`);
-    }
-    if (counts.possibleDuplicates > 0) {
-      parts.push(`${counts.possibleDuplicates} possible ${counts.possibleDuplicates === 1 ? 'duplicate' : 'duplicates'}`);
-    }
-    if (counts.malformedDois > 0) {
-      parts.push(`${counts.malformedDois} malformed ${counts.malformedDois === 1 ? 'DOI' : 'DOIs'}`);
-    }
-    if (counts.missingRecords > 0) {
-      parts.push(`${counts.missingRecords} not found`);
-    }
-    if (counts.retractions > 0) {
-      parts.push(`${counts.retractions} retraction ${counts.retractions === 1 ? 'notice' : 'notices'}`);
-    }
-    if (counts.stubs > 0) {
-      parts.push(`${counts.stubs} incomplete ${counts.stubs === 1 ? 'stub' : 'stubs'}`);
-    }
-    return parts;
-  }, [counts]);
+  const auditSummary = useMemo(
+    () => buildReferenceAuditSummary(annotatedRows, duplicates),
+    [annotatedRows, duplicates],
+  );
+  const counts = auditSummary.counts;
 
   useEffect(() => {
     if (wasCheckingRef.current && !checking && rows.length > 0) {
       setInputCollapsed(true);
-      if (counts.attention > 0) {
-        setResultFilter('attention');
-        setSubFilter('all');
-      }
+      setResultFilter('summary');
+      setSubFilter('all');
+      setTopIssuesOpen(auditSummary.topIssues.length <= 8);
     }
     wasCheckingRef.current = checking;
-  }, [checking, rows.length, counts.attention]);
+  }, [checking, rows.length, auditSummary.topIssues.length]);
 
   const filteredRows = useMemo(() => {
+    if (resultFilter === 'summary') return [];
     const query = resultQuery.trim().toLowerCase();
     return annotatedRows.filter(item => {
-      if (resultFilter !== 'all' && (!item.row.report || item.category !== resultFilter)) {
+      if (resultFilter !== 'all' && (!item.report || item.category !== resultFilter)) {
         return false;
       }
       if (!matchesSubFilter(item, resultFilter, subFilter)) {
@@ -679,10 +572,10 @@ export function ReferenceChecker({
       }
       if (!query) return true;
       const haystack = [
-        item.row.entry.citation,
-        item.row.entry.value,
+        item.entry.citation,
+        item.entry.value,
         ...item.discrepancies,
-        ...(item.row.report?.signals.flatMap(s => [s.source, s.label, s.detail ?? '']) ?? []),
+        ...(item.report?.signals.flatMap(s => [s.source, s.label, s.detail ?? '']) ?? []),
       ]
         .join(' ')
         .toLowerCase();
@@ -715,10 +608,10 @@ export function ReferenceChecker({
     }
     const base = resultFilter === 'all'
       ? annotatedRows
-      : annotatedRows.filter(item => item.row.report && item.category === resultFilter);
-    const doiCount = base.filter(item => item.row.entry.kind === 'doi').length;
-    const urlCount = base.filter(item => item.row.entry.kind === 'url').length;
-    const citationCount = base.filter(item => item.row.entry.kind === 'citation').length;
+      : annotatedRows.filter(item => item.report && item.category === resultFilter);
+    const doiCount = base.filter(item => item.entry.kind === 'doi').length;
+    const urlCount = base.filter(item => item.entry.kind === 'url').length;
+    const citationCount = base.filter(item => item.entry.kind === 'citation').length;
     return [
       { value: 'all', label: `All types (${base.length})` },
       ...(doiCount > 0 ? [{ value: 'doi', label: `DOIs (${doiCount})` }] : []),
@@ -751,37 +644,47 @@ export function ReferenceChecker({
     });
   }
 
-  async function copySummary() {
-    const flagged = annotatedRows.filter(
-      item => item.row.report && (item.category === 'attention' || item.category === 'unverified'),
-    );
-    const header = `Reference Checker summary: ${complete} checked · ${counts.attention} need attention · ${counts.unverified} unverified · ${counts.verified} with evidence${counts.incomplete ? ` · ${counts.incomplete} incomplete` : ''}`;
-    const lines = [header];
-    if (issueSummaryParts.length > 0) {
-      lines.push(`Issues: ${issueSummaryParts.join(' · ')}`);
-    }
-    if (flagged.length > 0) {
-      lines.push('');
-      for (const item of flagged) {
-        const label = item.category === 'attention' ? 'NEEDS ATTENTION' : 'UNVERIFIED';
-        lines.push(`[#${item.index + 1} · ${label}] ${item.row.entry.citation}`);
-        if (item.duplicateRefs.length > 0) {
-          lines.push(`  - Possible duplicate of ${item.duplicateRefs.map(n => `#${n}`).join(', ')}`);
-        }
-        for (const warning of item.discrepancies) {
-          lines.push(`  - ${warning}`);
-        }
-        for (const signal of item.row.report?.signals ?? []) {
-          lines.push(`  - ${signal.label} (${signal.source})${signal.detail ? `: ${signal.detail}` : ''}${signal.href ? ` [${signal.href}]` : ''}`);
-        }
-      }
-    }
+  function inspectIssue(index: number) {
+    setResultFilter('attention');
+    setSubFilter('all');
+    setResultQuery('');
+    setExpandedIndices(prev => {
+      const next = new Set(prev);
+      next.add(index);
+      return next;
+    });
+    requestAnimationFrame(() => {
+      const el = document.getElementById(`ref-row-${inputId}-${index}`);
+      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el?.focus({ preventScroll: true });
+    });
+  }
+
+  async function copyReport() {
     try {
-      await navigator.clipboard.writeText(lines.join('\n'));
+      await navigator.clipboard.writeText(formatReferenceAuditMarkdown(auditSummary, annotatedRows));
       setError('');
-      setNotice(`Copied summary of ${flagged.length} flagged/unverified ${flagged.length === 1 ? 'reference' : 'references'} to clipboard.`);
+      setNotice('Copied audit report (Markdown) to clipboard.');
     } catch {
-      setError('Could not copy to clipboard in this browser context.');
+      setError('Could not copy report to clipboard in this browser context.');
+    }
+  }
+
+  function downloadReport() {
+    try {
+      const blob = new Blob([formatReferenceAuditMarkdown(auditSummary, annotatedRows)], {
+        type: 'text/markdown;charset=utf-8',
+      });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = 'reference-audit-report.md';
+      anchor.click();
+      URL.revokeObjectURL(url);
+      setError('');
+      setNotice('Downloaded reference-audit-report.md.');
+    } catch {
+      setError('Could not download the audit report.');
     }
   }
 
@@ -827,9 +730,6 @@ export function ReferenceChecker({
             Audit manuscript
           </button>
         </div>
-        <p className="text-sm text-muted-foreground">
-          Standard checks run deterministically against Crossref, DataCite, OpenAlex, DNS, and Wayback.
-        </p>
       </div>
 
       {/* Mode 1: Existing Paste bibliography form (collapsible once results exist) */}
@@ -904,7 +804,7 @@ export function ReferenceChecker({
             className="block w-full resize-y rounded-lg border border-input bg-input-background p-3 text-sm leading-6 text-foreground placeholder:text-muted-foreground"
           />
           <p className="text-sm text-muted-foreground">
-            Use public references only. Lookups send identifiers, citation text, or link paths to public providers, without URL query strings or fragments. No AI is used.
+            Public references only — checks Crossref, DataCite, OpenAlex, DNS, and Wayback without URL query strings. No AI is used.
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <button type="submit" className={primary} disabled={checking || saving}>
@@ -1362,14 +1262,24 @@ export function ReferenceChecker({
             <h2 className="font-serif text-2xl text-foreground">Review evidence</h2>
             <div className="flex flex-wrap items-center gap-2">
               {!checking && complete > 0 && (
-                <button
-                  type="button"
-                  className={secondary}
-                  onClick={() => void copySummary()}
-                >
-                  <Copy className="size-4" aria-hidden="true" />
-                  Copy summary
-                </button>
+                <>
+                  <button
+                    type="button"
+                    className={secondary}
+                    onClick={() => void copyReport()}
+                  >
+                    <Copy className="size-4" aria-hidden="true" />
+                    Copy report
+                  </button>
+                  <button
+                    type="button"
+                    className={secondary}
+                    onClick={downloadReport}
+                  >
+                    <Download className="size-4" aria-hidden="true" />
+                    Download .md
+                  </button>
+                </>
               )}
               {!checking && counts.incomplete > 0 && (
                 <button
@@ -1414,16 +1324,12 @@ export function ReferenceChecker({
               />
             </div>
           )}
-          {complete > 0 && issueSummaryParts.length > 0 && (
-            <p className="rounded-lg border border-amber-300/70 bg-amber-50/70 px-3 py-2 text-sm font-medium tabular-nums text-amber-950 dark:border-amber-700/60 dark:bg-amber-950/30 dark:text-amber-100">
-              {issueSummaryParts.join(' · ')}
-            </p>
-          )}
           {complete > 0 && (
             <div className="space-y-3 pt-0.5">
-              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter reference results">
+              <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Filter reference results">
                 {(
                   [
+                    ['summary', 'Summary'],
                     ['attention', `Needs attention (${counts.attention})`],
                     ['unverified', `Unverified (${counts.unverified})`],
                     ['verified', `Evidence found (${counts.verified})`],
@@ -1434,7 +1340,8 @@ export function ReferenceChecker({
                   <button
                     key={key}
                     type="button"
-                    aria-pressed={resultFilter === key}
+                    role="tab"
+                    aria-selected={resultFilter === key}
                     onClick={() => {
                       setResultFilter(key);
                       setSubFilter('all');
@@ -1451,56 +1358,58 @@ export function ReferenceChecker({
                   </button>
                 ))}
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {subFilterOptions.length > 1 && (
-                  <WorkspaceSelect
-                    value={subFilter}
-                    onValueChange={setSubFilter}
-                    options={subFilterOptions}
-                    ariaLabel={resultFilter === 'attention' ? 'Filter by issue type' : 'Filter by reference type'}
-                    triggerClassName="h-11 min-w-48 bg-background"
-                  />
-                )}
-                {rows.length > 8 && (
-                  <div className="relative min-w-44 flex-1 sm:max-w-xs">
-                    <label htmlFor={`${inputId}-filter`} className="sr-only">
-                      Filter checked references
-                    </label>
-                    <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-                    <input
-                      id={`${inputId}-filter`}
-                      type="search"
-                      value={resultQuery}
-                      onChange={event => setResultQuery(event.target.value)}
-                      placeholder="Filter results…"
-                      className="h-11 w-full rounded-lg border border-input bg-background pl-9 pr-10 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              {resultFilter !== 'summary' && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {subFilterOptions.length > 1 && (
+                    <WorkspaceSelect
+                      value={subFilter}
+                      onValueChange={setSubFilter}
+                      options={subFilterOptions}
+                      ariaLabel={resultFilter === 'attention' ? 'Filter by issue type' : 'Filter by reference type'}
+                      triggerClassName="h-11 min-w-48 bg-background"
                     />
-                    {resultQuery && (
-                      <button
-                        type="button"
-                        aria-label="Clear filter query"
-                        onClick={() => setResultQuery('')}
-                        className="absolute right-0.5 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-                      >
-                        <X className="size-4" aria-hidden="true" />
-                      </button>
-                    )}
-                  </div>
-                )}
-                {filteredRows.length > 0 && (
-                  <button
-                    type="button"
-                    className={`${secondary} ml-auto`}
-                    onClick={toggleAllFiltered}
-                  >
-                    <ChevronDown
-                      className={`size-4 transition-transform motion-reduce:transition-none ${allFilteredExpanded ? 'rotate-180' : ''}`}
-                      aria-hidden="true"
-                    />
-                    {allFilteredExpanded ? 'Collapse all' : 'Expand all'}
-                  </button>
-                )}
-              </div>
+                  )}
+                  {rows.length > 8 && (
+                    <div className="relative min-w-44 flex-1 sm:max-w-xs">
+                      <label htmlFor={`${inputId}-filter`} className="sr-only">
+                        Filter checked references
+                      </label>
+                      <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                      <input
+                        id={`${inputId}-filter`}
+                        type="search"
+                        value={resultQuery}
+                        onChange={event => setResultQuery(event.target.value)}
+                        placeholder="Filter results…"
+                        className="h-11 w-full rounded-lg border border-input bg-background pl-9 pr-10 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      />
+                      {resultQuery && (
+                        <button
+                          type="button"
+                          aria-label="Clear filter query"
+                          onClick={() => setResultQuery('')}
+                          className="absolute right-0.5 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                        >
+                          <X className="size-4" aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  {filteredRows.length > 0 && (
+                    <button
+                      type="button"
+                      className={`${secondary} ml-auto`}
+                      onClick={toggleAllFiltered}
+                    >
+                      <ChevronDown
+                        className={`size-4 transition-transform motion-reduce:transition-none ${allFilteredExpanded ? 'rotate-180' : ''}`}
+                        aria-hidden="true"
+                      />
+                      {allFilteredExpanded ? 'Collapse all' : 'Expand all'}
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           )}
           <p className="text-sm text-muted-foreground">
@@ -1518,7 +1427,220 @@ export function ReferenceChecker({
           )}
         </div>
         {rows.length > 0 && (
-          filteredRows.length === 0 ? (
+          resultFilter === 'summary' && complete > 0 ? (
+            <div className="space-y-5 p-4 sm:p-6">
+              {/* Readiness Banner */}
+              <div
+                className={`flex items-start gap-3 rounded-lg border px-4 py-3.5 ${
+                  auditSummary.readiness === 'needs-fixes'
+                    ? 'border-amber-300/70 bg-amber-50/70 text-amber-950 dark:border-amber-700/60 dark:bg-amber-950/30 dark:text-amber-100'
+                    : auditSummary.readiness === 'needs-review'
+                      ? 'border-border bg-muted/60 text-foreground'
+                      : 'border-emerald-300/70 bg-emerald-50/70 text-emerald-950 dark:border-emerald-700/60 dark:bg-emerald-950/30 dark:text-emerald-100'
+                }`}
+              >
+                {auditSummary.readiness === 'needs-fixes' ? (
+                  <AlertTriangle className="mt-0.5 size-5 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                ) : auditSummary.readiness === 'needs-review' ? (
+                  <HelpCircle className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                ) : (
+                  <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                )}
+                <div className="min-w-0 space-y-0.5">
+                  <p className="text-base font-semibold">{auditSummary.headline}</p>
+                  <p className="text-sm opacity-90">{auditSummary.detail}</p>
+                </div>
+              </div>
+
+              {/* 4-Row Audit Breakdown */}
+              <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-background">
+                <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <p className="text-sm font-semibold text-foreground">Registry &amp; link evidence</p>
+                    <p className="text-sm tabular-nums text-muted-foreground">
+                      {auditSummary.doiVerified}/{auditSummary.doiTotal} DOIs verified · {auditSummary.webResolved}/{auditSummary.webTotal} domains resolved ({auditSummary.webArchived} archived)
+                      {auditSummary.citationMatched > 0 ? ` · ${auditSummary.citationMatched} title matches` : ''}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    className={secondary}
+                    onClick={() => {
+                      setResultFilter('verified');
+                      setSubFilter('all');
+                    }}
+                  >
+                    View ({counts.verified})
+                  </button>
+                </div>
+
+                {(() => {
+                  const accuracyCount =
+                    counts.metadataMismatches + counts.malformedDois + counts.missingRecords + counts.retractions;
+                  const accuracyParts: string[] = [];
+                  if (counts.metadataMismatches > 0) {
+                    accuracyParts.push(`${counts.metadataMismatches} metadata ${counts.metadataMismatches === 1 ? 'mismatch' : 'mismatches'}`);
+                  }
+                  if (counts.malformedDois > 0) {
+                    accuracyParts.push(`${counts.malformedDois} malformed ${counts.malformedDois === 1 ? 'DOI' : 'DOIs'}`);
+                  }
+                  if (counts.missingRecords > 0) {
+                    accuracyParts.push(`${counts.missingRecords} not found`);
+                  }
+                  if (counts.retractions > 0) {
+                    accuracyParts.push(`${counts.retractions} retraction ${counts.retractions === 1 ? 'notice' : 'notices'}`);
+                  }
+                  const targetSubFilter =
+                    counts.metadataMismatches === accuracyCount && accuracyCount > 0
+                      ? 'metadata'
+                      : counts.malformedDois === accuracyCount && accuracyCount > 0
+                        ? 'malformed'
+                        : counts.missingRecords + counts.retractions === accuracyCount && accuracyCount > 0
+                          ? 'missing'
+                          : 'all';
+                  return (
+                    <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <p className="text-sm font-semibold text-foreground">Metadata &amp; DOI accuracy</p>
+                        <p className="text-sm tabular-nums text-muted-foreground">
+                          {accuracyParts.length > 0 ? accuracyParts.join(' · ') : 'No metadata or DOI errors detected.'}
+                        </p>
+                      </div>
+                      {accuracyCount > 0 && (
+                        <button
+                          type="button"
+                          className={secondary}
+                          onClick={() => {
+                            setResultFilter('attention');
+                            setSubFilter(targetSubFilter);
+                          }}
+                        >
+                          Review ({accuracyCount})
+                        </button>
+                      )}
+                    </div>
+                  );
+                })()}
+
+                <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <p className="text-sm font-semibold text-foreground">Duplicates &amp; incomplete stubs</p>
+                    <p className="text-sm tabular-nums text-muted-foreground">
+                      {auditSummary.exactDuplicatesSkipped} exact {auditSummary.exactDuplicatesSkipped === 1 ? 'duplicate' : 'duplicates'} removed · {counts.possibleDuplicates} possible {counts.possibleDuplicates === 1 ? 'duplicate' : 'duplicates'} · {counts.stubs} incomplete {counts.stubs === 1 ? 'stub' : 'stubs'}
+                    </p>
+                  </div>
+                  {(counts.possibleDuplicates > 0 || counts.stubs > 0) && (
+                    <button
+                      type="button"
+                      className={secondary}
+                      onClick={() => {
+                        setResultFilter('attention');
+                        setSubFilter(counts.possibleDuplicates > 0 ? 'duplicate' : 'stub');
+                      }}
+                    >
+                      Review
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <p className="text-sm font-semibold text-foreground">Manual checks needed</p>
+                    <p className="text-sm tabular-nums text-muted-foreground">
+                      {counts.unverified} unverified
+                      {counts.incomplete > 0 ? ` · ${counts.incomplete} timed out` : ''}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {counts.unverified > 0 && (
+                      <button
+                        type="button"
+                        className={secondary}
+                        onClick={() => {
+                          setResultFilter('unverified');
+                          setSubFilter('all');
+                        }}
+                      >
+                        View unverified
+                      </button>
+                    )}
+                    {!checking && counts.incomplete > 0 && (
+                      <button
+                        type="button"
+                        className={secondary}
+                        disabled={saving}
+                        onClick={() => void retryIncomplete()}
+                      >
+                        <RotateCw className="size-4" aria-hidden="true" />
+                        Retry ({counts.incomplete})
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Collapsible Actionable Issues Panel */}
+              {auditSummary.topIssues.length > 0 && (
+                <div className="overflow-hidden rounded-lg border border-border bg-card">
+                  <button
+                    type="button"
+                    aria-expanded={topIssuesOpen}
+                    onClick={() => setTopIssuesOpen(open => !open)}
+                    className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  >
+                    <span className="text-sm font-semibold tabular-nums text-foreground">
+                      Actionable issues ({auditSummary.topIssues.length})
+                    </span>
+                    <ChevronDown
+                      className={`size-4 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none ${topIssuesOpen ? 'rotate-180' : ''}`}
+                      aria-hidden="true"
+                    />
+                  </button>
+                  {topIssuesOpen && (
+                    <div className="divide-y divide-border border-t border-border">
+                      {auditSummary.topIssues.slice(0, 10).map(issue => (
+                        <div key={issue.index} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                          <div className="min-w-0 flex-1 space-y-0.5">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-xs font-semibold tabular-nums text-muted-foreground">
+                                #{issue.index + 1}
+                              </span>
+                              <span className="rounded bg-amber-100/80 px-1.5 py-0.5 text-xs font-medium text-amber-900 dark:bg-amber-950/50 dark:text-amber-200">
+                                {issue.tag}
+                              </span>
+                            </div>
+                            <p className="truncate text-sm text-foreground">{issue.citationPreview}</p>
+                            <p className="text-sm text-muted-foreground">{issue.finding}</p>
+                          </div>
+                          <button
+                            type="button"
+                            className={secondary}
+                            onClick={() => inspectIssue(issue.index)}
+                          >
+                            Inspect
+                          </button>
+                        </div>
+                      ))}
+                      {auditSummary.topIssues.length > 10 && (
+                        <div className="px-4 py-3">
+                          <button
+                            type="button"
+                            className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                            onClick={() => {
+                              setResultFilter('attention');
+                              setSubFilter('all');
+                            }}
+                          >
+                            View all {counts.attention} flagged entries
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          ) : filteredRows.length === 0 ? (
             <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-6 sm:px-6">
               <p className="text-sm text-muted-foreground">
                 {resultQuery.trim()
@@ -1540,18 +1662,18 @@ export function ReferenceChecker({
           ) : (
             <ol className="divide-y divide-border">
               {filteredRows.map(item => {
-                const { row, index, discrepancies, duplicateRefs, category } = item;
+                const { entry, report, index, discrepancies, duplicateRefs, category, issueTag } = item;
+                const row: Row = { entry, report };
                 const link = reviewedLink(row);
-                const meta = row.report ? categoryMeta(category) : null;
+                const meta = report ? categoryMeta(category) : null;
                 const StatusIcon = meta?.Icon;
-                const issueTag = shortIssueTag(item);
                 const isOpen = expandedIndices.has(index);
                 const panelId = `ref-detail-${inputId}-${index}`;
-                const kindLabel = row.entry.kind === 'doi' ? 'DOI' : row.entry.kind === 'url' ? 'Web link' : 'Citation';
+                const kindLabel = entry.kind === 'doi' ? 'DOI' : entry.kind === 'url' ? 'Web link' : 'Citation';
                 return (
-                  <li key={`${row.entry.kind}-${row.entry.value}`}>
+                  <li key={`${entry.kind}-${entry.value}`}>
                     <div className="flex items-center gap-2 px-3 py-1.5 sm:px-5">
-                      {onSave && link && row.report && (
+                      {onSave && link && report && (
                         <label className="flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-lg border border-border px-2.5 text-sm font-medium">
                           <input
                             type="checkbox"
@@ -1569,6 +1691,7 @@ export function ReferenceChecker({
                         </label>
                       )}
                       <button
+                        id={`ref-row-${inputId}-${index}`}
                         type="button"
                         aria-expanded={isOpen}
                         aria-controls={panelId}
@@ -1592,7 +1715,7 @@ export function ReferenceChecker({
                               </span>
                             )}
                           </div>
-                          <p className="mt-0.5 truncate text-sm text-foreground">{row.entry.citation}</p>
+                          <p className="mt-0.5 truncate text-sm text-foreground">{entry.citation}</p>
                         </div>
                         <ChevronDown
                           className={`size-4 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none ${isOpen ? 'rotate-180' : ''}`}
@@ -1608,7 +1731,7 @@ export function ReferenceChecker({
                         aria-label={`Details for reference ${index + 1}`}
                         className="space-y-3 border-t border-border/60 bg-muted/20 px-4 py-3.5 sm:px-6"
                       >
-                        <p className="break-words text-sm leading-6 text-foreground">{row.entry.citation}</p>
+                        <p className="break-words text-sm leading-6 text-foreground">{entry.citation}</p>
 
                         {(discrepancies.length > 0 || duplicateRefs.length > 0) && (
                           <div className="space-y-1.5 rounded-lg border border-amber-300/70 bg-amber-50/70 px-3 py-2 text-sm text-amber-950 dark:border-amber-700/60 dark:bg-amber-950/30 dark:text-amber-100">
@@ -1629,9 +1752,9 @@ export function ReferenceChecker({
                           </div>
                         )}
 
-                        {row.report ? (
+                        {report ? (
                           <ul className="space-y-1.5">
-                            {row.report.signals.map(signal => {
+                            {report.signals.map(signal => {
                               const href = signal.href && safeWebUrl(signal.href);
                               return (
                                 <li
@@ -1662,7 +1785,7 @@ export function ReferenceChecker({
                           <p className="text-sm text-muted-foreground">{checking ? 'Waiting for checks…' : 'Not checked'}</p>
                         )}
 
-                        {row.entry.href && link && (
+                        {entry.href && link && (
                           <div>
                             <a
                               href={link.url}

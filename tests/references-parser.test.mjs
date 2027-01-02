@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  buildReferenceAuditSummary,
+  classifyReferenceItem,
   compareMetadataDiscrepancies,
   detectPossibleDuplicates,
+  formatReferenceAuditMarkdown,
   parseReferences,
   REFERENCE_LIMIT,
+  shortReferenceIssueTag,
   splitReferenceBlocks,
   stripReferencePrefix,
 } from '../src/app/utils/references.ts';
@@ -509,4 +513,86 @@ test('checkReference falls back to OpenAlex for DOIs and non-Crossref citations'
 
   const warnings = compareMetadataDiscrepancies(citationText, citationReport);
   assert.ok(warnings.some(w => w.startsWith('Issue mismatch:')));
+});
+
+test('buildReferenceAuditSummary computes readiness, counts, priority order, and Markdown report', () => {
+  const makeItem = (index, entry, report, discrepancies = [], duplicateRefs = []) => {
+    const category = classifyReferenceItem(entry, report, discrepancies, duplicateRefs);
+    const issueTag = shortReferenceIssueTag(entry, report, discrepancies, duplicateRefs, category);
+    return { index, entry, report, discrepancies, duplicateRefs, category, issueTag };
+  };
+
+  // 1. needs-fixes with malformed DOI prioritized ahead of metadata mismatch and stub
+  const items = [
+    makeItem(
+      0,
+      { kind: 'citation', value: 'Li (2023)', citation: 'Li (2023)' },
+      { signals: [{ source: 'Input', state: 'review', label: 'Incomplete reference', detail: 'Short stub.' }] },
+    ),
+    makeItem(
+      1,
+      { kind: 'doi', value: '10.1000/meta', citation: 'Wahyudi (2023).' },
+      { signals: [{ source: 'Crossref', state: 'found', label: 'DOI registration found' }] },
+      ['Year mismatch: citation lists 2023, while Crossref records 2024.'],
+    ),
+    makeItem(
+      2,
+      {
+        kind: 'doi',
+        value: '100.1007/s10984-024-09501-4',
+        citation: 'Brummer (2024). https://doi.org/100.1007/s10984-024-09501-4',
+        malformedDoi: { raw: '100.1007/s10984-024-09501-4', suggested: '10.1007/s10984-024-09501-4' },
+      },
+      { signals: [{ source: 'DOI check', state: 'missing', label: 'Malformed DOI' }] },
+    ),
+    makeItem(
+      3,
+      { kind: 'url', value: 'https://example.org/', citation: 'Example (2024). https://example.org/' },
+      {
+        signals: [
+          { source: 'Google Public DNS', state: 'found', label: 'Domain resolves' },
+          { source: 'Wayback Machine', state: 'found', label: 'Archived copy found' },
+        ],
+      },
+    ),
+  ];
+
+  const summary = buildReferenceAuditSummary(items, 5);
+  assert.equal(summary.readiness, 'needs-fixes');
+  assert.equal(summary.headline, 'Needs corrections before submission');
+  assert.equal(summary.exactDuplicatesSkipped, 5);
+  assert.equal(summary.doiTotal, 2);
+  assert.equal(summary.doiVerified, 1);
+  assert.equal(summary.webTotal, 1);
+  assert.equal(summary.webResolved, 1);
+  assert.equal(summary.webArchived, 1);
+  assert.equal(summary.counts.verified, 1);
+  assert.equal(summary.counts.attention, 3);
+  assert.deepEqual(
+    summary.topIssues.map(issue => issue.tag),
+    ['Malformed DOI', 'Year mismatch', 'Incomplete stub'],
+  );
+
+  const md = formatReferenceAuditMarkdown(summary, items);
+  assert.match(md, /# Reference Audit Report/);
+  assert.match(md, /Needs corrections before submission/);
+  assert.match(md, /Malformed DOI/);
+  assert.match(md, /Year mismatch/);
+
+  // 2. needs-review when only unverified items exist
+  const reviewOnly = buildReferenceAuditSummary(
+    [
+      makeItem(
+        0,
+        { kind: 'citation', value: 'Unlisted paper (2022). Some long local thesis title.', citation: 'Unlisted paper (2022). Some long local thesis title.' },
+        { signals: [{ source: 'Crossref / OpenAlex', state: 'review', label: 'No clear title match' }] },
+      ),
+    ],
+    0,
+  );
+  assert.equal(reviewOnly.readiness, 'needs-review');
+
+  // 3. ready when all entries have evidence and zero issues
+  const ready = buildReferenceAuditSummary([items[3]], 0);
+  assert.equal(ready.readiness, 'ready');
 });
